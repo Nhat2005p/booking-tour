@@ -1,9 +1,12 @@
-# Tour Booking System (Hệ thống Đặt Tour Du Lịch)
+# Tour Booking System (Hệ thống Đặt Tour Du Lịch, Đặt Cọc & Thanh Toán) — Nhóm 2
 
-Dự án Hệ thống Đặt Tour Du Lịch trực tuyến được phát triển trên nền tảng **NestJS**, **TypeScript**, **MySQL / MariaDB (TypeORM)**, **Redis** & **Bull Queue**.
+Dự án thực tập Mock Project (quy mô 4 thành viên) xây dựng hệ thống Backend REST API đặt tour du lịch trực tuyến hỗ trợ **đa lịch khởi hành**, **đặt cọc 30%**, **thanh toán phần còn lại**, **chính sách hủy & hoàn tiền**, **mã giảm giá (Voucher)**, **Bull Queue gửi email nền** và **Redis Caching**.
 
-## 📚 Tài liệu dự án
+- **Tech Stack:** NestJS (TypeScript), TypeORM (MySQL / PostgreSQL), Redis, Bull Queue, Multer, Swagger, Docker Compose, GitHub Actions CI.
 
-1. **[Tài liệu Yêu cầu & Đặc tả API (REQUIREMENT.md)](REQUIREMENT.md)**: Mô tả nghiệp vụ, Ma trận phân quyền, Sơ đồ cơ sở dữ liệu ERD, Chi tiết các Endpoints API và Kế hoạch 10 ngày.
-2. **[Tài liệu Thiết kế Hệ thống (DESIGN.md)](DESIGN.md)**: Kiến trúc hệ thống tổng thể, Cấu trúc thư mục NestJS chuẩn, Biểu đồ Sequence các luồng trọng yếu (JWT Blacklist, Booking concurrency lock, Background Bull Queue gửi mail ngầm, Review validation), Chiến lược Caching và Bảo mật.
-3. **[Bảng tính Yêu cầu & Hạng mục bàn giao (Nhom2_MockProject_NodeJS_Tour-booking.xlsx)](Nhom2_MockProject_NodeJS_Tour-booking.xlsx)**: Định dạng bảng tính chuẩn theo mẫu Mock Project gồm 8 phần chi tiết (Mục 8.1 File requirement & Mục 8.2 Tài liệu thiết kế).
+## 📚 Tài liệu Milestone 1 (Chuẩn bàn giao)
+
+| Hạng mục | Tệp Excel (Import Google Sheets) | Tệp Markdown (Xem trực tiếp) | Nội dung chính |
+| :---: | :--- | :--- | :--- |
+| **8.1 File requirement** | [8.1_File_Requirement_Tour_Booking.xlsx](8.1_File_Requirement_Tour_Booking.xlsx) | [REQUIREMENT.md](REQUIREMENT.md) | 40 chức năng (30 Cơ bản + 10 Nâng cao), 8 quy tắc nghiệp vụ (`QT1–QT8`), luồng đặt cọc 30% / thanh toán / hoàn tiền, 11 thực thể dữ liệu, tiêu chí nghiệm thu. |
+| **8.2 Tài liệu thiết kế** | [8.2_Tai_Lieu_Thiet_Ke_Tour_Booking.xlsx](8.2_Tai_Lieu_Thiet_Ke_Tour_Booking.xlsx) | [DESIGN.md](DESIGN.md) | Đúng chuẩn **Template 5 Tabs** (`0. Hướng dẫn`, `1. Phân tích yêu cầu`, `2. Tài liệu API`, `3. Thiết kế CSDL`, `4. Break tasks`): 44 API endpoints, 28 mã lỗi, 11 bảng CSDL, 6 quyết định thiết kế, 48 tasks (168 giờ) chia đều 4 thành viên. |
