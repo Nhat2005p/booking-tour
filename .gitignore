@@ -1,0 +1,15 @@
+/dist
+/node_modules
+/coverage
+/public/uploads/*
+!/public/uploads/.gitkeep
+
+.env
+.env.*
+!.env.example
+
+*.log
+.DS_Store
+Thumbs.db
+.idea
+.vscode
