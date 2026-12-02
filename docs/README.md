@@ -1,6 +1,8 @@
 # Tài liệu Milestone 1 — Nhóm 2 (Tour Booking System)
 
-## 1. Liên kết Google Sheets (Nộp Trainer)
+## 1. Liên kết Quản lý Dự án & Google Sheets (Nộp Trainer)
+- **GitHub Repository:** [awesome-academy/nodejs-naitei16_tour-booking-system](https://github.com/awesome-academy/nodejs-naitei16_tour-booking-system)
+- **GitHub Project (Board quản lý Task):** [Project #100 — Tour Booking System](https://github.com/orgs/awesome-academy/projects/100)
 - **8.1 File Requirement & 8.2 Tài liệu thiết kế (5 Tabs Milestone 1):** [Google Sheets — Nhóm 2 Tour Booking](https://docs.google.com/spreadsheets/d/1zpxjP4J3YOycd5G2vWByY090nRb75pxi/edit?gid=420831364#gid=420831364)
 
 ## 2. Tài liệu trong Repository

@@ -2,8 +2,9 @@
 
 Hệ thống Backend REST API đặt tour du lịch trực tuyến hỗ trợ **đa lịch khởi hành (`TourSchedule`)**, **đặt cọc 30%**, **thanh toán nhiều đợt**, **chính sách hủy & hoàn tiền (`Refund`)**, **mã giảm giá (`Voucher`)**, **Redis Cache/Blacklist** và **Bull Queue gửi email nền**.
 
-## 📚 Tài liệu Milestone 1
-- Xem tại [docs/README.md](docs/README.md) (chứa link Google Sheets 8.1 Requirement & 8.2 Thiết kế 5 Tabs).
+## 📚 Tài liệu Milestone 1 & Quản lý dự án
+- **GitHub Project (Board 5 cột):** [awesome-academy/projects/100](https://github.com/orgs/awesome-academy/projects/100)
+- **Tài liệu Yêu cầu & Thiết kế:** Xem tại [docs/README.md](docs/README.md) (chứa link Google Sheets 8.1 Requirement & 8.2 Thiết kế 5 Tabs).
 
 ## 🚀 Hướng dẫn cài đặt cho thành viên nhóm
 
