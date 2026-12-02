@@ -1,2 +1,38 @@
-# nodejs-naitei16_tour-booking-system
-Tour booking system
+# Tour Booking System — Nhóm 2 (Naitei 16)
+
+Hệ thống Backend REST API đặt tour du lịch trực tuyến hỗ trợ **đa lịch khởi hành (`TourSchedule`)**, **đặt cọc 30%**, **thanh toán nhiều đợt**, **chính sách hủy & hoàn tiền (`Refund`)**, **mã giảm giá (`Voucher`)**, **Redis Cache/Blacklist** và **Bull Queue gửi email nền**.
+
+## 📚 Tài liệu Milestone 1
+- Xem tại [docs/README.md](docs/README.md) (chứa link Google Sheets 8.1 Requirement & 8.2 Thiết kế 5 Tabs).
+
+## 🚀 Hướng dẫn cài đặt cho thành viên nhóm
+
+### 1. Clone repo & tạo file `.env`
+```bash
+git clone https://github.com/awesome-academy/nodejs-naitei16_tour-booking-system.git
+cd nodejs-naitei16_tour-booking-system
+cp .env.example .env
+npm install
+```
+
+### 2. Chạy Database (MySQL) & Redis
+```bash
+docker compose up -d mysql redis
+```
+
+### 3. Chạy ứng dụng & kiểm thử
+```bash
+npm run start:dev   # Swagger UI: http://localhost:3000/api/docs
+npm run lint        # Kiểm tra Prettier + TypeScript
+npm run build       # Build production
+npm run test        # Chạy Unit tests
+```
+
+## 🌿 Quy trình Git cho nhóm 4 thành viên
+1. **Không push trực tiếp lên `master` / `develop`.**
+2. Tạo nhánh mới cho mỗi task từ nhánh mới nhất:
+   ```bash
+   git pull --rebase origin master
+   git checkout -b feat/<issue-id>-<ten-ngan>
+   ```
+3. Mở Pull Request gắn `Closes #<issue-id>`, đảm bảo GitHub Actions CI xanh và có Leader review trước khi gửi Trainer.
