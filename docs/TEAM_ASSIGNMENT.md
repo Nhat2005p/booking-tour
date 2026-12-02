@@ -7,7 +7,8 @@
 
 ## NGUYÊN TẮC PHÂN CHIA (TRÁNH GIT CONFLICT)
 - Mỗi thành viên sở hữu **trọn vẹn 1 cụm module độc lập** trong `src/modules/`.
-- Mọi thay đổi đều tạo nhánh riêng từ `master`: `feat/<so-issue>-<ten-ngan>` và mở PR có CI xanh + Leader review trước khi gửi Trainer (`huongnt-2545`).
+- Các thành viên tạo nhánh riêng từ `master`: `feat/<so-issue>-<ten-ngan>` và mở Pull Request vào `master`.
+- **Nhóm trưởng (TV1)** trực tiếp kiểm tra code (review PR), đảm bảo GitHub Actions CI pass xanh rồi duyệt và merge/đẩy code lên nhánh `master`.
 - Các Entity dùng chung đã được chốt sẵn tại `src/database/entities/` từ PR #1.
 
 ---

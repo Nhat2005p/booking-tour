@@ -7,7 +7,7 @@
 - [ ] Thêm / Cập nhật Entity / Migration
 - [ ] Bổ sung Unit Test / E2E Test
 
-## Checklist trước khi gửi review
+## Checklist trước khi gửi Nhóm trưởng review & merge lên `master`
 - [ ] Đã kéo code mới nhất từ nhánh đích (`git pull --rebase`) và không có conflict.
 - [ ] Đã chạy `npm run lint` (0 lỗi) và `npm run build` thành công.
 - [ ] Đã chạy `npm run test` pass 100%.

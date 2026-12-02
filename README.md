@@ -30,10 +30,10 @@ npm run test        # Chạy Unit tests
 ```
 
 ## 🌿 Quy trình Git cho nhóm 4 thành viên
-1. **Không push trực tiếp lên `master` / `develop`.**
-2. Tạo nhánh mới cho mỗi task từ nhánh mới nhất:
+1. **Thành viên (TV2, TV3, TV4):** Không push trực tiếp lên `master`. Tạo nhánh mới cho mỗi task từ `master` mới nhất:
    ```bash
    git pull --rebase origin master
    git checkout -b feat/<issue-id>-<ten-ngan>
    ```
-3. Mở Pull Request gắn `Closes #<issue-id>`, đảm bảo GitHub Actions CI xanh và có Leader review trước khi gửi Trainer.
+2. Mở Pull Request vào nhánh `master` (gắn `Closes #<issue-id>` và Project #100), đảm bảo GitHub Actions CI xanh.
+3. **Nhóm trưởng (Leader — TV1):** Kiểm tra code (review PR), xác nhận CI pass và trực tiếp duyệt/merge code lên nhánh `master`.
