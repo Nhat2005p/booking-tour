@@ -45,6 +45,9 @@ import {
           Attachment,
         ],
         synchronize: false,
+        extra: {
+          allowPublicKeyRetrieval: true,
+        },
       }),
     }),
   ],
