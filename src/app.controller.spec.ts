@@ -12,9 +12,9 @@ describe('AppController', () => {
     appController = app.get<AppController>(AppController);
   });
 
-  describe('health', () => {
+  describe('root', () => {
     it('should return ok status', () => {
-      const result = appController.getHealth();
+      const result = appController.getInfo();
       expect(result.status).toBe('ok');
       expect(result.service).toBe('tour-booking-system');
     });
