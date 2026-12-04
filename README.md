@@ -16,10 +16,13 @@ cp .env.example .env
 npm install
 ```
 
-### 2. Chạy Database (MySQL) & Redis
+### 2. Chạy Database (MySQL), Redis, Migration & Seed dữ liệu mẫu
 ```bash
 docker compose up -d mysql redis
+npm run migration:run
+npm run seed
 ```
+*(Tài khoản mẫu sau khi seed — mật khẩu chung `Password123!`: Admin `admin@tourbooking.local`, User `user@tourbooking.local`)*
 
 ### 3. Chạy ứng dụng & kiểm thử
 ```bash
