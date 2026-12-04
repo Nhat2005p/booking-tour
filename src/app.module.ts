@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
+import { ServeStaticModule } from '@nestjs/serve-static';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import * as path from 'path';
 import { AppController } from './app.controller';
 import { ActiveUserGuard } from './common/guards/active-user.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
@@ -22,10 +24,15 @@ import {
   Voucher,
 } from './database/entities';
 import { AuthModule } from './modules/auth/auth.module';
+import { UsersModule } from './modules/users/users.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ServeStaticModule.forRoot({
+      rootPath: path.join(process.cwd(), 'public', 'uploads'),
+      serveRoot: '/uploads',
+    }),
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 60 }]),
     RedisModule,
     TypeOrmModule.forRootAsync({
@@ -58,6 +65,7 @@ import { AuthModule } from './modules/auth/auth.module';
       }),
     }),
     AuthModule,
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [
