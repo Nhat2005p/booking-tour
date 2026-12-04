@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ServeStaticModule } from '@nestjs/serve-static';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import * as path from 'path';
 import { AppController } from './app.controller';
 import {
   Attachment,
@@ -16,10 +18,15 @@ import {
   UserFavorite,
   Voucher,
 } from './database/entities';
+import { UsersModule } from './modules/users/users.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ServeStaticModule.forRoot({
+      rootPath: path.join(process.cwd(), 'public', 'uploads'),
+      serveRoot: '/uploads',
+    }),
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 60 }]),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
@@ -50,6 +57,7 @@ import {
         },
       }),
     }),
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [],
