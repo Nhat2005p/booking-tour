@@ -29,12 +29,35 @@ async function bootstrap() {
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Tour Booking System API')
-    .setDescription('Mock Project — Nhóm 2 (Đặt Tour, Đặt Cọc 30%, Thanh Toán & Hoàn Tiền)')
+    .setDescription('Mock Project - Nhóm 2 - Tour Booking System')
     .setVersion('1.0')
-    .addBearerAuth()
+    .addBearerAuth({
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
+      description: 'Enter JWT access token',
+    })
+    .addTag('Root', 'Service metadata')
+    .addTag('Auth', 'Authentication & account activation')
+    .addTag('Users', 'User profile & admin user management')
+    .addTag('Categories', 'Tour categories')
+    .addTag('Tours', 'Tour catalog & search')
+    .addTag('Schedules', 'Tour departure schedules')
+    .addTag('Uploads', 'Tour image attachments')
+    .addTag('Vouchers', 'Discount vouchers')
+    .addTag('Bookings', 'Tour bookings & cancellations')
+    .addTag('Payments', 'Deposits, payments, refunds & webhooks')
+    .addTag('Favorites', 'User tour wishlist')
+    .addTag('Reviews', 'Tour reviews & moderation')
+    .addTag('Analytics', 'Revenue, debt & occupancy reports')
+    .addTag('Health', 'System health checks')
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+  SwaggerModule.setup('api/docs', app, document, {
+    swaggerOptions: {
+      persistAuthorization: true,
+    },
+  });
 
   const port = configService.get<number>('PORT', 3000);
   await app.listen(port);
