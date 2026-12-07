@@ -26,6 +26,7 @@ import {
 } from './database/entities';
 import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
+import { ToursModule } from './modules/tours/tours.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -68,6 +69,7 @@ import { UsersModule } from './modules/users/users.module';
     }),
     AuthModule,
     UsersModule,
+    ToursModule,
     HealthModule,
   ],
   controllers: [AppController],

@@ -1,0 +1,255 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { BookingStatus, TourStatus } from '../../common/constants/enums';
+import { Booking, Category, Tour } from '../../database/entities';
+import { AdminToursQueryDto, CreateTourDto, UpdateTourDto } from './dto/tour.dto';
+
+const ACTIVE_BOOKING_STATUSES: BookingStatus[] = [
+  BookingStatus.PENDING_PAYMENT,
+  BookingStatus.DEPOSITED,
+  BookingStatus.PAID,
+];
+
+@Injectable()
+export class ToursService {
+  constructor(
+    @InjectRepository(Tour)
+    private readonly tourRepo: Repository<Tour>,
+    @InjectRepository(Category)
+    private readonly categoryRepo: Repository<Category>,
+    @InjectRepository(Booking)
+    private readonly bookingRepo: Repository<Booking>,
+  ) {}
+
+  private toSlug(input: string): string {
+    return input
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'd')
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  private async ensureCategoryExists(categoryId: number): Promise<void> {
+    const category = await this.categoryRepo.findOne({ where: { id: categoryId } });
+    if (!category) {
+      throw new NotFoundException({
+        errorCode: 'CATEGORY_NOT_FOUND',
+        message: 'Category not found',
+      });
+    }
+  }
+
+  private async generateUniqueSlug(title: string, excludeId?: number): Promise<string> {
+    const baseSlug = this.toSlug(title);
+    if (!baseSlug) {
+      throw new BadRequestException({
+        errorCode: 'INVALID_TOUR_SLUG',
+        message: 'Unable to generate a valid slug from the provided title',
+      });
+    }
+
+    let candidate = baseSlug;
+    let suffix = 2;
+
+    while (true) {
+      const existing = await this.tourRepo.findOne({ where: { slug: candidate } });
+      if (!existing || Number(existing.id) === Number(excludeId)) {
+        return candidate;
+      }
+      candidate = `${baseSlug}-${suffix}`;
+      suffix += 1;
+    }
+  }
+
+  private async ensureSlugAvailable(rawSlug: string, excludeId?: number): Promise<string> {
+    const slug = this.toSlug(rawSlug);
+    if (!slug) {
+      throw new BadRequestException({
+        errorCode: 'INVALID_TOUR_SLUG',
+        message: 'Provided slug is invalid',
+      });
+    }
+
+    const existing = await this.tourRepo.findOne({ where: { slug } });
+    if (existing && Number(existing.id) !== Number(excludeId)) {
+      throw new ConflictException({
+        errorCode: 'TOUR_SLUG_EXISTS',
+        message: 'Tour slug already exists',
+      });
+    }
+
+    return slug;
+  }
+
+  async findAllForAdmin(query: AdminToursQueryDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+
+    const qb = this.tourRepo
+      .createQueryBuilder('tour')
+      .leftJoinAndSelect('tour.category', 'category')
+      .orderBy('tour.createdAt', 'DESC');
+
+    if (query.search?.trim()) {
+      const keyword = `%${query.search.trim()}%`;
+      qb.andWhere(
+        '(tour.title LIKE :keyword OR tour.destination LIKE :keyword OR tour.departureLocation LIKE :keyword)',
+        { keyword },
+      );
+    }
+
+    if (query.categoryId !== undefined) {
+      qb.andWhere('tour.categoryId = :categoryId', { categoryId: query.categoryId });
+    }
+
+    if (query.status !== undefined) {
+      qb.andWhere('tour.status = :status', { status: query.status });
+    }
+
+    const [data, totalItems] = await qb
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
+    const totalPages = totalItems === 0 ? 0 : Math.ceil(totalItems / limit);
+
+    return {
+      data,
+      meta: {
+        page,
+        limit,
+        totalItems,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1 && totalPages > 0,
+      },
+    };
+  }
+
+  async findOneForAdmin(id: number): Promise<Tour> {
+    const tour = await this.tourRepo.findOne({
+      where: { id },
+      relations: ['category', 'schedules'],
+    });
+    if (!tour) {
+      throw new NotFoundException({
+        errorCode: 'TOUR_NOT_FOUND',
+        message: 'Tour not found',
+      });
+    }
+    return tour;
+  }
+
+  async create(dto: CreateTourDto): Promise<Tour> {
+    await this.ensureCategoryExists(dto.categoryId);
+
+    const slug = dto.slug?.trim()
+      ? await this.ensureSlugAvailable(dto.slug)
+      : await this.generateUniqueSlug(dto.title);
+
+    const tour = this.tourRepo.create({
+      categoryId: dto.categoryId,
+      title: dto.title.trim(),
+      slug,
+      description: dto.description.trim(),
+      itinerary: dto.itinerary.trim(),
+      basePrice: dto.basePrice.toFixed(2),
+      durationDays: dto.durationDays,
+      departureLocation: dto.departureLocation.trim(),
+      destination: dto.destination.trim(),
+      status: dto.status ?? TourStatus.DRAFT,
+    });
+
+    return this.tourRepo.save(tour);
+  }
+
+  async update(id: number, dto: UpdateTourDto): Promise<Tour> {
+    const tour = await this.tourRepo.findOne({ where: { id } });
+    if (!tour) {
+      throw new NotFoundException({
+        errorCode: 'TOUR_NOT_FOUND',
+        message: 'Tour not found',
+      });
+    }
+
+    if (dto.categoryId !== undefined && Number(dto.categoryId) !== Number(tour.categoryId)) {
+      await this.ensureCategoryExists(dto.categoryId);
+      tour.categoryId = dto.categoryId;
+    }
+
+    if (dto.slug !== undefined) {
+      tour.slug = await this.ensureSlugAvailable(dto.slug, id);
+    }
+
+    if (dto.title !== undefined) {
+      tour.title = dto.title.trim();
+    }
+    if (dto.description !== undefined) {
+      tour.description = dto.description.trim();
+    }
+    if (dto.itinerary !== undefined) {
+      tour.itinerary = dto.itinerary.trim();
+    }
+    if (dto.basePrice !== undefined) {
+      tour.basePrice = dto.basePrice.toFixed(2);
+    }
+    if (dto.durationDays !== undefined) {
+      tour.durationDays = dto.durationDays;
+    }
+    if (dto.departureLocation !== undefined) {
+      tour.departureLocation = dto.departureLocation.trim();
+    }
+    if (dto.destination !== undefined) {
+      tour.destination = dto.destination.trim();
+    }
+    if (dto.status !== undefined) {
+      tour.status = dto.status;
+    }
+
+    return this.tourRepo.save(tour);
+  }
+
+  /**
+   * QT7: Block tour deletion while any schedule has active bookings
+   * (PENDING_PAYMENT, DEPOSITED, PAID).
+   */
+  async remove(id: number): Promise<{ deleted: true; id: number }> {
+    const tour = await this.tourRepo.findOne({ where: { id } });
+    if (!tour) {
+      throw new NotFoundException({
+        errorCode: 'TOUR_NOT_FOUND',
+        message: 'Tour not found',
+      });
+    }
+
+    const activeBookingCount = await this.bookingRepo
+      .createQueryBuilder('booking')
+      .innerJoin('booking.tourSchedule', 'schedule')
+      .where('schedule.tourId = :tourId', { tourId: id })
+      .andWhere('booking.status IN (:...activeStatuses)', {
+        activeStatuses: ACTIVE_BOOKING_STATUSES,
+      })
+      .getCount();
+
+    if (activeBookingCount > 0) {
+      throw new ConflictException({
+        errorCode: 'TOUR_HAS_ACTIVE_BOOKINGS',
+        message: 'Cannot delete tour that still has active bookings',
+      });
+    }
+
+    await this.tourRepo.delete(id);
+    return { deleted: true, id };
+  }
+}
+

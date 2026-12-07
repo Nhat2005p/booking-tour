@@ -1,0 +1,174 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { TourStatus } from '../../common/constants/enums';
+import { Booking, Category, Tour } from '../../database/entities';
+import { ToursService } from './tours.service';
+
+describe('ToursService', () => {
+  let service: ToursService;
+
+  const mockTourQb = {
+    leftJoinAndSelect: jest.fn().mockReturnThis(),
+    orderBy: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    skip: jest.fn().mockReturnThis(),
+    take: jest.fn().mockReturnThis(),
+    getManyAndCount: jest.fn(),
+  };
+
+  const mockBookingQb = {
+    innerJoin: jest.fn().mockReturnThis(),
+    where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    getCount: jest.fn(),
+  };
+
+  const mockTourRepo = {
+    createQueryBuilder: jest.fn(() => mockTourQb),
+    findOne: jest.fn(),
+    create: jest.fn(),
+    save: jest.fn(),
+    delete: jest.fn(),
+  };
+
+  const mockCategoryRepo = {
+    findOne: jest.fn(),
+  };
+
+  const mockBookingRepo = {
+    createQueryBuilder: jest.fn(() => mockBookingQb),
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ToursService,
+        { provide: getRepositoryToken(Tour), useValue: mockTourRepo },
+        { provide: getRepositoryToken(Category), useValue: mockCategoryRepo },
+        { provide: getRepositoryToken(Booking), useValue: mockBookingRepo },
+      ],
+    }).compile();
+
+    service = module.get<ToursService>(ToursService);
+  });
+
+  it('should create tour with auto-generated unique slug when duplicate exists', async () => {
+    mockCategoryRepo.findOne.mockResolvedValue({ id: 1, name: 'Biển đảo' });
+    mockTourRepo.findOne
+      .mockResolvedValueOnce({ id: 10, slug: 'tour-da-nang' })
+      .mockResolvedValueOnce(null);
+    mockTourRepo.create.mockImplementation((data) => data);
+    mockTourRepo.save.mockImplementation(async (data) => ({ id: 11, ...data }));
+
+    const result = await service.create({
+      categoryId: 1,
+      title: 'Tour Đà Nẵng',
+      description: 'Mô tả',
+      itinerary: 'Lịch trình',
+      basePrice: 3500000,
+      durationDays: 3,
+      departureLocation: 'Hà Nội',
+      destination: 'Đà Nẵng',
+      status: TourStatus.PUBLISHED,
+    });
+
+    expect(result.slug).toBe('tour-da-nang-2');
+    expect(result.basePrice).toBe('3500000.00');
+  });
+
+  it('should throw NotFoundException when creating tour with non-existent category', async () => {
+    mockCategoryRepo.findOne.mockResolvedValue(null);
+
+    await expect(
+      service.create({
+        categoryId: 999,
+        title: 'Tour Test',
+        description: 'Mô tả',
+        itinerary: 'Lịch trình',
+        basePrice: 1000000,
+        durationDays: 2,
+        departureLocation: 'HN',
+        destination: 'Sapa',
+      }),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('should throw ConflictException when explicit slug already exists', async () => {
+    mockCategoryRepo.findOne.mockResolvedValue({ id: 1 });
+    mockTourRepo.findOne.mockResolvedValue({ id: 5, slug: 'custom-slug' });
+
+    await expect(
+      service.create({
+        categoryId: 1,
+        title: 'Tour Test',
+        slug: 'custom-slug',
+        description: 'Mô tả',
+        itinerary: 'Lịch trình',
+        basePrice: 1000000,
+        durationDays: 2,
+        departureLocation: 'HN',
+        destination: 'Sapa',
+      }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('should return paginated tours for admin', async () => {
+    mockTourQb.getManyAndCount.mockResolvedValue([[{ id: 1, title: 'Tour A' }], 12]);
+
+    const result = await service.findAllForAdmin({ page: 2, limit: 5, search: 'Tour' });
+
+    expect(result.data).toHaveLength(1);
+    expect(result.meta).toEqual({
+      page: 2,
+      limit: 5,
+      totalItems: 12,
+      totalPages: 3,
+      hasNextPage: true,
+      hasPreviousPage: true,
+    });
+  });
+
+  it('should update tour fields when valid', async () => {
+    const existing = {
+      id: 1,
+      categoryId: 1,
+      title: 'Old Title',
+      slug: 'old-title',
+      basePrice: '1000000.00',
+      status: TourStatus.DRAFT,
+    };
+    mockTourRepo.findOne.mockResolvedValue(existing);
+    mockTourRepo.save.mockImplementation(async (t) => t);
+
+    const updated = await service.update(1, {
+      title: 'New Title',
+      basePrice: 2500000,
+      status: TourStatus.PUBLISHED,
+    });
+
+    expect(updated.title).toBe('New Title');
+    expect(updated.basePrice).toBe('2500000.00');
+    expect(updated.status).toBe(TourStatus.PUBLISHED);
+  });
+
+  it('should block tour deletion when active bookings exist (QT7)', async () => {
+    mockTourRepo.findOne.mockResolvedValue({ id: 1 });
+    mockBookingQb.getCount.mockResolvedValue(2);
+
+    await expect(service.remove(1)).rejects.toThrow(ConflictException);
+    expect(mockTourRepo.delete).not.toHaveBeenCalled();
+  });
+
+  it('should delete tour when no active bookings exist', async () => {
+    mockTourRepo.findOne.mockResolvedValue({ id: 1 });
+    mockBookingQb.getCount.mockResolvedValue(0);
+    mockTourRepo.delete.mockResolvedValue({ affected: 1 });
+
+    const result = await service.remove(1);
+    expect(result).toEqual({ deleted: true, id: 1 });
+    expect(mockTourRepo.delete).toHaveBeenCalledWith(1);
+  });
+});
+
