@@ -26,6 +26,7 @@ import {
 } from './database/entities';
 import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
+import { ScheduleCompletionModule } from './modules/schedule-completion/schedule-completion.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -69,6 +70,7 @@ import { UsersModule } from './modules/users/users.module';
     AuthModule,
     UsersModule,
     HealthModule,
+    ScheduleCompletionModule,
   ],
   controllers: [AppController],
   providers: [
