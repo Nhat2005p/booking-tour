@@ -1,0 +1,196 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Repository } from 'typeorm';
+import { BookingStatus, TourScheduleStatus } from '../../common/constants/enums';
+import { Booking, Tour, TourSchedule } from '../../database/entities';
+import { AdminSchedulesQueryDto, CreateScheduleDto, UpdateScheduleDto } from './dto/schedule.dto';
+
+const ACTIVE_BOOKING_STATUSES: BookingStatus[] = [
+  BookingStatus.PENDING_PAYMENT,
+  BookingStatus.DEPOSITED,
+  BookingStatus.PAID,
+];
+
+@Injectable()
+export class SchedulesService {
+  constructor(
+    @InjectRepository(TourSchedule)
+    private readonly scheduleRepo: Repository<TourSchedule>,
+    @InjectRepository(Tour)
+    private readonly tourRepo: Repository<Tour>,
+    @InjectRepository(Booking)
+    private readonly bookingRepo: Repository<Booking>,
+  ) {}
+
+  private validateDateRange(startDate: Date, endDate: Date): void {
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+      throw new BadRequestException({
+        errorCode: 'INVALID_SCHEDULE_DATES',
+        message: 'Invalid startDate or endDate',
+      });
+    }
+    if (endDate <= startDate) {
+      throw new BadRequestException({
+        errorCode: 'INVALID_SCHEDULE_DATES',
+        message: 'endDate must be after startDate',
+      });
+    }
+  }
+
+  private formatSchedule(schedule: TourSchedule) {
+    return {
+      ...schedule,
+      availableSlots: Math.max(0, schedule.maxParticipants - schedule.bookedCount),
+    };
+  }
+
+  async findAllForAdmin(query: AdminSchedulesQueryDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+
+    const qb = this.scheduleRepo
+      .createQueryBuilder('schedule')
+      .leftJoinAndSelect('schedule.tour', 'tour')
+      .orderBy('schedule.startDate', 'ASC');
+
+    if (query.tourId !== undefined) {
+      qb.andWhere('schedule.tourId = :tourId', { tourId: query.tourId });
+    }
+
+    if (query.status !== undefined) {
+      qb.andWhere('schedule.status = :status', { status: query.status });
+    }
+
+    const [rows, totalItems] = await qb
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
+    const totalPages = totalItems === 0 ? 0 : Math.ceil(totalItems / limit);
+
+    return {
+      data: rows.map((row) => this.formatSchedule(row)),
+      meta: {
+        page,
+        limit,
+        totalItems,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1 && totalPages > 0,
+      },
+    };
+  }
+
+  async findOneForAdmin(id: number) {
+    const schedule = await this.scheduleRepo.findOne({
+      where: { id },
+      relations: ['tour'],
+    });
+    if (!schedule) {
+      throw new NotFoundException({
+        errorCode: 'SCHEDULE_NOT_FOUND',
+        message: 'Tour schedule not found',
+      });
+    }
+    return this.formatSchedule(schedule);
+  }
+
+  async create(dto: CreateScheduleDto) {
+    const tour = await this.tourRepo.findOne({ where: { id: dto.tourId } });
+    if (!tour) {
+      throw new NotFoundException({
+        errorCode: 'TOUR_NOT_FOUND',
+        message: 'Tour not found',
+      });
+    }
+
+    const startDate = new Date(dto.startDate);
+    const endDate = new Date(dto.endDate);
+    this.validateDateRange(startDate, endDate);
+
+    const schedule = this.scheduleRepo.create({
+      tourId: dto.tourId,
+      startDate,
+      endDate,
+      price: dto.price.toFixed(2),
+      maxParticipants: dto.maxParticipants,
+      bookedCount: 0,
+      status: dto.status ?? TourScheduleStatus.OPEN,
+    });
+
+    const saved = await this.scheduleRepo.save(schedule);
+    return this.formatSchedule(saved);
+  }
+
+  async update(id: number, dto: UpdateScheduleDto) {
+    const schedule = await this.scheduleRepo.findOne({ where: { id } });
+    if (!schedule) {
+      throw new NotFoundException({
+        errorCode: 'SCHEDULE_NOT_FOUND',
+        message: 'Tour schedule not found',
+      });
+    }
+
+    const nextStart = dto.startDate !== undefined ? new Date(dto.startDate) : schedule.startDate;
+    const nextEnd = dto.endDate !== undefined ? new Date(dto.endDate) : schedule.endDate;
+    this.validateDateRange(nextStart, nextEnd);
+
+    if (dto.maxParticipants !== undefined && dto.maxParticipants < schedule.bookedCount) {
+      throw new BadRequestException({
+        errorCode: 'MAX_PARTICIPANTS_BELOW_BOOKED',
+        message: 'maxParticipants cannot be less than bookedCount',
+      });
+    }
+
+    schedule.startDate = nextStart;
+    schedule.endDate = nextEnd;
+    if (dto.price !== undefined) {
+      schedule.price = dto.price.toFixed(2);
+    }
+    if (dto.maxParticipants !== undefined) {
+      schedule.maxParticipants = dto.maxParticipants;
+    }
+    if (dto.status !== undefined) {
+      schedule.status = dto.status;
+    }
+
+    const saved = await this.scheduleRepo.save(schedule);
+    return this.formatSchedule(saved);
+  }
+
+  /**
+   * QT7: Block schedule deletion while any active booking references it.
+   */
+  async remove(id: number): Promise<{ deleted: true; id: number }> {
+    const schedule = await this.scheduleRepo.findOne({ where: { id } });
+    if (!schedule) {
+      throw new NotFoundException({
+        errorCode: 'SCHEDULE_NOT_FOUND',
+        message: 'Tour schedule not found',
+      });
+    }
+
+    const activeBookingCount = await this.bookingRepo.count({
+      where: {
+        tourScheduleId: id,
+        status: In(ACTIVE_BOOKING_STATUSES),
+      },
+    });
+
+    if (activeBookingCount > 0) {
+      throw new ConflictException({
+        errorCode: 'SCHEDULE_HAS_ACTIVE_BOOKINGS',
+        message: 'Cannot delete schedule that still has active bookings',
+      });
+    }
+
+    await this.scheduleRepo.delete(id);
+    return { deleted: true, id };
+  }
+}
+

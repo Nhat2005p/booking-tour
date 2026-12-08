@@ -27,7 +27,11 @@ import {
 import { AuthModule } from './modules/auth/auth.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { HealthModule } from './modules/health/health.module';
+<<<<<<< HEAD
 import { ToursModule } from './modules/tours/tours.module';
+=======
+import { SchedulesModule } from './modules/schedules/schedules.module';
+>>>>>>> origin/feat/tour-schedules-crud
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -70,8 +74,12 @@ import { UsersModule } from './modules/users/users.module';
     }),
     AuthModule,
     UsersModule,
+<<<<<<< HEAD
     CategoriesModule,
     ToursModule,
+=======
+    SchedulesModule,
+>>>>>>> origin/feat/tour-schedules-crud
     HealthModule,
   ],
   controllers: [AppController],
