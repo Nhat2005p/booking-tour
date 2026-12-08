@@ -36,7 +36,10 @@ import { UsersModule } from './modules/users/users.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: process.env.NODE_ENV === 'test' ? ['.env.test'] : ['.env', '.env.example'],
+    }),
     ServeStaticModule.forRoot({
       rootPath: path.join(process.cwd(), 'public', 'uploads'),
       serveRoot: '/uploads',
