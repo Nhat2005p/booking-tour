@@ -19,7 +19,7 @@ import { CancelBookingDto, CreateBookingDto, QueryBookingDto } from './dto/booki
 @Roles(UserRole.USER)
 @Controller('bookings')
 export class BookingsController {
-  constructor(private readonly bookingsService: BookingsService) {}
+  constructor(private readonly bookingsService: BookingsService) { }
 
   @Post()
   @ApiOperation({ summary: 'Tạo đơn đặt tour mới (QT1, QT2, QT3, QT5)' })
