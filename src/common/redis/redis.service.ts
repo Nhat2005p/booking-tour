@@ -12,6 +12,7 @@ export class RedisService implements OnModuleDestroy {
       host: this.configService.get<string>('REDIS_HOST', 'localhost'),
       port: this.configService.get<number>('REDIS_PORT', 6379),
       password: this.configService.get<string>('REDIS_PASSWORD') || undefined,
+      db: Number(this.configService.get<number>('REDIS_DB', 0)),
       lazyConnect: true,
       maxRetriesPerRequest: 2,
     });
