@@ -1,6 +1,7 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { TourStatus } from '../../common/constants/enums';
 import { Tour, UserFavorite } from '../../database/entities';
 import { FavoritesService } from './favorites.service';
 
@@ -58,8 +59,15 @@ describe('FavoritesService', () => {
       expect(mockFavoriteRepo.findOne).not.toHaveBeenCalled();
     });
 
+    it('should throw BadRequestException when trying to favorite a DRAFT tour', async () => {
+      mockTourRepo.findOne.mockResolvedValue({ id: 10, status: TourStatus.DRAFT });
+      mockFavoriteRepo.findOne.mockResolvedValue(null);
+
+      await expect(service.toggleFavorite(1, 10)).rejects.toThrow(BadRequestException);
+    });
+
     it('should add favorite using orIgnore when not yet favorited', async () => {
-      mockTourRepo.findOne.mockResolvedValue({ id: 10 });
+      mockTourRepo.findOne.mockResolvedValue({ id: 10, status: TourStatus.PUBLISHED });
       mockFavoriteRepo.findOne.mockResolvedValue(null);
       mockFavoriteRepo.createQueryBuilder.mockReturnValue(mockInsertQb);
       mockFavoriteRepo.count.mockResolvedValue(1);
@@ -72,7 +80,7 @@ describe('FavoritesService', () => {
     });
 
     it('should remove favorite when already favorited', async () => {
-      mockTourRepo.findOne.mockResolvedValue({ id: 10 });
+      mockTourRepo.findOne.mockResolvedValue({ id: 10, status: TourStatus.PUBLISHED });
       mockFavoriteRepo.findOne.mockResolvedValue({ userId: 1, tourId: 10 });
       mockFavoriteRepo.delete.mockResolvedValue({ affected: 1 });
       mockFavoriteRepo.count.mockResolvedValue(0);

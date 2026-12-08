@@ -2,9 +2,10 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { BookingStatus, TourScheduleStatus } from '../../common/constants/enums';
 import { Booking, TourSchedule } from '../../database/entities';
 
@@ -17,6 +18,8 @@ export interface CompleteScheduleResult {
 
 @Injectable()
 export class ScheduleCompletionService {
+  private readonly logger = new Logger(ScheduleCompletionService.name);
+
   constructor(private readonly dataSource: DataSource) {}
 
   async completeSchedule(scheduleId: number): Promise<CompleteScheduleResult> {
@@ -48,6 +51,18 @@ export class ScheduleCompletionService {
           errorCode: 'SCHEDULE_NOT_ENDED_YET',
           message: 'Cannot complete tour schedule before its end date',
         });
+      }
+
+      const unpaidBookingsCount = await bookingRepo.count({
+        where: {
+          tourScheduleId: schedule.id,
+          status: In([BookingStatus.PENDING_PAYMENT, BookingStatus.DEPOSITED]),
+        },
+      });
+      if (unpaidBookingsCount > 0) {
+        this.logger.warn(
+          `Completing schedule #${schedule.id} while ${unpaidBookingsCount} booking(s) remain in PENDING_PAYMENT or DEPOSITED status`,
+        );
       }
 
       schedule.status = TourScheduleStatus.COMPLETED;

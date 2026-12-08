@@ -29,7 +29,7 @@ export class FavoritesController {
     return this.favoritesService.toggleFavorite(userId, tourId);
   }
 
-  @Get('favorites')
+  @Get('users/me/favorites')
   @ApiOperation({ summary: 'U05 — Xem danh sách Tour yêu thích của cá nhân có phân trang' })
   @ApiResponse({ status: 200, description: 'Danh sách Tour yêu thích kèm thông tin phân trang' })
   @ApiResponse({ status: 401, description: 'Chưa đăng nhập' })

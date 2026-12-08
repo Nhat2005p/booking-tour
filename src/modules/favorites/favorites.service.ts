@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { TourStatus } from '../../common/constants/enums';
 import { Tour, UserFavorite } from '../../database/entities';
 import { FavoritesQueryDto } from './dto/favorites.dto';
 
@@ -37,6 +38,13 @@ export class FavoritesService {
       await this.favoriteRepo.delete({ userId, tourId });
       favorited = false;
     } else {
+      if (tour.status !== TourStatus.PUBLISHED) {
+        throw new BadRequestException({
+          errorCode: 'TOUR_NOT_PUBLISHED',
+          message: 'Cannot favorite a tour that is not published',
+        });
+      }
+
       await this.favoriteRepo
         .createQueryBuilder()
         .insert()

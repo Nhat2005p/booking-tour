@@ -14,6 +14,7 @@ describe('ScheduleCompletionService', () => {
   };
 
   const mockBookingRepo = {
+    count: jest.fn().mockResolvedValue(0),
     update: jest.fn(),
   };
 
