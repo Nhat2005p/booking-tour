@@ -27,6 +27,7 @@ import {
 import { AuthModule } from './modules/auth/auth.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { HealthModule } from './modules/health/health.module';
+import { ToursModule } from './modules/tours/tours.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -70,6 +71,7 @@ import { UsersModule } from './modules/users/users.module';
     AuthModule,
     UsersModule,
     CategoriesModule,
+    ToursModule,
     HealthModule,
   ],
   controllers: [AppController],
