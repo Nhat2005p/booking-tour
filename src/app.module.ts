@@ -25,6 +25,7 @@ import {
   Voucher,
 } from './database/entities';
 import { AuthModule } from './modules/auth/auth.module';
+import { FavoritesModule } from './modules/favorites/favorites.module';
 import { HealthModule } from './modules/health/health.module';
 import { UsersModule } from './modules/users/users.module';
 
@@ -69,6 +70,7 @@ import { UsersModule } from './modules/users/users.module';
     AuthModule,
     UsersModule,
     HealthModule,
+    FavoritesModule,
   ],
   controllers: [AppController],
   providers: [
