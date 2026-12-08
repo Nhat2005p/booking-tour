@@ -6,9 +6,20 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { BookingStatus, TourStatus } from '../../common/constants/enums';
-import { Booking, Category, Tour } from '../../database/entities';
-import { AdminToursQueryDto, CreateTourDto, UpdateTourDto } from './dto/tour.dto';
+import { BookingStatus, TourScheduleStatus, TourStatus } from '../../common/constants/enums';
+import { Booking, Category, Tour, TourSchedule } from '../../database/entities';
+import {
+  AdminToursQueryDto,
+  CreateTourDto,
+  PublicToursQueryDto,
+  UpdateTourDto,
+} from './dto/tour.dto';
+
+const PUBLIC_SORT_COLUMN_MAP: Record<'createdAt' | 'basePrice' | 'durationDays', string> = {
+  createdAt: 'tour.createdAt',
+  basePrice: 'tour.basePrice',
+  durationDays: 'tour.durationDays',
+};
 
 const ACTIVE_BOOKING_STATUSES: BookingStatus[] = [
   BookingStatus.PENDING_PAYMENT,
@@ -114,6 +125,129 @@ export class ToursService {
 
     if (query.status !== undefined) {
       qb.andWhere('tour.status = :status', { status: query.status });
+    }
+
+    const [data, totalItems] = await qb
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
+    const totalPages = totalItems === 0 ? 0 : Math.ceil(totalItems / limit);
+
+    return {
+      data,
+      meta: {
+        page,
+        limit,
+        totalItems,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1 && totalPages > 0,
+      },
+    };
+  }
+
+  async searchPublicTours(query: PublicToursQueryDto) {
+    if (
+      query.minPrice !== undefined &&
+      query.maxPrice !== undefined &&
+      query.minPrice > query.maxPrice
+    ) {
+      throw new BadRequestException({
+        errorCode: 'INVALID_PRICE_RANGE',
+        message: 'minPrice cannot be greater than maxPrice',
+      });
+    }
+
+    if (
+      query.departureDateFrom !== undefined &&
+      query.departureDateTo !== undefined &&
+      new Date(query.departureDateFrom) > new Date(query.departureDateTo)
+    ) {
+      throw new BadRequestException({
+        errorCode: 'INVALID_DATE_RANGE',
+        message: 'departureDateFrom cannot be after departureDateTo',
+      });
+    }
+
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const sortColumn = PUBLIC_SORT_COLUMN_MAP[query.sortBy ?? 'createdAt'];
+    const sortOrder = query.sortOrder ?? 'DESC';
+
+    const qb = this.tourRepo
+      .createQueryBuilder('tour')
+      .leftJoinAndSelect('tour.category', 'category')
+      .where('tour.status = :publishedStatus', { publishedStatus: TourStatus.PUBLISHED })
+      .orderBy(sortColumn, sortOrder);
+
+    if (query.search?.trim()) {
+      const keyword = `%${query.search.trim()}%`;
+      qb.andWhere(
+        '(tour.title LIKE :keyword OR tour.destination LIKE :keyword OR tour.departureLocation LIKE :keyword)',
+        { keyword },
+      );
+    }
+
+    if (query.categoryId !== undefined) {
+      qb.andWhere('tour.categoryId = :categoryId', { categoryId: query.categoryId });
+    }
+
+    if (query.categorySlug?.trim()) {
+      qb.andWhere('category.slug = :categorySlug', { categorySlug: query.categorySlug.trim() });
+    }
+
+    if (query.departureLocation?.trim()) {
+      qb.andWhere('tour.departureLocation LIKE :departureLocation', {
+        departureLocation: `%${query.departureLocation.trim()}%`,
+      });
+    }
+
+    if (query.destination?.trim()) {
+      qb.andWhere('tour.destination LIKE :destination', {
+        destination: `%${query.destination.trim()}%`,
+      });
+    }
+
+    if (query.minPrice !== undefined) {
+      qb.andWhere('tour.basePrice >= :minPrice', { minPrice: query.minPrice });
+    }
+
+    if (query.maxPrice !== undefined) {
+      qb.andWhere('tour.basePrice <= :maxPrice', { maxPrice: query.maxPrice });
+    }
+
+    if (query.departureDateFrom !== undefined || query.departureDateTo !== undefined) {
+      qb.andWhere((subQb) => {
+        const sub = subQb
+          .subQuery()
+          .select('1')
+          .from(TourSchedule, 'schedule')
+          .where('schedule.tourId = tour.id')
+          .andWhere('schedule.status = :openScheduleStatus')
+          .andWhere('schedule.bookedCount < schedule.maxParticipants');
+
+        if (query.departureDateFrom !== undefined) {
+          sub.andWhere('schedule.startDate >= :departureDateFrom');
+        }
+        if (query.departureDateTo !== undefined) {
+          sub.andWhere('schedule.startDate <= :departureDateTo');
+        }
+
+        return `EXISTS ${sub.getQuery()}`;
+      });
+
+      qb.setParameter('openScheduleStatus', TourScheduleStatus.OPEN);
+      if (query.departureDateFrom !== undefined) {
+        qb.setParameter('departureDateFrom', new Date(query.departureDateFrom));
+      }
+      if (query.departureDateTo !== undefined) {
+        const endDate =
+          query.departureDateTo.length === 10
+            ? new Date(`${query.departureDateTo}T23:59:59.999Z`)
+            : new Date(query.departureDateTo);
+        qb.setParameter('departureDateTo', endDate);
+      }
     }
 
     const [data, totalItems] = await qb
@@ -252,4 +386,3 @@ export class ToursService {
     return { deleted: true, id };
   }
 }
-

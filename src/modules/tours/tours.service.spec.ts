@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { TourStatus } from '../../common/constants/enums';
@@ -10,8 +10,10 @@ describe('ToursService', () => {
 
   const mockTourQb = {
     leftJoinAndSelect: jest.fn().mockReturnThis(),
+    where: jest.fn().mockReturnThis(),
     orderBy: jest.fn().mockReturnThis(),
     andWhere: jest.fn().mockReturnThis(),
+    setParameter: jest.fn().mockReturnThis(),
     skip: jest.fn().mockReturnThis(),
     take: jest.fn().mockReturnThis(),
     getManyAndCount: jest.fn(),
@@ -170,5 +172,54 @@ describe('ToursService', () => {
     expect(result).toEqual({ deleted: true, id: 1 });
     expect(mockTourRepo.delete).toHaveBeenCalledWith(1);
   });
-});
 
+  describe('searchPublicTours', () => {
+    it('should throw BadRequestException when minPrice > maxPrice', async () => {
+      await expect(
+        service.searchPublicTours({
+          page: 1,
+          limit: 10,
+          sortBy: 'createdAt',
+          sortOrder: 'DESC',
+          minPrice: 5000000,
+          maxPrice: 2000000,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw BadRequestException when departureDateFrom > departureDateTo', async () => {
+      await expect(
+        service.searchPublicTours({
+          page: 1,
+          limit: 10,
+          sortBy: 'createdAt',
+          sortOrder: 'DESC',
+          departureDateFrom: '2026-12-30',
+          departureDateTo: '2026-12-10',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should filter published tours with sorting and pagination', async () => {
+      mockTourQb.getManyAndCount.mockResolvedValue([[{ id: 1, title: 'Phú Quốc' }], 1]);
+
+      const result = await service.searchPublicTours({
+        page: 1,
+        limit: 10,
+        search: 'Phú Quốc',
+        categoryId: 1,
+        minPrice: 1000000,
+        maxPrice: 6000000,
+        sortBy: 'basePrice',
+        sortOrder: 'ASC',
+      });
+
+      expect(mockTourQb.where).toHaveBeenCalledWith('tour.status = :publishedStatus', {
+        publishedStatus: TourStatus.PUBLISHED,
+      });
+      expect(mockTourQb.orderBy).toHaveBeenCalledWith('tour.basePrice', 'ASC');
+      expect(result.data).toHaveLength(1);
+      expect(result.meta.totalItems).toBe(1);
+    });
+  });
+});

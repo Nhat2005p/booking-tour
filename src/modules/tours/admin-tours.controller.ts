@@ -52,4 +52,3 @@ export class AdminToursController {
     return this.toursService.remove(id);
   }
 }
-

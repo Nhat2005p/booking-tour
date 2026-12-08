@@ -1,7 +1,9 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -124,4 +126,96 @@ export class AdminToursQueryDto {
   @IsOptional()
   @IsEnum(TourStatus)
   status?: TourStatus;
+}
+
+export class PublicToursQueryDto {
+  @ApiPropertyOptional({ description: 'Page number', example: 1, default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @ApiPropertyOptional({ description: 'Items per page', example: 10, default: 10, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit: number = 10;
+
+  @ApiPropertyOptional({ description: 'Search keyword (title, destination, departure location)' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by category ID', example: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  categoryId?: number;
+
+  @ApiPropertyOptional({ description: 'Filter by category slug', example: 'tour-bien-dao' })
+  @IsOptional()
+  @IsString()
+  categorySlug?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by departure location', example: 'TP. Hồ Chí Minh' })
+  @IsOptional()
+  @IsString()
+  departureLocation?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by destination', example: 'Phú Quốc' })
+  @IsOptional()
+  @IsString()
+  destination?: string;
+
+  @ApiPropertyOptional({ description: 'Minimum base price in VND', example: 1000000 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  minPrice?: number;
+
+  @ApiPropertyOptional({ description: 'Maximum base price in VND', example: 6000000 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  maxPrice?: number;
+
+  @ApiPropertyOptional({
+    description: 'Filter tours with open schedules departing from this date (ISO 8601)',
+    example: '2026-12-01',
+  })
+  @IsOptional()
+  @IsDateString()
+  departureDateFrom?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter tours with open schedules departing up to this date (ISO 8601)',
+    example: '2026-12-31',
+  })
+  @IsOptional()
+  @IsDateString()
+  departureDateTo?: string;
+
+  @ApiPropertyOptional({
+    description: 'Sort field',
+    enum: ['createdAt', 'basePrice', 'durationDays'],
+    default: 'createdAt',
+  })
+  @IsOptional()
+  @IsIn(['createdAt', 'basePrice', 'durationDays'])
+  sortBy: 'createdAt' | 'basePrice' | 'durationDays' = 'createdAt';
+
+  @ApiPropertyOptional({
+    description: 'Sort order',
+    enum: ['ASC', 'DESC'],
+    default: 'DESC',
+  })
+  @IsOptional()
+  @IsIn(['ASC', 'DESC'])
+  sortOrder: 'ASC' | 'DESC' = 'DESC';
 }
