@@ -131,4 +131,3 @@ describe('CategoriesService', () => {
     expect(mockCategoryRepo.delete).toHaveBeenCalledWith(1);
   });
 });
-

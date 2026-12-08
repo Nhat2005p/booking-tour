@@ -11,4 +11,3 @@ import { SchedulesService } from './schedules.service';
   exports: [SchedulesService],
 })
 export class SchedulesModule {}
-

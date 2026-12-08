@@ -15,4 +15,3 @@ export class CategoriesController {
     return this.categoriesService.findAllWithTourCount();
   }
 }
-

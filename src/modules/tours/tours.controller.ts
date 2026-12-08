@@ -18,4 +18,3 @@ export class ToursController {
     return this.toursService.searchPublicTours(query);
   }
 }
-

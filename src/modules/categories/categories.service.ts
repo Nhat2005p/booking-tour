@@ -161,4 +161,3 @@ export class CategoriesService {
     return { deleted: true, id };
   }
 }
-

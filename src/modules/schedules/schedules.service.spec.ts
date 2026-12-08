@@ -125,4 +125,3 @@ describe('SchedulesService', () => {
     expect(mockScheduleRepo.delete).toHaveBeenCalledWith(1);
   });
 });
-

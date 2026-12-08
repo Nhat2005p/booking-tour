@@ -52,4 +52,3 @@ export class AdminSchedulesController {
     return this.schedulesService.remove(id);
   }
 }
-

@@ -50,4 +50,3 @@ export class PaginationQueryDto {
     return (this.page - 1) * this.limit;
   }
 }
-
