@@ -41,6 +41,10 @@ export class BookingsService {
     return `${prefix}-${timestamp}-${random}`;
   }
 
+  private normalizeEndDate(rawDate: string): Date {
+    return rawDate.length === 10 ? new Date(`${rawDate}T23:59:59.999Z`) : new Date(rawDate);
+  }
+
   async createBooking(userId: number, dto: CreateBookingDto): Promise<Booking> {
     if (dto.numPeople < 1 || dto.numPeople > 10) {
       throw new BadRequestException({
@@ -153,7 +157,7 @@ export class BookingsService {
       qb.andWhere('booking.createdAt >= :fromDate', { fromDate: new Date(query.fromDate) });
     }
     if (query.toDate) {
-      qb.andWhere('booking.createdAt <= :toDate', { toDate: new Date(query.toDate) });
+      qb.andWhere('booking.createdAt <= :toDate', { toDate: this.normalizeEndDate(query.toDate) });
     }
 
     qb.orderBy('booking.createdAt', 'DESC')
@@ -215,7 +219,7 @@ export class BookingsService {
       qb.andWhere('booking.createdAt >= :fromDate', { fromDate: new Date(query.fromDate) });
     }
     if (query.toDate) {
-      qb.andWhere('booking.createdAt <= :toDate', { toDate: new Date(query.toDate) });
+      qb.andWhere('booking.createdAt <= :toDate', { toDate: this.normalizeEndDate(query.toDate) });
     }
 
     qb.orderBy('booking.createdAt', 'DESC')
@@ -308,8 +312,7 @@ export class BookingsService {
       let refundAmount = 0;
 
       if (booking.status !== BookingStatus.PENDING_PAYMENT && paidAmount > 0) {
-        const daysBeforeDeparture =
-          (schedule.startDate.getTime() - now.getTime()) / MS_PER_DAY;
+        const daysBeforeDeparture = (schedule.startDate.getTime() - now.getTime()) / MS_PER_DAY;
         if (daysBeforeDeparture >= 7) {
           refundAmount = Math.round(paidAmount * 0.8);
         } else if (daysBeforeDeparture >= 3) {

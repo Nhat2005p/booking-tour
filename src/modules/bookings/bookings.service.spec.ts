@@ -2,11 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException } from '@nes
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import {
-  BookingStatus,
-  PaymentOption,
-  TourScheduleStatus,
-} from '../../common/constants/enums';
+import { BookingStatus, PaymentOption, TourScheduleStatus } from '../../common/constants/enums';
 import { Booking, Payment, TourSchedule } from '../../database/entities';
 import { VouchersService } from '../vouchers/vouchers.service';
 import { BookingsService } from './bookings.service';

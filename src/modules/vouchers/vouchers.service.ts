@@ -145,7 +145,11 @@ export class VouchersService {
   /**
    * Kiểm tra hợp lệ và tính số tiền được giảm theo QT5.
    */
-  validateAndCalculateDiscount(voucher: Voucher | null, orderAmount: number, now = new Date()): number {
+  validateAndCalculateDiscount(
+    voucher: Voucher | null,
+    orderAmount: number,
+    now = new Date(),
+  ): number {
     if (!voucher) {
       throw new NotFoundException({
         errorCode: 'VOUCHER_NOT_FOUND',

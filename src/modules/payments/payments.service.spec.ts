@@ -40,6 +40,8 @@ describe('PaymentsService (QT3 & Webhook)', () => {
     sendRefundConfirmedEmail: jest.fn(),
   };
 
+  const mockPaymentRepo = { find: jest.fn(), findOne: jest.fn() };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -50,13 +52,14 @@ describe('PaymentsService (QT3 & Webhook)', () => {
           useValue: { get: jest.fn((_k, def) => def) },
         },
         { provide: MailService, useValue: mockMailService },
-        { provide: getRepositoryToken(Payment), useValue: { find: jest.fn(), findOne: jest.fn() } },
+        { provide: getRepositoryToken(Payment), useValue: mockPaymentRepo },
         { provide: getRepositoryToken(Booking), useValue: { findOne: jest.fn() } },
       ],
     }).compile();
 
     service = module.get<PaymentsService>(PaymentsService);
     jest.clearAllMocks();
+    mockPaymentRepo.findOne.mockResolvedValue(null);
   });
 
   it('QT3: should reject DEPOSIT if amount != 30% depositAmount', async () => {
@@ -137,5 +140,56 @@ describe('PaymentsService (QT3 & Webhook)', () => {
     mockManager.findOne.mockResolvedValueOnce({ id: 99, status: PaymentStatus.PAID } as Payment);
 
     await expect(service.handleMockWebhook(sig, dto)).rejects.toThrow(ConflictException);
+  });
+
+  it('createPayment: should reject when booking already has a PENDING payment', async () => {
+    mockManager.findOne
+      .mockResolvedValueOnce({
+        id: 1,
+        userId: 1,
+        tourScheduleId: 1,
+        status: BookingStatus.PENDING_PAYMENT,
+        totalAmount: '1000000',
+        depositAmount: '300000',
+        paidAmount: '0',
+      } as Booking)
+      .mockResolvedValueOnce({
+        id: 1,
+        startDate: new Date(Date.now() + 10 * 86400000),
+      } as TourSchedule);
+    mockPaymentRepo.findOne.mockResolvedValueOnce({ id: 5, status: PaymentStatus.PENDING });
+
+    await expect(
+      service.createPayment(1, 1, {
+        paymentType: PaymentType.DEPOSIT,
+        paymentMethod: PaymentMethod.BANK_TRANSFER,
+        amount: 300000,
+      }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('verifyPayment: should reject verifying a duplicate DEPOSIT on an already DEPOSITED booking', async () => {
+    mockQb.getOne
+      .mockResolvedValueOnce({
+        id: 2,
+        bookingId: 1,
+        paymentType: PaymentType.DEPOSIT,
+        amount: '300000',
+        status: PaymentStatus.PENDING,
+      } as Payment)
+      .mockResolvedValueOnce({
+        id: 1,
+        tourScheduleId: 1,
+        status: BookingStatus.DEPOSITED,
+        totalAmount: '1000000',
+        depositAmount: '300000',
+        paidAmount: '300000',
+      } as Booking);
+    mockManager.findOne.mockResolvedValueOnce({
+      id: 1,
+      startDate: new Date(Date.now() + 10 * 86400000),
+    } as TourSchedule);
+
+    await expect(service.verifyPayment(99, 2)).rejects.toThrow(BadRequestException);
   });
 });

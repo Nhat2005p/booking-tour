@@ -46,6 +46,27 @@ export class PaymentsService {
     return `PAY-${timestamp}-${random}`;
   }
 
+  private async notifyPaymentSuccess(booking: Booking, user: User | null): Promise<void> {
+    if (!user) return;
+    if (booking.status === BookingStatus.PAID) {
+      await this.mailService.sendPaymentCompletedEmail(
+        user.email,
+        user.fullName,
+        booking.bookingCode,
+        Number(booking.totalAmount),
+      );
+    } else if (booking.status === BookingStatus.DEPOSITED) {
+      const remaining = Number(booking.totalAmount) - Number(booking.paidAmount);
+      await this.mailService.sendDepositConfirmedEmail(
+        user.email,
+        user.fullName,
+        booking.bookingCode,
+        Number(booking.paidAmount),
+        remaining,
+      );
+    }
+  }
+
   private validatePaymentRule(
     booking: Booking,
     schedule: TourSchedule,
@@ -148,6 +169,27 @@ export class PaymentsService {
         });
       }
 
+      if (
+        booking.status === BookingStatus.PENDING_PAYMENT &&
+        booking.holdExpiresAt &&
+        booking.holdExpiresAt.getTime() < now.getTime()
+      ) {
+        throw new BadRequestException({
+          errorCode: 'BOOKING_HOLD_EXPIRED',
+          message: 'Đơn đặt tour đã quá hạn giữ chỗ 24 giờ',
+        });
+      }
+
+      const existingPending = await this.paymentRepository.findOne({
+        where: { bookingId: booking.id, status: PaymentStatus.PENDING },
+      });
+      if (existingPending) {
+        throw new ConflictException({
+          errorCode: 'PAYMENT_PENDING_EXISTS',
+          message: 'Đơn đặt tour đang có một giao dịch chờ xác nhận',
+        });
+      }
+
       this.validatePaymentRule(booking, schedule, dto.paymentType, dto.amount, now);
 
       const payment = manager.create(Payment, {
@@ -241,6 +283,18 @@ export class PaymentsService {
         });
       }
 
+      const schedule = await manager.findOne(TourSchedule, {
+        where: { id: booking.tourScheduleId },
+      });
+      if (!schedule) {
+        throw new NotFoundException({
+          errorCode: 'SCHEDULE_NOT_FOUND',
+          message: 'Không tìm thấy đợt khởi hành',
+        });
+      }
+
+      this.validatePaymentRule(booking, schedule, payment.paymentType, Number(payment.amount), now);
+
       const newPaidAmount = Number(booking.paidAmount) + Number(payment.amount);
       const totalAmount = Number(booking.totalAmount);
       const depositAmount = Number(booking.depositAmount);
@@ -270,26 +324,7 @@ export class PaymentsService {
       return { payment, booking, user };
     });
 
-    if (result.user) {
-      if (result.booking.status === BookingStatus.PAID) {
-        await this.mailService.sendPaymentCompletedEmail(
-          result.user.email,
-          result.user.fullName,
-          result.booking.bookingCode,
-          Number(result.booking.totalAmount),
-        );
-      } else if (result.booking.status === BookingStatus.DEPOSITED) {
-        const remaining =
-          Number(result.booking.totalAmount) - Number(result.booking.paidAmount);
-        await this.mailService.sendDepositConfirmedEmail(
-          result.user.email,
-          result.user.fullName,
-          result.booking.bookingCode,
-          Number(result.booking.paidAmount),
-          remaining,
-        );
-      }
-    }
+    await this.notifyPaymentSuccess(result.booking, result.user);
 
     return { payment: result.payment, booking: result.booking };
   }
@@ -353,9 +388,7 @@ export class PaymentsService {
       await manager.save(Payment, payment);
 
       const booking = await manager.findOne(Booking, { where: { id: payment.bookingId } });
-      const user = booking
-        ? await manager.findOne(User, { where: { id: booking.userId } })
-        : null;
+      const user = booking ? await manager.findOne(User, { where: { id: booking.userId } }) : null;
 
       return { payment, booking, user };
     });
@@ -383,14 +416,18 @@ export class PaymentsService {
       .update(JSON.stringify(dto))
       .digest('hex');
 
-    if (!signature || signature !== expectedSignature) {
+    if (
+      !signature ||
+      signature.length !== expectedSignature.length ||
+      !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature))
+    ) {
       throw new UnauthorizedException({
         errorCode: 'INVALID_WEBHOOK_SIGNATURE',
         message: 'Chữ ký HMAC webhook không hợp lệ',
       });
     }
 
-    return this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       const existing = await manager.findOne(Payment, {
         where: { idempotencyKey: dto.idempotencyKey },
       });
@@ -425,6 +462,17 @@ export class PaymentsService {
       }
 
       const now = new Date();
+      if (
+        booking.status === BookingStatus.PENDING_PAYMENT &&
+        booking.holdExpiresAt &&
+        booking.holdExpiresAt.getTime() < now.getTime()
+      ) {
+        throw new BadRequestException({
+          errorCode: 'BOOKING_HOLD_EXPIRED',
+          message: 'Đơn đặt tour đã quá hạn giữ chỗ 24 giờ',
+        });
+      }
+
       this.validatePaymentRule(booking, schedule, dto.paymentType, dto.amount, now);
 
       const newPaidAmount = Number(booking.paidAmount) + dto.amount;
@@ -449,7 +497,11 @@ export class PaymentsService {
       });
 
       const savedPayment = await manager.save(Payment, payment);
-      return { payment: savedPayment, booking };
+      const user = await manager.findOne(User, { where: { id: booking.userId } });
+      return { payment: savedPayment, booking, user };
     });
+
+    await this.notifyPaymentSuccess(result.booking, result.user);
+    return { payment: result.payment, booking: result.booking };
   }
 }

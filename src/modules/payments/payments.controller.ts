@@ -21,7 +21,9 @@ export class PaymentsController {
 
   @Post('bookings/:id/payments')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Tạo yêu cầu đặt cọc 30% / thanh toán 100% / thanh toán 70% còn lại (QT3)' })
+  @ApiOperation({
+    summary: 'Tạo yêu cầu đặt cọc 30% / thanh toán 100% / thanh toán 70% còn lại (QT3)',
+  })
   createPayment(
     @CurrentUser('id') userId: number,
     @Param('id', ParseIntPipe) bookingId: number,

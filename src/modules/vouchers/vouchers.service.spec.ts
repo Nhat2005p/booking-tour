@@ -17,10 +17,7 @@ describe('VouchersService (QT5)', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        VouchersService,
-        { provide: getRepositoryToken(Voucher), useValue: mockRepo },
-      ],
+      providers: [VouchersService, { provide: getRepositoryToken(Voucher), useValue: mockRepo }],
     }).compile();
 
     service = module.get<VouchersService>(VouchersService);
