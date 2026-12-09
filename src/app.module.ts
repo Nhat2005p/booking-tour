@@ -28,6 +28,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { FavoritesModule } from './modules/favorites/favorites.module';
 import { HealthModule } from './modules/health/health.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
 import { ScheduleCompletionModule } from './modules/schedule-completion/schedule-completion.module';
 import { SchedulesModule } from './modules/schedules/schedules.module';
 import { ToursModule } from './modules/tours/tours.module';
@@ -81,6 +82,7 @@ import { UsersModule } from './modules/users/users.module';
     SchedulesModule,
     ScheduleCompletionModule,
     FavoritesModule,
+    ReviewsModule,
     HealthModule,
   ],
   controllers: [AppController],
