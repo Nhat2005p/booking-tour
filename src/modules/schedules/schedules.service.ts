@@ -2,12 +2,15 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { BookingStatus, TourScheduleStatus } from '../../common/constants/enums';
+import { RedisService } from '../../common/redis/redis.service';
 import { Booking, Tour, TourSchedule } from '../../database/entities';
+import { TOUR_LIST_CACHE_PATTERN } from '../tours/tour-cache.constants';
 import { AdminSchedulesQueryDto, CreateScheduleDto, UpdateScheduleDto } from './dto/schedule.dto';
 
 const ACTIVE_BOOKING_STATUSES: BookingStatus[] = [
@@ -18,6 +21,8 @@ const ACTIVE_BOOKING_STATUSES: BookingStatus[] = [
 
 @Injectable()
 export class SchedulesService {
+  private readonly logger = new Logger(SchedulesService.name);
+
   constructor(
     @InjectRepository(TourSchedule)
     private readonly scheduleRepo: Repository<TourSchedule>,
@@ -25,7 +30,16 @@ export class SchedulesService {
     private readonly tourRepo: Repository<Tour>,
     @InjectRepository(Booking)
     private readonly bookingRepo: Repository<Booking>,
+    private readonly redisService: RedisService,
   ) {}
+
+  private async invalidateTourListCache(): Promise<void> {
+    try {
+      await this.redisService.delByPattern(TOUR_LIST_CACHE_PATTERN);
+    } catch (error) {
+      this.logger.warn(`Failed to invalidate tour list cache: ${(error as Error).message}`);
+    }
+  }
 
   private validateDateRange(startDate: Date, endDate: Date): void {
     if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
@@ -124,6 +138,7 @@ export class SchedulesService {
     });
 
     const saved = await this.scheduleRepo.save(schedule);
+    await this.invalidateTourListCache();
     return this.formatSchedule(saved);
   }
 
@@ -160,6 +175,7 @@ export class SchedulesService {
     }
 
     const saved = await this.scheduleRepo.save(schedule);
+    await this.invalidateTourListCache();
     return this.formatSchedule(saved);
   }
 
@@ -190,6 +206,7 @@ export class SchedulesService {
     }
 
     await this.scheduleRepo.delete(id);
+    await this.invalidateTourListCache();
     return { deleted: true, id };
   }
 }

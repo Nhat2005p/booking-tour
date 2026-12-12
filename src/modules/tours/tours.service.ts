@@ -2,11 +2,13 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BookingStatus, TourScheduleStatus, TourStatus } from '../../common/constants/enums';
+import { RedisService } from '../../common/redis/redis.service';
 import { Booking, Category, Tour, TourSchedule } from '../../database/entities';
 import {
   AdminToursQueryDto,
@@ -14,6 +16,11 @@ import {
   PublicToursQueryDto,
   UpdateTourDto,
 } from './dto/tour.dto';
+import {
+  buildTourListCacheKey,
+  TOUR_LIST_CACHE_PATTERN,
+  TOUR_LIST_CACHE_TTL_SECONDS,
+} from './tour-cache.constants';
 
 const PUBLIC_SORT_COLUMN_MAP: Record<'createdAt' | 'basePrice' | 'durationDays', string> = {
   createdAt: 'tour.createdAt',
@@ -29,6 +36,8 @@ const ACTIVE_BOOKING_STATUSES: BookingStatus[] = [
 
 @Injectable()
 export class ToursService {
+  private readonly logger = new Logger(ToursService.name);
+
   constructor(
     @InjectRepository(Tour)
     private readonly tourRepo: Repository<Tour>,
@@ -36,7 +45,16 @@ export class ToursService {
     private readonly categoryRepo: Repository<Category>,
     @InjectRepository(Booking)
     private readonly bookingRepo: Repository<Booking>,
+    private readonly redisService: RedisService,
   ) {}
+
+  async invalidateTourListCache(): Promise<void> {
+    try {
+      await this.redisService.delByPattern(TOUR_LIST_CACHE_PATTERN);
+    } catch (error) {
+      this.logger.warn(`Failed to invalidate tour list cache: ${(error as Error).message}`);
+    }
+  }
 
   private toSlug(input: string): string {
     return input
@@ -170,6 +188,16 @@ export class ToursService {
       });
     }
 
+    const cacheKey = buildTourListCacheKey(query);
+    try {
+      const cached = await this.redisService.get(cacheKey);
+      if (cached) {
+        return JSON.parse(cached);
+      }
+    } catch (error) {
+      this.logger.warn(`Redis cache read failed for ${cacheKey}: ${(error as Error).message}`);
+    }
+
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
     const sortColumn = PUBLIC_SORT_COLUMN_MAP[query.sortBy ?? 'createdAt'];
@@ -257,7 +285,7 @@ export class ToursService {
 
     const totalPages = totalItems === 0 ? 0 : Math.ceil(totalItems / limit);
 
-    return {
+    const result = {
       data,
       meta: {
         page,
@@ -268,6 +296,18 @@ export class ToursService {
         hasPreviousPage: page > 1 && totalPages > 0,
       },
     };
+
+    try {
+      await this.redisService.setWithTtl(
+        cacheKey,
+        JSON.stringify(result),
+        TOUR_LIST_CACHE_TTL_SECONDS,
+      );
+    } catch (error) {
+      this.logger.warn(`Redis cache write failed for ${cacheKey}: ${(error as Error).message}`);
+    }
+
+    return result;
   }
 
   async findOneForAdmin(id: number): Promise<Tour> {
@@ -304,7 +344,9 @@ export class ToursService {
       status: dto.status ?? TourStatus.DRAFT,
     });
 
-    return this.tourRepo.save(tour);
+    const saved = await this.tourRepo.save(tour);
+    await this.invalidateTourListCache();
+    return saved;
   }
 
   async update(id: number, dto: UpdateTourDto): Promise<Tour> {
@@ -350,7 +392,9 @@ export class ToursService {
       tour.status = dto.status;
     }
 
-    return this.tourRepo.save(tour);
+    const saved = await this.tourRepo.save(tour);
+    await this.invalidateTourListCache();
+    return saved;
   }
 
   /**
@@ -383,6 +427,7 @@ export class ToursService {
     }
 
     await this.tourRepo.delete(id);
+    await this.invalidateTourListCache();
     return { deleted: true, id };
   }
 }

@@ -2,7 +2,9 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { TourScheduleStatus } from '../../common/constants/enums';
+import { RedisService } from '../../common/redis/redis.service';
 import { Booking, Tour, TourSchedule } from '../../database/entities';
+import { TOUR_LIST_CACHE_PATTERN } from '../tours/tour-cache.constants';
 import { SchedulesService } from './schedules.service';
 
 describe('SchedulesService', () => {
@@ -33,14 +35,20 @@ describe('SchedulesService', () => {
     count: jest.fn(),
   };
 
+  const mockRedisService = {
+    delByPattern: jest.fn(),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockRedisService.delByPattern.mockResolvedValue(0);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         SchedulesService,
         { provide: getRepositoryToken(TourSchedule), useValue: mockScheduleRepo },
         { provide: getRepositoryToken(Tour), useValue: mockTourRepo },
         { provide: getRepositoryToken(Booking), useValue: mockBookingRepo },
+        { provide: RedisService, useValue: mockRedisService },
       ],
     }).compile();
 
@@ -123,5 +131,6 @@ describe('SchedulesService', () => {
     const result = await service.remove(1);
     expect(result).toEqual({ deleted: true, id: 1 });
     expect(mockScheduleRepo.delete).toHaveBeenCalledWith(1);
+    expect(mockRedisService.delByPattern).toHaveBeenCalledWith(TOUR_LIST_CACHE_PATTERN);
   });
 });

@@ -2,11 +2,14 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { RedisService } from '../../common/redis/redis.service';
 import { Category, Tour } from '../../database/entities';
+import { TOUR_LIST_CACHE_PATTERN } from '../tours/tour-cache.constants';
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 
 export interface CategoryWithCount {
@@ -21,12 +24,23 @@ export interface CategoryWithCount {
 
 @Injectable()
 export class CategoriesService {
+  private readonly logger = new Logger(CategoriesService.name);
+
   constructor(
     @InjectRepository(Category)
     private readonly categoryRepo: Repository<Category>,
     @InjectRepository(Tour)
     private readonly tourRepo: Repository<Tour>,
+    private readonly redisService: RedisService,
   ) {}
+
+  private async invalidateTourListCache(): Promise<void> {
+    try {
+      await this.redisService.delByPattern(TOUR_LIST_CACHE_PATTERN);
+    } catch (error) {
+      this.logger.warn(`Failed to invalidate tour list cache: ${(error as Error).message}`);
+    }
+  }
 
   private toSlug(input: string): string {
     return input
@@ -140,7 +154,9 @@ export class CategoriesService {
       category.description = dto.description;
     }
 
-    return this.categoryRepo.save(category);
+    const saved = await this.categoryRepo.save(category);
+    await this.invalidateTourListCache();
+    return saved;
   }
 
   /**
@@ -158,6 +174,7 @@ export class CategoriesService {
     }
 
     await this.categoryRepo.delete(id);
+    await this.invalidateTourListCache();
     return { deleted: true, id };
   }
 }
