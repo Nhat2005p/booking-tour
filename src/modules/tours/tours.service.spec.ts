@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { TourStatus } from '../../common/constants/enums';
-import { Booking, Category, Tour } from '../../database/entities';
+import { Attachment, Booking, Category, Review, Tour, TourSchedule } from '../../database/entities';
 import { ToursService } from './tours.service';
 
 describe('ToursService', () => {
@@ -42,6 +42,34 @@ describe('ToursService', () => {
     createQueryBuilder: jest.fn(() => mockBookingQb),
   };
 
+  const mockScheduleQb = {
+    where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    orderBy: jest.fn().mockReturnThis(),
+    getMany: jest.fn(),
+  };
+
+  const mockReviewQb = {
+    leftJoin: jest.fn().mockReturnThis(),
+    addSelect: jest.fn().mockReturnThis(),
+    where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    orderBy: jest.fn().mockReturnThis(),
+    getMany: jest.fn(),
+  };
+
+  const mockScheduleRepo = {
+    createQueryBuilder: jest.fn(() => mockScheduleQb),
+  };
+
+  const mockAttachmentRepo = {
+    find: jest.fn(),
+  };
+
+  const mockReviewRepo = {
+    createQueryBuilder: jest.fn(() => mockReviewQb),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
@@ -50,6 +78,9 @@ describe('ToursService', () => {
         { provide: getRepositoryToken(Tour), useValue: mockTourRepo },
         { provide: getRepositoryToken(Category), useValue: mockCategoryRepo },
         { provide: getRepositoryToken(Booking), useValue: mockBookingRepo },
+        { provide: getRepositoryToken(TourSchedule), useValue: mockScheduleRepo },
+        { provide: getRepositoryToken(Attachment), useValue: mockAttachmentRepo },
+        { provide: getRepositoryToken(Review), useValue: mockReviewRepo },
       ],
     }).compile();
 
@@ -220,6 +251,38 @@ describe('ToursService', () => {
       expect(mockTourQb.orderBy).toHaveBeenCalledWith('tour.basePrice', 'ASC');
       expect(result.data).toHaveLength(1);
       expect(result.meta.totalItems).toBe(1);
+    });
+  });
+
+  describe('findPublicTourBySlug', () => {
+    it('should throw NotFoundException when published tour is not found', async () => {
+      mockTourRepo.findOne.mockResolvedValue(null);
+
+      await expect(service.findPublicTourBySlug('missing-slug')).rejects.toThrow(NotFoundException);
+    });
+
+    it('should return tour detail with images, available schedules, and review summary', async () => {
+      mockTourRepo.findOne.mockResolvedValue({
+        id: 1,
+        slug: 'kham-pha-phu-quoc-3n2d',
+        title: 'Khám phá Phú Quốc 3N2Đ',
+        status: TourStatus.PUBLISHED,
+      });
+      mockAttachmentRepo.find.mockResolvedValue([{ id: 'img-1', url: '/uploads/tours/1.jpg' }]);
+      mockScheduleQb.getMany.mockResolvedValue([{ id: 10, maxParticipants: 20, bookedCount: 5 }]);
+      mockReviewQb.getMany.mockResolvedValue([
+        { id: 1, rating: 5, comment: 'Tuyệt vời' },
+        { id: 2, rating: 4, comment: 'Rất tốt' },
+      ]);
+
+      const result = await service.findPublicTourBySlug('kham-pha-phu-quoc-3n2d');
+
+      expect(result.images).toHaveLength(1);
+      expect(result.schedules[0].availableSlots).toBe(15);
+      expect(result.reviewSummary).toEqual({
+        totalReviews: 2,
+        averageRating: 4.5,
+      });
     });
   });
 });
