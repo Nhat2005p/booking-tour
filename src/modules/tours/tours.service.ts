@@ -313,7 +313,7 @@ export class ToursService {
       this.reviewRepo
         .createQueryBuilder('review')
         .leftJoin('review.user', 'user')
-        .addSelect(['user.id', 'user.fullName', 'user.avatarUrl'])
+        .addSelect(['user.id', 'user.fullName'])
         .where('review.tourId = :tourId', { tourId: tour.id })
         .andWhere('review.status = :status', { status: ReviewStatus.APPROVED })
         .orderBy('review.createdAt', 'DESC')
