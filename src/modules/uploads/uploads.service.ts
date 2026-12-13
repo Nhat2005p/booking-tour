@@ -1,19 +1,32 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Repository } from 'typeorm';
 import { AttachableType } from '../../common/constants/enums';
+import { RedisService } from '../../common/redis/redis.service';
 import { Attachment, Tour } from '../../database/entities';
+import { TOUR_LIST_CACHE_PATTERN } from '../tours/tour-cache.constants';
 
 @Injectable()
 export class UploadsService {
+  private readonly logger = new Logger(UploadsService.name);
+
   constructor(
     @InjectRepository(Attachment)
     private readonly attachmentRepo: Repository<Attachment>,
     @InjectRepository(Tour)
     private readonly tourRepo: Repository<Tour>,
+    private readonly redisService: RedisService,
   ) {}
+
+  private async invalidateTourListCache(): Promise<void> {
+    try {
+      await this.redisService.delByPattern(TOUR_LIST_CACHE_PATTERN);
+    } catch (error) {
+      this.logger.warn(`Failed to invalidate tour list cache: ${(error as Error).message}`);
+    }
+  }
 
   private safeUnlink(filePath: string): void {
     try {
@@ -91,7 +104,9 @@ export class UploadsService {
     );
 
     try {
-      return await this.attachmentRepo.save(attachments);
+      const saved = await this.attachmentRepo.save(attachments);
+      await this.invalidateTourListCache();
+      return saved;
     } catch (error) {
       this.cleanupUploadedFiles(files);
       throw error;
@@ -126,6 +141,8 @@ export class UploadsService {
     if (diskPath) {
       this.safeUnlink(diskPath);
     }
+
+    await this.invalidateTourListCache();
 
     return {
       deleted: true,

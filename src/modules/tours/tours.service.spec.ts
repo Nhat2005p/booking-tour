@@ -52,12 +52,15 @@ describe('ToursService', () => {
   };
 
   const mockReviewQb = {
+    select: jest.fn().mockReturnThis(),
     leftJoin: jest.fn().mockReturnThis(),
     addSelect: jest.fn().mockReturnThis(),
     where: jest.fn().mockReturnThis(),
     andWhere: jest.fn().mockReturnThis(),
+    groupBy: jest.fn().mockReturnThis(),
     orderBy: jest.fn().mockReturnThis(),
     getMany: jest.fn(),
+    getRawMany: jest.fn(),
   };
 
   const mockScheduleRepo = {
@@ -83,6 +86,8 @@ describe('ToursService', () => {
     mockRedisService.get.mockResolvedValue(null);
     mockRedisService.setWithTtl.mockResolvedValue(undefined);
     mockRedisService.delByPattern.mockResolvedValue(0);
+    mockAttachmentRepo.find.mockResolvedValue([]);
+    mockReviewQb.getRawMany.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -306,6 +311,38 @@ describe('ToursService', () => {
 
       expect(mockRedisService.delByPattern).toHaveBeenCalledWith(TOUR_LIST_CACHE_PATTERN);
     });
+
+    it('should batch-load tour images and review summaries in O(1) without N+1 queries (G04)', async () => {
+      mockTourQb.getManyAndCount.mockResolvedValue([
+        [
+          { id: 1, title: 'Tour A' },
+          { id: 2, title: 'Tour B' },
+        ],
+        2,
+      ]);
+      mockAttachmentRepo.find.mockResolvedValueOnce([
+        { id: 'img-1', attachableId: 1, url: '/uploads/tours/a1.jpg' },
+        { id: 'img-2', attachableId: 1, url: '/uploads/tours/a2.jpg' },
+        { id: 'img-3', attachableId: 2, url: '/uploads/tours/b1.jpg' },
+      ]);
+      mockReviewQb.getRawMany.mockResolvedValueOnce([
+        { tourId: '1', totalReviews: '3', averageRating: '4.6667' },
+      ]);
+
+      const result = await service.searchPublicTours({
+        page: 1,
+        limit: 10,
+        sortBy: 'createdAt',
+        sortOrder: 'DESC',
+      });
+
+      expect(mockAttachmentRepo.find).toHaveBeenCalledTimes(1);
+      expect(result.data[0].coverImage).toBe('/uploads/tours/a1.jpg');
+      expect(result.data[0].images).toHaveLength(2);
+      expect(result.data[0].reviewSummary).toEqual({ totalReviews: 3, averageRating: 4.7 });
+      expect(result.data[1].coverImage).toBe('/uploads/tours/b1.jpg');
+      expect(result.data[1].reviewSummary).toEqual({ totalReviews: 0, averageRating: 0 });
+    });
   });
 
   describe('findPublicTourBySlug', () => {
@@ -315,24 +352,30 @@ describe('ToursService', () => {
       await expect(service.findPublicTourBySlug('missing-slug')).rejects.toThrow(NotFoundException);
     });
 
-    it('should return tour detail with images, available schedules, and review summary', async () => {
+    it('should return tour detail with images, available schedules, reviewer avatars (anti N+1), and review summary', async () => {
       mockTourRepo.findOne.mockResolvedValue({
         id: 1,
         slug: 'kham-pha-phu-quoc-3n2d',
         title: 'Khám phá Phú Quốc 3N2Đ',
         status: TourStatus.PUBLISHED,
       });
-      mockAttachmentRepo.find.mockResolvedValue([{ id: 'img-1', url: '/uploads/tours/1.jpg' }]);
+      mockAttachmentRepo.find
+        .mockResolvedValueOnce([{ id: 'img-1', url: '/uploads/tours/1.jpg' }])
+        .mockResolvedValueOnce([{ id: 'av-1', attachableId: 10, url: '/uploads/avatars/u10.jpg' }]);
       mockScheduleQb.getMany.mockResolvedValue([{ id: 10, maxParticipants: 20, bookedCount: 5 }]);
       mockReviewQb.getMany.mockResolvedValue([
-        { id: 1, rating: 5, comment: 'Tuyệt vời' },
-        { id: 2, rating: 4, comment: 'Rất tốt' },
+        { id: 1, userId: 10, rating: 5, comment: 'Tuyệt vời', user: { id: 10, fullName: 'Minh' } },
+        { id: 2, userId: 11, rating: 4, comment: 'Rất tốt', user: { id: 11, fullName: 'Lan' } },
       ]);
 
       const result = await service.findPublicTourBySlug('kham-pha-phu-quoc-3n2d');
 
       expect(result.images).toHaveLength(1);
+      expect(result.coverImage).toBe('/uploads/tours/1.jpg');
       expect(result.schedules[0].availableSlots).toBe(15);
+      expect(result.reviews[0].user?.avatarUrl).toBe('/uploads/avatars/u10.jpg');
+      expect(result.reviews[1].user?.avatarUrl).toBeNull();
+      expect(mockAttachmentRepo.find).toHaveBeenCalledTimes(2);
       expect(result.reviewSummary).toEqual({
         totalReviews: 2,
         averageRating: 4.5,
