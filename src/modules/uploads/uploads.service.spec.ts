@@ -4,7 +4,9 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import * as fs from 'fs';
 import * as path from 'path';
 import { AttachableType } from '../../common/constants/enums';
+import { RedisService } from '../../common/redis/redis.service';
 import { Attachment, Tour } from '../../database/entities';
+import { TOUR_LIST_CACHE_PATTERN } from '../tours/tour-cache.constants';
 import { UploadsService } from './uploads.service';
 
 describe('UploadsService', () => {
@@ -22,13 +24,19 @@ describe('UploadsService', () => {
     findOne: jest.fn(),
   };
 
+  const mockRedisService = {
+    delByPattern: jest.fn(),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockRedisService.delByPattern.mockResolvedValue(0);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UploadsService,
         { provide: getRepositoryToken(Attachment), useValue: mockAttachmentRepo },
         { provide: getRepositoryToken(Tour), useValue: mockTourRepo },
+        { provide: RedisService, useValue: mockRedisService },
       ],
     }).compile();
 
@@ -140,5 +148,6 @@ describe('UploadsService', () => {
     expect(unlinkSpy).toHaveBeenCalledWith(
       path.resolve(process.cwd(), 'public', 'uploads', 'tours', 'img1.jpg'),
     );
+    expect(mockRedisService.delByPattern).toHaveBeenCalledWith(TOUR_LIST_CACHE_PATTERN);
   });
 });

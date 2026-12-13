@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import {
   AttachableType,
   BookingStatus,
@@ -66,6 +66,94 @@ export class ToursService {
     } catch (error) {
       this.logger.warn(`Failed to invalidate tour list cache: ${(error as Error).message}`);
     }
+  }
+
+  /**
+   * Batch-load tour album attachments with a single In(...) query and Map O(1) lookup (anti N+1).
+   */
+  private async loadTourImagesMap(tourIds: number[]): Promise<Map<number, Attachment[]>> {
+    const map = new Map<number, Attachment[]>();
+    if (tourIds.length === 0) {
+      return map;
+    }
+
+    const attachments = await this.attachmentRepo.find({
+      where: {
+        attachableType: AttachableType.TOUR,
+        attachableId: In(tourIds),
+      },
+      order: { createdAt: 'ASC' },
+    });
+
+    for (const attachment of attachments) {
+      const key = Number(attachment.attachableId);
+      const list = map.get(key) ?? [];
+      list.push(attachment);
+      map.set(key, list);
+    }
+
+    return map;
+  }
+
+  /**
+   * Batch-aggregate approved review counts & averages for a page of tours (anti N+1).
+   */
+  private async loadTourReviewSummaryMap(
+    tourIds: number[],
+  ): Promise<Map<number, { totalReviews: number; averageRating: number }>> {
+    const map = new Map<number, { totalReviews: number; averageRating: number }>();
+    if (tourIds.length === 0) {
+      return map;
+    }
+
+    const rows = await this.reviewRepo
+      .createQueryBuilder('review')
+      .select('review.tourId', 'tourId')
+      .addSelect('COUNT(review.id)', 'totalReviews')
+      .addSelect('AVG(review.rating)', 'averageRating')
+      .where('review.tourId IN (:...tourIds)', { tourIds })
+      .andWhere('review.status = :status', { status: ReviewStatus.APPROVED })
+      .groupBy('review.tourId')
+      .getRawMany<{ tourId: string; totalReviews: string; averageRating: string | null }>();
+
+    for (const row of rows) {
+      const totalReviews = Number(row.totalReviews ?? 0);
+      const averageRating =
+        totalReviews > 0 && row.averageRating !== null
+          ? Number(Number(row.averageRating).toFixed(1))
+          : 0;
+      map.set(Number(row.tourId), { totalReviews, averageRating });
+    }
+
+    return map;
+  }
+
+  /**
+   * Batch-load user avatar URLs from polymorphic attachments using In(...) + Map O(1) (anti N+1).
+   */
+  private async loadUserAvatarsMap(userIds: number[]): Promise<Map<number, string>> {
+    const map = new Map<number, string>();
+    const uniqueIds = Array.from(new Set(userIds.filter((id) => Number.isFinite(id) && id > 0)));
+    if (uniqueIds.length === 0) {
+      return map;
+    }
+
+    const attachments = await this.attachmentRepo.find({
+      where: {
+        attachableType: AttachableType.USER,
+        attachableId: In(uniqueIds),
+      },
+      order: { createdAt: 'DESC' },
+    });
+
+    for (const attachment of attachments) {
+      const key = Number(attachment.attachableId);
+      if (!map.has(key)) {
+        map.set(key, attachment.url);
+      }
+    }
+
+    return map;
   }
 
   private toSlug(input: string): string {
@@ -157,10 +245,21 @@ export class ToursService {
       qb.andWhere('tour.status = :status', { status: query.status });
     }
 
-    const [data, totalItems] = await qb
+    const [tours, totalItems] = await qb
       .skip((page - 1) * limit)
       .take(limit)
       .getManyAndCount();
+
+    const tourIds = tours.map((tour) => Number(tour.id));
+    const imagesMap = await this.loadTourImagesMap(tourIds);
+    const data = tours.map((tour) => {
+      const images = imagesMap.get(Number(tour.id)) ?? [];
+      return {
+        ...tour,
+        coverImage: images[0]?.url ?? null,
+        images,
+      };
+    });
 
     const totalPages = totalItems === 0 ? 0 : Math.ceil(totalItems / limit);
 
@@ -290,10 +389,28 @@ export class ToursService {
       }
     }
 
-    const [data, totalItems] = await qb
+    const [tours, totalItems] = await qb
       .skip((page - 1) * limit)
       .take(limit)
       .getManyAndCount();
+
+    const tourIds = tours.map((tour) => Number(tour.id));
+    const [imagesMap, reviewSummaryMap] = await Promise.all([
+      this.loadTourImagesMap(tourIds),
+      this.loadTourReviewSummaryMap(tourIds),
+    ]);
+
+    const data = tours.map((tour) => {
+      const key = Number(tour.id);
+      const images = imagesMap.get(key) ?? [];
+      const reviewSummary = reviewSummaryMap.get(key) ?? { totalReviews: 0, averageRating: 0 };
+      return {
+        ...tour,
+        coverImage: images[0]?.url ?? null,
+        images,
+        reviewSummary,
+      };
+    });
 
     const totalPages = totalItems === 0 ? 0 : Math.ceil(totalItems / limit);
 
@@ -360,6 +477,21 @@ export class ToursService {
         .getMany(),
     ]);
 
+    const reviewerIds = approvedReviews
+      .map((review) => Number(review.user?.id ?? review.userId))
+      .filter((id) => Number.isFinite(id) && id > 0);
+    const avatarMap = await this.loadUserAvatarsMap(reviewerIds);
+
+    const reviewsWithAvatars = approvedReviews.map((review) => ({
+      ...review,
+      user: review.user
+        ? {
+            ...review.user,
+            avatarUrl: avatarMap.get(Number(review.user.id)) ?? null,
+          }
+        : review.user,
+    }));
+
     const totalReviews = approvedReviews.length;
     const averageRating =
       totalReviews === 0
@@ -372,12 +504,13 @@ export class ToursService {
 
     return {
       ...tour,
+      coverImage: images[0]?.url ?? null,
       images,
       schedules: openSchedules.map((schedule) => ({
         ...schedule,
         availableSlots: Math.max(0, schedule.maxParticipants - schedule.bookedCount),
       })),
-      reviews: approvedReviews,
+      reviews: reviewsWithAvatars,
       reviewSummary: {
         totalReviews,
         averageRating,
