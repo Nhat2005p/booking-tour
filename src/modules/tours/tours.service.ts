@@ -7,9 +7,15 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { BookingStatus, TourScheduleStatus, TourStatus } from '../../common/constants/enums';
+import {
+  AttachableType,
+  BookingStatus,
+  ReviewStatus,
+  TourScheduleStatus,
+  TourStatus,
+} from '../../common/constants/enums';
 import { RedisService } from '../../common/redis/redis.service';
-import { Booking, Category, Tour, TourSchedule } from '../../database/entities';
+import { Attachment, Booking, Category, Review, Tour, TourSchedule } from '../../database/entities';
 import {
   AdminToursQueryDto,
   CreateTourDto,
@@ -45,6 +51,12 @@ export class ToursService {
     private readonly categoryRepo: Repository<Category>,
     @InjectRepository(Booking)
     private readonly bookingRepo: Repository<Booking>,
+    @InjectRepository(TourSchedule)
+    private readonly scheduleRepo: Repository<TourSchedule>,
+    @InjectRepository(Attachment)
+    private readonly attachmentRepo: Repository<Attachment>,
+    @InjectRepository(Review)
+    private readonly reviewRepo: Repository<Review>,
     private readonly redisService: RedisService,
   ) {}
 
@@ -308,6 +320,69 @@ export class ToursService {
     }
 
     return result;
+  }
+
+  async findPublicTourBySlug(slug: string) {
+    const tour = await this.tourRepo.findOne({
+      where: { slug, status: TourStatus.PUBLISHED },
+      relations: ['category'],
+    });
+
+    if (!tour) {
+      throw new NotFoundException({
+        errorCode: 'TOUR_NOT_FOUND',
+        message: 'Tour not found',
+      });
+    }
+
+    const [images, openSchedules, approvedReviews] = await Promise.all([
+      this.attachmentRepo.find({
+        where: {
+          attachableType: AttachableType.TOUR,
+          attachableId: tour.id,
+        },
+        order: { createdAt: 'ASC' },
+      }),
+      this.scheduleRepo
+        .createQueryBuilder('schedule')
+        .where('schedule.tourId = :tourId', { tourId: tour.id })
+        .andWhere('schedule.status = :status', { status: TourScheduleStatus.OPEN })
+        .andWhere('schedule.bookedCount < schedule.maxParticipants')
+        .orderBy('schedule.startDate', 'ASC')
+        .getMany(),
+      this.reviewRepo
+        .createQueryBuilder('review')
+        .leftJoin('review.user', 'user')
+        .addSelect(['user.id', 'user.fullName'])
+        .where('review.tourId = :tourId', { tourId: tour.id })
+        .andWhere('review.status = :status', { status: ReviewStatus.APPROVED })
+        .orderBy('review.createdAt', 'DESC')
+        .getMany(),
+    ]);
+
+    const totalReviews = approvedReviews.length;
+    const averageRating =
+      totalReviews === 0
+        ? 0
+        : Number(
+            (
+              approvedReviews.reduce((sum, review) => sum + review.rating, 0) / totalReviews
+            ).toFixed(1),
+          );
+
+    return {
+      ...tour,
+      images,
+      schedules: openSchedules.map((schedule) => ({
+        ...schedule,
+        availableSlots: Math.max(0, schedule.maxParticipants - schedule.bookedCount),
+      })),
+      reviews: approvedReviews,
+      reviewSummary: {
+        totalReviews,
+        averageRating,
+      },
+    };
   }
 
   async findOneForAdmin(id: number): Promise<Tour> {

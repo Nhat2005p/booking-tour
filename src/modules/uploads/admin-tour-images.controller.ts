@@ -105,4 +105,3 @@ export class AdminTourImagesController {
     return this.uploadsService.deleteTourImage(tourId, attachmentId);
   }
 }
-

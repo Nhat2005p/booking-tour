@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/auth.decorators';
 import { PublicToursQueryDto } from './dto/tour.dto';
@@ -16,5 +16,14 @@ export class ToursController {
   })
   search(@Query() query: PublicToursQueryDto) {
     return this.toursService.searchPublicTours(query);
+  }
+
+  @Public()
+  @Get(':slug')
+  @ApiOperation({
+    summary: 'G05 — Chi tiết Tour theo slug (lịch trình, album ảnh, lịch còn chỗ & review)',
+  })
+  findBySlug(@Param('slug') slug: string) {
+    return this.toursService.findPublicTourBySlug(slug);
   }
 }
