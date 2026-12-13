@@ -11,13 +11,27 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 import * as fs from 'fs';
 import { diskStorage } from 'multer';
 import * as path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { UserRole } from '../../common/constants/enums';
 import { Roles } from '../../common/decorators/auth.decorators';
+import { ErrorResponseDto } from '../../common/dto/error-response.dto';
 import { UploadsService } from './uploads.service';
 
 const ALLOWED_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -57,6 +71,14 @@ const tourImagesMulterOptions = {
 
 @ApiTags('Uploads')
 @ApiBearerAuth()
+@ApiUnauthorizedResponse({
+  description: 'Chưa đăng nhập hoặc JWT không hợp lệ',
+  type: ErrorResponseDto,
+})
+@ApiForbiddenResponse({
+  description: 'Chỉ Quản trị viên (ADMIN) được phép truy cập',
+  type: ErrorResponseDto,
+})
 @Roles(UserRole.ADMIN)
 @Controller('admin/tours/:tourId/images')
 export class AdminTourImagesController {
@@ -64,6 +86,9 @@ export class AdminTourImagesController {
 
   @Get()
   @ApiOperation({ summary: 'N01 — Danh sách album ảnh của Tour' })
+  @ApiParam({ name: 'tourId', example: 1, description: 'ID Tour' })
+  @ApiOkResponse({ description: 'Danh sách bản ghi ảnh đa hình (attachments) của Tour' })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy Tour', type: ErrorResponseDto })
   listImages(@Param('tourId', ParseIntPipe) tourId: number) {
     return this.uploadsService.listTourImages(tourId);
   }
@@ -72,6 +97,13 @@ export class AdminTourImagesController {
   @ApiOperation({
     summary: 'N01 — Upload album nhiều ảnh Tour (jpg/png/webp <= 5MB, tối đa 10 ảnh/lần)',
   })
+  @ApiParam({ name: 'tourId', example: 1, description: 'ID Tour' })
+  @ApiCreatedResponse({ description: 'Upload thành công và trả về danh sách ảnh vừa lưu' })
+  @ApiBadRequestResponse({
+    description: 'File sai định dạng hoặc vượt quá 5MB',
+    type: ErrorResponseDto,
+  })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy Tour', type: ErrorResponseDto })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -98,6 +130,19 @@ export class AdminTourImagesController {
 
   @Delete(':attachmentId')
   @ApiOperation({ summary: 'N01 — Xóa ảnh Tour (đồng bộ cả DB và file trên đĩa)' })
+  @ApiParam({ name: 'tourId', example: 1, description: 'ID Tour' })
+  @ApiParam({
+    name: 'attachmentId',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    description: 'UUID của bản ghi ảnh trong bảng attachments',
+  })
+  @ApiOkResponse({
+    description: 'Xóa ảnh thành công trên cả DB và file đĩa',
+    schema: {
+      example: { deleted: true, id: '550e8400-e29b-41d4-a716-446655440000', tourId: 1 },
+    },
+  })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy ảnh thuộc Tour này', type: ErrorResponseDto })
   deleteImage(
     @Param('tourId', ParseIntPipe) tourId: number,
     @Param('attachmentId', ParseUUIDPipe) attachmentId: string,

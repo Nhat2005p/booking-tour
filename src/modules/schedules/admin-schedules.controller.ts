@@ -9,14 +9,35 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 import { UserRole } from '../../common/constants/enums';
 import { Roles } from '../../common/decorators/auth.decorators';
+import { ErrorResponseDto } from '../../common/dto/error-response.dto';
 import { AdminSchedulesQueryDto, CreateScheduleDto, UpdateScheduleDto } from './dto/schedule.dto';
 import { SchedulesService } from './schedules.service';
 
 @ApiTags('Admin - Schedules')
 @ApiBearerAuth()
+@ApiUnauthorizedResponse({
+  description: 'Chưa đăng nhập hoặc JWT không hợp lệ',
+  type: ErrorResponseDto,
+})
+@ApiForbiddenResponse({
+  description: 'Chỉ Quản trị viên (ADMIN) được phép truy cập',
+  type: ErrorResponseDto,
+})
 @Roles(UserRole.ADMIN)
 @Controller('admin/schedules')
 export class AdminSchedulesController {
@@ -24,30 +45,57 @@ export class AdminSchedulesController {
 
   @Get()
   @ApiOperation({ summary: 'A05 — Danh sách đợt khởi hành (lọc theo tourId, status, phân trang)' })
+  @ApiOkResponse({ description: 'Danh sách đợt khởi hành kèm availableSlots và phân trang' })
   findAll(@Query() query: AdminSchedulesQueryDto) {
     return this.schedulesService.findAllForAdmin(query);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'A05 — Chi tiết đợt khởi hành theo ID' })
+  @ApiParam({ name: 'id', example: 1, description: 'ID đợt khởi hành' })
+  @ApiOkResponse({ description: 'Chi tiết đợt khởi hành kèm availableSlots' })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy đợt khởi hành', type: ErrorResponseDto })
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.schedulesService.findOneForAdmin(id);
   }
 
   @Post()
   @ApiOperation({ summary: 'A05 — Tạo mới đợt khởi hành cho Tour' })
+  @ApiCreatedResponse({ description: 'Tạo đợt khởi hành thành công' })
+  @ApiBadRequestResponse({
+    description: 'Ngày kết thúc phải sau ngày khởi hành',
+    type: ErrorResponseDto,
+  })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy Tour', type: ErrorResponseDto })
   create(@Body() dto: CreateScheduleDto) {
     return this.schedulesService.create(dto);
   }
 
   @Patch(':id')
   @ApiOperation({ summary: 'A05 — Cập nhật đợt khởi hành' })
+  @ApiParam({ name: 'id', example: 1, description: 'ID đợt khởi hành' })
+  @ApiOkResponse({ description: 'Cập nhật đợt khởi hành thành công' })
+  @ApiBadRequestResponse({
+    description: 'Ngày không hợp lệ hoặc maxParticipants < bookedCount',
+    type: ErrorResponseDto,
+  })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy đợt khởi hành', type: ErrorResponseDto })
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateScheduleDto) {
     return this.schedulesService.update(id, dto);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'A05 — Xóa đợt khởi hành (QT7: chặn xóa khi còn đơn hiệu lực)' })
+  @ApiParam({ name: 'id', example: 1, description: 'ID đợt khởi hành cần xóa' })
+  @ApiOkResponse({
+    description: 'Xóa đợt khởi hành thành công',
+    schema: { example: { deleted: true, id: 1 } },
+  })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy đợt khởi hành', type: ErrorResponseDto })
+  @ApiConflictResponse({
+    description: 'QT7 — Không thể xóa đợt khởi hành vì còn đơn đang hiệu lực',
+    type: ErrorResponseDto,
+  })
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.schedulesService.remove(id);
   }
