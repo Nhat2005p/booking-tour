@@ -9,12 +9,23 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 import * as fs from 'fs';
 import { diskStorage } from 'multer';
 import * as path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { CurrentUser } from '../../common/decorators/auth.decorators';
+import { ErrorResponseDto } from '../../common/dto/error-response.dto';
 import { ChangePasswordDto, UpdateProfileDto } from './dto/users.dto';
 import { UsersService } from './users.service';
 
@@ -54,30 +65,50 @@ const avatarMulterOptions = {
 
 @ApiTags('Users')
 @ApiBearerAuth()
+@ApiUnauthorizedResponse({
+  description: 'Chưa đăng nhập hoặc JWT đã bị thu hồi',
+  type: ErrorResponseDto,
+})
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get('me')
   @ApiOperation({ summary: 'U03 — Xem thông tin hồ sơ cá nhân' })
+  @ApiOkResponse({ description: 'Thông tin hồ sơ người dùng hiện tại kèm avatarUrl' })
   getMyProfile(@CurrentUser('id') userId: number) {
     return this.usersService.getMyProfile(userId);
   }
 
   @Patch('me')
   @ApiOperation({ summary: 'U03 — Cập nhật thông tin hồ sơ cá nhân' })
+  @ApiOkResponse({ description: 'Cập nhật hồ sơ thành công' })
+  @ApiBadRequestResponse({ description: 'Dữ liệu đầu vào không hợp lệ', type: ErrorResponseDto })
   updateMyProfile(@CurrentUser('id') userId: number, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateMyProfile(userId, dto);
   }
 
   @Patch('me/password')
   @ApiOperation({ summary: 'U04 — Đổi mật khẩu (bắt buộc xác minh mật khẩu hiện tại)' })
+  @ApiOkResponse({
+    description: 'Đổi mật khẩu thành công',
+    schema: { example: { message: 'Password updated successfully' } },
+  })
+  @ApiBadRequestResponse({
+    description: 'Mật khẩu hiện tại không đúng hoặc mật khẩu mới không hợp lệ',
+    type: ErrorResponseDto,
+  })
   changeMyPassword(@CurrentUser('id') userId: number, @Body() dto: ChangePasswordDto) {
     return this.usersService.changeMyPassword(userId, dto);
   }
 
   @Post('me/avatar')
   @ApiOperation({ summary: 'U13 — Tải lên ảnh đại diện (jpg/png/webp <= 5MB)' })
+  @ApiCreatedResponse({ description: 'Tải lên ảnh đại diện thành công' })
+  @ApiBadRequestResponse({
+    description: 'File sai định dạng hoặc vượt quá 5MB',
+    type: ErrorResponseDto,
+  })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
