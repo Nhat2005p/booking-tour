@@ -53,4 +53,3 @@ export class OccupancyAnalyticsQueryDto {
   @IsEnum(TourScheduleStatus)
   status?: TourScheduleStatus;
 }
-
