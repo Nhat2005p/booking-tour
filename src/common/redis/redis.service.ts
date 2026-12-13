@@ -12,6 +12,7 @@ export class RedisService implements OnModuleDestroy {
       host: this.configService.get<string>('REDIS_HOST', 'localhost'),
       port: this.configService.get<number>('REDIS_PORT', 6379),
       password: this.configService.get<string>('REDIS_PASSWORD') || undefined,
+      db: Number(this.configService.get<number>('REDIS_DB', 0)),
       lazyConnect: true,
       maxRetriesPerRequest: 2,
     });
@@ -37,6 +38,24 @@ export class RedisService implements OnModuleDestroy {
 
   async del(key: string): Promise<void> {
     await this.client.del(key);
+  }
+
+  /**
+   * Non-blocking SCAN-based pattern deletion to safely invalidate cached key groups.
+   */
+  async delByPattern(pattern: string): Promise<number> {
+    let cursor = '0';
+    let deletedCount = 0;
+
+    do {
+      const [nextCursor, keys] = await this.client.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+      cursor = nextCursor;
+      if (keys.length > 0) {
+        deletedCount += await this.client.del(...keys);
+      }
+    } while (cursor !== '0');
+
+    return deletedCount;
   }
 
   async ping(): Promise<string> {

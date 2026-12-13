@@ -26,13 +26,26 @@ import {
   Voucher,
 } from './database/entities';
 import { AuthModule } from './modules/auth/auth.module';
+import { BookingsModule } from './modules/bookings/bookings.module';
+import { CategoriesModule } from './modules/categories/categories.module';
+import { FavoritesModule } from './modules/favorites/favorites.module';
 import { HealthModule } from './modules/health/health.module';
 import { MailModule } from './modules/mail/mail.module';
+import { PaymentsModule } from './modules/payments/payments.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
+import { ScheduleCompletionModule } from './modules/schedule-completion/schedule-completion.module';
+import { SchedulesModule } from './modules/schedules/schedules.module';
+import { ToursModule } from './modules/tours/tours.module';
+import { UploadsModule } from './modules/uploads/uploads.module';
 import { UsersModule } from './modules/users/users.module';
+import { VouchersModule } from './modules/vouchers/vouchers.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: process.env.NODE_ENV === 'test' ? ['.env.test'] : ['.env', '.env.example'],
+    }),
     ServeStaticModule.forRoot({
       rootPath: path.join(process.cwd(), 'public', 'uploads'),
       serveRoot: '/uploads',
@@ -45,8 +58,9 @@ import { UsersModule } from './modules/users/users.module';
       useFactory: (config: ConfigService) => ({
         redis: {
           host: config.get<string>('REDIS_HOST', 'localhost'),
-          port: config.get<number>('REDIS_PORT', 6379),
+          port: Number(config.get<number>('REDIS_PORT', 6379)),
           password: config.get<string>('REDIS_PASSWORD') || undefined,
+          db: Number(config.get<number>('REDIS_DB', 0)),
         },
       }),
     }),
@@ -81,6 +95,17 @@ import { UsersModule } from './modules/users/users.module';
     }),
     AuthModule,
     UsersModule,
+    CategoriesModule,
+    ToursModule,
+    UploadsModule,
+    SchedulesModule,
+    ScheduleCompletionModule,
+    FavoritesModule,
+    ReviewsModule,
+    MailModule,
+    VouchersModule,
+    BookingsModule,
+    PaymentsModule,
     HealthModule,
     MailModule,
   ],

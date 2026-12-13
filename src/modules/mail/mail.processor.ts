@@ -13,7 +13,7 @@ export class MailProcessor {
   constructor(private readonly configService: ConfigService) {
     this.transporter = nodemailer.createTransport({
       host: this.configService.get<string>('MAIL_HOST', 'smtp.gmail.com'),
-      port: this.configService.get<number>('MAIL_PORT', 587),
+      port: Number(this.configService.get<number>('MAIL_PORT', 587)),
       secure: false,
       auth: {
         user: this.configService.get<string>('MAIL_USER', ''),
