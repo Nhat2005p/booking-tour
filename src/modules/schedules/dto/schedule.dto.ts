@@ -43,7 +43,7 @@ export class CreateScheduleDto {
   })
   @IsOptional()
   @IsEnum(TourScheduleStatus)
-  status?: TourScheduleStatus = TourScheduleStatus.OPEN;
+  status?: TourScheduleStatus;
 }
 
 export class UpdateScheduleDto extends PartialType(

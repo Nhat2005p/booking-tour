@@ -89,7 +89,7 @@ export class CreateTourDto {
   })
   @IsOptional()
   @IsEnum(TourStatus)
-  status?: TourStatus = TourStatus.DRAFT;
+  status?: TourStatus;
 }
 
 export class UpdateTourDto extends PartialType(CreateTourDto) {}
