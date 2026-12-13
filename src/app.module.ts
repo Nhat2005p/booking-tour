@@ -36,6 +36,7 @@ import { ReviewsModule } from './modules/reviews/reviews.module';
 import { ScheduleCompletionModule } from './modules/schedule-completion/schedule-completion.module';
 import { SchedulesModule } from './modules/schedules/schedules.module';
 import { ToursModule } from './modules/tours/tours.module';
+import { UploadsModule } from './modules/uploads/uploads.module';
 import { UsersModule } from './modules/users/users.module';
 import { VouchersModule } from './modules/vouchers/vouchers.module';
 
@@ -96,6 +97,7 @@ import { VouchersModule } from './modules/vouchers/vouchers.module';
     UsersModule,
     CategoriesModule,
     ToursModule,
+    UploadsModule,
     SchedulesModule,
     ScheduleCompletionModule,
     FavoritesModule,
