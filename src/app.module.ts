@@ -25,6 +25,7 @@ import {
   UserFavorite,
   Voucher,
 } from './database/entities';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { CategoriesModule } from './modules/categories/categories.module';
@@ -106,6 +107,7 @@ import { VouchersModule } from './modules/vouchers/vouchers.module';
     VouchersModule,
     BookingsModule,
     PaymentsModule,
+    AnalyticsModule,
     HealthModule,
   ],
   controllers: [AppController],

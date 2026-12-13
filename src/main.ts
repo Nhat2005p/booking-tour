@@ -60,6 +60,10 @@ async function bootstrap() {
       'Admin payment verification, rejection & refund confirmation (A08–A10)',
     )
     .addTag('Admin - Reviews', 'Admin review moderation APPROVED/HIDDEN (A12)')
+    .addTag(
+      'Admin - Analytics',
+      'Admin revenue, deposit receivables & schedule occupancy statistics (N06)',
+    )
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('api/docs', app, document, {
