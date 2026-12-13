@@ -133,4 +133,73 @@ describe('SchedulesService', () => {
     expect(mockScheduleRepo.delete).toHaveBeenCalledWith(1);
     expect(mockRedisService.delByPattern).toHaveBeenCalledWith(TOUR_LIST_CACHE_PATTERN);
   });
+
+  it('should throw NotFoundException when removing non-existent schedule', async () => {
+    mockScheduleRepo.findOne.mockResolvedValue(null);
+    await expect(service.remove(999)).rejects.toThrow(NotFoundException);
+  });
+
+  it('should list schedules for admin with tourId and status filters', async () => {
+    mockScheduleQb.getManyAndCount.mockResolvedValue([
+      [{ id: 1, tourId: 2, maxParticipants: 20, bookedCount: 5, status: TourScheduleStatus.OPEN }],
+      1,
+    ]);
+
+    const res = await service.findAllForAdmin({
+      page: 1,
+      limit: 10,
+      tourId: 2,
+      status: TourScheduleStatus.OPEN,
+    });
+
+    expect(mockScheduleQb.andWhere).toHaveBeenCalledWith('schedule.tourId = :tourId', {
+      tourId: 2,
+    });
+    expect(mockScheduleQb.andWhere).toHaveBeenCalledWith('schedule.status = :status', {
+      status: TourScheduleStatus.OPEN,
+    });
+    expect(res.data[0].availableSlots).toBe(15);
+    expect(res.meta.totalItems).toBe(1);
+  });
+
+  it('should return one schedule for admin or throw NotFoundException', async () => {
+    mockScheduleRepo.findOne.mockResolvedValueOnce(null);
+    await expect(service.findOneForAdmin(999)).rejects.toThrow(NotFoundException);
+
+    mockScheduleRepo.findOne.mockResolvedValueOnce({
+      id: 3,
+      maxParticipants: 10,
+      bookedCount: 4,
+    });
+    const res = await service.findOneForAdmin(3);
+    expect(res.availableSlots).toBe(6);
+  });
+
+  it('should update schedule fields and invalidate cache', async () => {
+    mockScheduleRepo.findOne.mockResolvedValueOnce(null);
+    await expect(service.update(999, { price: 2000000 })).rejects.toThrow(NotFoundException);
+
+    const existing = {
+      id: 1,
+      startDate: new Date('2026-12-20T07:00:00.000Z'),
+      endDate: new Date('2026-12-22T18:00:00.000Z'),
+      maxParticipants: 20,
+      bookedCount: 5,
+      price: '4500000.00',
+      status: TourScheduleStatus.OPEN,
+    };
+    mockScheduleRepo.findOne.mockResolvedValueOnce(existing);
+    mockScheduleRepo.save.mockImplementation(async (s) => s);
+
+    const updated = await service.update(1, {
+      price: 5000000,
+      maxParticipants: 25,
+      status: TourScheduleStatus.CLOSED,
+    });
+
+    expect(updated.price).toBe('5000000.00');
+    expect(updated.availableSlots).toBe(20);
+    expect(updated.status).toBe(TourScheduleStatus.CLOSED);
+    expect(mockRedisService.delByPattern).toHaveBeenCalledWith(TOUR_LIST_CACHE_PATTERN);
+  });
 });

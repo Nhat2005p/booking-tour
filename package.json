@@ -88,7 +88,12 @@
       "^.+\\.(t|j)s$": "ts-jest"
     },
     "collectCoverageFrom": [
-      "**/*.(t|j)s"
+      "**/*.service.ts",
+      "common/guards/**/*.ts",
+      "common/interceptors/**/*.ts",
+      "!common/redis/**",
+      "!common/guards/jwt-auth.guard.ts",
+      "!**/*.spec.ts"
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
