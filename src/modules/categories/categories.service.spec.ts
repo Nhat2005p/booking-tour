@@ -1,7 +1,9 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { RedisService } from '../../common/redis/redis.service';
 import { Category, Tour } from '../../database/entities';
+import { TOUR_LIST_CACHE_PATTERN } from '../tours/tour-cache.constants';
 import { CategoriesService } from './categories.service';
 
 describe('CategoriesService', () => {
@@ -27,13 +29,19 @@ describe('CategoriesService', () => {
     count: jest.fn(),
   };
 
+  const mockRedisService = {
+    delByPattern: jest.fn(),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockRedisService.delByPattern.mockResolvedValue(0);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CategoriesService,
         { provide: getRepositoryToken(Category), useValue: mockCategoryRepo },
         { provide: getRepositoryToken(Tour), useValue: mockTourRepo },
+        { provide: RedisService, useValue: mockRedisService },
       ],
     }).compile();
 
@@ -129,5 +137,6 @@ describe('CategoriesService', () => {
     const result = await service.remove(1);
     expect(result).toEqual({ deleted: true, id: 1 });
     expect(mockCategoryRepo.delete).toHaveBeenCalledWith(1);
+    expect(mockRedisService.delByPattern).toHaveBeenCalledWith(TOUR_LIST_CACHE_PATTERN);
   });
 });

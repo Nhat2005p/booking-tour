@@ -2,7 +2,9 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { TourStatus } from '../../common/constants/enums';
+import { RedisService } from '../../common/redis/redis.service';
 import { Attachment, Booking, Category, Review, Tour, TourSchedule } from '../../database/entities';
+import { TOUR_LIST_CACHE_PATTERN, TOUR_LIST_CACHE_TTL_SECONDS } from './tour-cache.constants';
 import { ToursService } from './tours.service';
 
 describe('ToursService', () => {
@@ -70,8 +72,18 @@ describe('ToursService', () => {
     createQueryBuilder: jest.fn(() => mockReviewQb),
   };
 
+  const mockRedisService = {
+    get: jest.fn(),
+    setWithTtl: jest.fn(),
+    delByPattern: jest.fn(),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockRedisService.get.mockResolvedValue(null);
+    mockRedisService.setWithTtl.mockResolvedValue(undefined);
+    mockRedisService.delByPattern.mockResolvedValue(0);
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ToursService,
@@ -81,6 +93,7 @@ describe('ToursService', () => {
         { provide: getRepositoryToken(TourSchedule), useValue: mockScheduleRepo },
         { provide: getRepositoryToken(Attachment), useValue: mockAttachmentRepo },
         { provide: getRepositoryToken(Review), useValue: mockReviewRepo },
+        { provide: RedisService, useValue: mockRedisService },
       ],
     }).compile();
 
@@ -251,6 +264,47 @@ describe('ToursService', () => {
       expect(mockTourQb.orderBy).toHaveBeenCalledWith('tour.basePrice', 'ASC');
       expect(result.data).toHaveLength(1);
       expect(result.meta.totalItems).toBe(1);
+      expect(mockRedisService.setWithTtl).toHaveBeenCalledWith(
+        expect.stringContaining('tours:list:'),
+        expect.any(String),
+        TOUR_LIST_CACHE_TTL_SECONDS,
+      );
+    });
+
+    it('should return cached result on Redis cache hit without querying DB (N05)', async () => {
+      const cachedPayload = {
+        data: [{ id: 1, title: 'Cached Tour' }],
+        meta: {
+          page: 1,
+          limit: 10,
+          totalItems: 1,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      };
+      mockRedisService.get.mockResolvedValueOnce(JSON.stringify(cachedPayload));
+
+      const result = await service.searchPublicTours({
+        page: 1,
+        limit: 10,
+        sortBy: 'createdAt',
+        sortOrder: 'DESC',
+      });
+
+      expect(result).toEqual(cachedPayload);
+      expect(mockTourRepo.createQueryBuilder).not.toHaveBeenCalled();
+      expect(mockRedisService.setWithTtl).not.toHaveBeenCalled();
+    });
+
+    it('should invalidate tour list cache when admin creates, updates, or removes a tour (N05)', async () => {
+      mockTourRepo.findOne.mockResolvedValue({ id: 1 });
+      mockBookingQb.getCount.mockResolvedValue(0);
+      mockTourRepo.delete.mockResolvedValue({ affected: 1 });
+
+      await service.remove(1);
+
+      expect(mockRedisService.delByPattern).toHaveBeenCalledWith(TOUR_LIST_CACHE_PATTERN);
     });
   });
 
