@@ -19,4 +19,3 @@ export class ErrorResponseDto {
   @ApiProperty({ example: '/api/v1/tours' })
   path: string;
 }
-
