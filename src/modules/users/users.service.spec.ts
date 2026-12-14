@@ -139,5 +139,104 @@ describe('UsersService', () => {
       userRepo.findOne.mockResolvedValue(null);
       await expect(service.findOneForAdmin(999)).rejects.toThrow(NotFoundException);
     });
+
+    it('should return sanitized user for admin findOneForAdmin', async () => {
+      userRepo.findOne.mockResolvedValue({
+        id: 2,
+        email: 'target@example.com',
+        passwordHash: 'secret',
+        fullName: 'Target',
+        role: UserRole.USER,
+        status: UserStatus.ACTIVE,
+      });
+      attachmentRepo.findOne.mockResolvedValue({ url: '/uploads/avatars/target.png' });
+
+      const res = await service.findOneForAdmin(2);
+      expect(res.avatarUrl).toBe('/uploads/avatars/target.png');
+    });
+
+    it('should throw 404 on updateUserStatus when target user does not exist', async () => {
+      userRepo.findOne.mockResolvedValue(null);
+      await expect(service.updateUserStatus(1, 999, { status: UserStatus.LOCKED })).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('should list and filter users with batch avatars for admin', async () => {
+      const mockQb = {
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([
+          [
+            {
+              id: 2,
+              email: 'a@example.com',
+              fullName: 'User A',
+              role: UserRole.USER,
+              status: UserStatus.ACTIVE,
+            },
+          ],
+          1,
+        ]),
+      };
+      userRepo.createQueryBuilder.mockReturnValue(mockQb);
+      attachmentRepo.find.mockResolvedValue([
+        { attachableId: 2, url: '/uploads/avatars/u2.png' },
+        { attachableId: 2, url: '/uploads/avatars/u2-old.png' },
+      ]);
+
+      const res = await service.findAllForAdmin({
+        page: 1,
+        size: 10,
+        keyword: 'user',
+        role: UserRole.USER,
+        status: UserStatus.ACTIVE,
+      });
+
+      expect(res.data).toHaveLength(1);
+      expect(res.data[0].avatarUrl).toBe('/uploads/avatars/u2.png');
+      expect(res.meta.total).toBe(1);
+    });
+  });
+
+  describe('uploadAvatar (U13)', () => {
+    it('should throw BadRequestException if file is missing', async () => {
+      await expect(
+        service.uploadAvatar(1, undefined as unknown as Express.Multer.File),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw NotFoundException if user does not exist', async () => {
+      userRepo.findOne.mockResolvedValue(null);
+      const fakeFile = {
+        filename: 'av.png',
+        originalname: 'av.png',
+        mimetype: 'image/png',
+        size: 1024,
+      } as Express.Multer.File;
+
+      await expect(service.uploadAvatar(999, fakeFile)).rejects.toThrow(NotFoundException);
+    });
+
+    it('should replace old avatar attachment and save new avatar', async () => {
+      userRepo.findOne.mockResolvedValue({ id: 1 });
+      attachmentRepo.find.mockResolvedValue([
+        { id: 'old-1', url: '/uploads/avatars/non-existent-old.png' },
+      ]);
+      const fakeFile = {
+        filename: 'new-av.png',
+        originalname: 'new-av.png',
+        mimetype: 'image/png',
+        size: 2048,
+      } as Express.Multer.File;
+
+      const res = await service.uploadAvatar(1, fakeFile);
+
+      expect(attachmentRepo.remove).toHaveBeenCalledTimes(1);
+      expect(res.avatarUrl).toBe('/uploads/avatars/new-av.png');
+      expect(res.fileSize).toBe(2048);
+    });
   });
 });

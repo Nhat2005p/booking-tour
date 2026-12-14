@@ -117,6 +117,23 @@ describe('ReviewsService', () => {
       );
       expect(result.status).toBe(ReviewStatus.PENDING);
     });
+
+    it('should filter by bookingId when dto.bookingId is provided', async () => {
+      mockTourRepo.findOne.mockResolvedValue({ id: 10 });
+      mockReviewRepo.findOne.mockResolvedValue(null);
+      mockBookingQb.getOne.mockResolvedValue({ id: 77, status: BookingStatus.COMPLETED });
+
+      const result = await service.createReview(1, 10, {
+        bookingId: 77,
+        rating: 4,
+        comment: 'Good trip',
+      });
+
+      expect(mockBookingQb.andWhere).toHaveBeenCalledWith('booking.id = :bookingId', {
+        bookingId: 77,
+      });
+      expect(result.bookingId).toBe(77);
+    });
   });
 
   describe('getApprovedReviewsByTour', () => {

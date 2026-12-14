@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -149,5 +154,97 @@ describe('BookingsService (QT1-QT5)', () => {
     expect(res.booking.status).toBe(BookingStatus.CANCELLED);
     expect(res.refundPayment).toBeDefined();
     expect((res.refundPayment as Payment).amount).toBe('800000');
+  });
+
+  it('U08: should list my bookings with status and date filters', async () => {
+    const listQb = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      take: jest.fn().mockReturnThis(),
+      getManyAndCount: jest.fn().mockResolvedValue([[{ id: 10 }], 1]),
+    };
+    mockBookingRepo.createQueryBuilder.mockReturnValue(listQb);
+
+    const res = await service.findMyBookings(1, {
+      page: 1,
+      limit: 10,
+      status: BookingStatus.DEPOSITED,
+      fromDate: '2026-01-01',
+      toDate: '2026-12-31',
+    });
+
+    expect(res.items).toHaveLength(1);
+    expect(res.meta.total).toBe(1);
+  });
+
+  it('U08: should enforce ownership in findOneForUser and throw 404/403', async () => {
+    mockBookingRepo.findOne.mockResolvedValueOnce(null);
+    await expect(service.findOneForUser(1, 999)).rejects.toThrow(NotFoundException);
+
+    mockBookingRepo.findOne.mockResolvedValueOnce({ id: 5, userId: 2 });
+    await expect(service.findOneForUser(1, 5)).rejects.toThrow(ForbiddenException);
+
+    mockBookingRepo.findOne.mockResolvedValueOnce({ id: 5, userId: 1 });
+    const booking = await service.findOneForUser(1, 5);
+    expect(booking.id).toBe(5);
+  });
+
+  it('A07: should list and find bookings for admin', async () => {
+    const adminQb = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      take: jest.fn().mockReturnThis(),
+      getManyAndCount: jest.fn().mockResolvedValue([[{ id: 20 }], 1]),
+    };
+    mockBookingRepo.createQueryBuilder.mockReturnValue(adminQb);
+
+    const listRes = await service.findAllForAdmin({
+      page: 1,
+      limit: 10,
+      status: BookingStatus.PAID,
+      tourId: 1,
+      tourScheduleId: 2,
+      userId: 3,
+      fromDate: '2026-01-01',
+      toDate: '2026-12-31',
+    });
+    expect(listRes.items).toHaveLength(1);
+
+    mockBookingRepo.findOne.mockResolvedValueOnce(null);
+    await expect(service.findOneForAdmin(999)).rejects.toThrow(NotFoundException);
+
+    mockBookingRepo.findOne.mockResolvedValueOnce({ id: 20 });
+    const detail = await service.findOneForAdmin(20);
+    expect(detail.id).toBe(20);
+  });
+
+  it('N03: should expire overdue PENDING_PAYMENT bookings and release schedule slots', async () => {
+    const overdueQb = {
+      select: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getMany: jest.fn().mockResolvedValue([{ id: 30 }]),
+    };
+    mockBookingRepo.createQueryBuilder.mockReturnValue(overdueQb);
+
+    const schedule = { id: 4, bookedCount: 5 } as TourSchedule;
+    const booking = {
+      id: 30,
+      tourScheduleId: 4,
+      numPeople: 2,
+      status: BookingStatus.PENDING_PAYMENT,
+    } as Booking;
+
+    mockQb.getOne.mockResolvedValueOnce(booking).mockResolvedValueOnce(schedule);
+
+    const expiredCount = await service.expireOverdueBookings();
+    expect(expiredCount).toBe(1);
+    expect(booking.status).toBe(BookingStatus.EXPIRED);
+    expect(schedule.bookedCount).toBe(3);
   });
 });

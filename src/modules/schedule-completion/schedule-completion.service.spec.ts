@@ -107,4 +107,26 @@ describe('ScheduleCompletionService', () => {
       completedBookingsCount: 3,
     });
   });
+
+  it('should log warning when completing schedule with remaining PENDING_PAYMENT or DEPOSITED bookings', async () => {
+    const pastDate = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const schedule = {
+      id: 8,
+      tourId: 15,
+      status: TourScheduleStatus.OPEN,
+      endDate: pastDate,
+    };
+    mockScheduleRepo.findOne.mockResolvedValue(schedule);
+    mockScheduleRepo.save.mockResolvedValue({
+      ...schedule,
+      status: TourScheduleStatus.COMPLETED,
+    });
+    mockBookingRepo.count.mockResolvedValueOnce(2);
+    mockBookingRepo.update.mockResolvedValue({ affected: 1 });
+
+    const result = await service.completeSchedule(8);
+
+    expect(result.completedBookingsCount).toBe(1);
+    expect(mockBookingRepo.count).toHaveBeenCalled();
+  });
 });
