@@ -393,12 +393,98 @@ export const TourDetailPage: React.FC = () => {
       {/* 2-Column Main Content + Sticky Booking Sidebar */}
       <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
         <div className="space-y-8 lg:col-span-8">
-          {/* Description */}
-          <div className="card-base p-6">
-            <h2 className="font-heading text-xl font-semibold text-navy-900">Tổng quan hành trình</h2>
-            <p className="mt-3 whitespace-pre-line text-base leading-relaxed text-body">
-              {tour.description}
-            </p>
+          {/* Description & Overview */}
+          <div className="card-base p-6 space-y-5">
+            <div>
+              <h2 className="font-heading text-xl font-semibold text-navy-900">
+                Tổng quan hành trình
+              </h2>
+              <p className="mt-1 text-xs text-muted">
+                Thông tin chi tiết về tuyến điểm, trải nghiệm nổi bật, dịch vụ đi kèm và lưu ý trước chuyến đi.
+              </p>
+            </div>
+
+            {/* Quick Facts Grid */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-md border border-border bg-ivory p-3">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
+                  Tuyến hành trình
+                </p>
+                <p className="mt-1 text-xs font-semibold text-navy-900">
+                  {tour.departureLocation} → {tour.destination}
+                </p>
+              </div>
+              <div className="rounded-md border border-border bg-ivory p-3">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
+                  Thời lượng
+                </p>
+                <p className="mt-1 text-xs font-semibold text-navy-900">
+                  {formatDuration(tour.durationDays)} ({tour.durationDays} ngày)
+                </p>
+              </div>
+              <div className="rounded-md border border-border bg-ivory p-3">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
+                  Danh mục
+                </p>
+                <p className="mt-1 text-xs font-semibold text-navy-900">
+                  {tour.category?.name || 'Tour chọn lọc'}
+                </p>
+              </div>
+              <div className="rounded-md border border-border bg-ivory p-3">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
+                  Thanh toán & Giữ chỗ
+                </p>
+                <p className="mt-1 text-xs font-semibold text-teal-800">
+                  Cọc 30% · Giữ chỗ 24h
+                </p>
+              </div>
+            </div>
+
+            {/* Rich Multi-Paragraph Overview */}
+            <div className="space-y-3 text-base leading-relaxed text-body">
+              {tour.description
+                .split(/\n\s*\n/)
+                .map((para) => para.trim())
+                .filter(Boolean)
+                .map((para, idx) => (
+                  <p key={idx} className="whitespace-pre-line">
+                    {para}
+                  </p>
+                ))}
+            </div>
+
+            {/* Included / Excluded & Age Policy */}
+            <div className="grid grid-cols-1 gap-4 border-t border-border pt-5 sm:grid-cols-2">
+              <div className="rounded-md border border-border bg-teal-100/40 p-4">
+                <h3 className="font-heading text-sm font-semibold text-teal-800">
+                  Dịch vụ bao gồm trong tour
+                </h3>
+                <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-navy-900">
+                  <li>• Xe du lịch đời mới đưa đón theo lịch trình & vé tham quan các điểm chính.</li>
+                  <li>• Lưu trú khách sạn/resort tiêu chuẩn (2 khách/phòng) và các bữa ăn theo chương trình.</li>
+                  <li>• Hướng dẫn viên chuyên nghiệp đồng hành và hỗ trợ suốt tuyến.</li>
+                  <li>• Bảo hiểm du lịch trọn gói theo danh sách hành khách đăng ký khi đặt tour.</li>
+                </ul>
+              </div>
+
+              <div className="rounded-md border border-border bg-ivory p-4">
+                <h3 className="font-heading text-sm font-semibold text-navy-900">
+                  Chính sách độ tuổi & Lưu ý
+                </h3>
+                <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-body">
+                  <li>• <strong>Người lớn (≥ 12 tuổi):</strong> 100% giá vé đợt khởi hành.</li>
+                  <li>• <strong>Trẻ em (2 – 11 tuổi):</strong> Giá ưu đãi theo từng đợt (mặc định 75%).</li>
+                  <li>• <strong>Em bé (&lt; 2 tuổi):</strong> Miễn phí hoặc phụ thu nhẹ theo lịch khởi hành.</li>
+                  <li>
+                    • Quý khách mang theo CCCD/Hộ chiếu bản gốc khi khởi hành; phần cọc 70% còn lại
+                    cần hoàn tất trước ngày đi ít nhất 3 ngày.
+                    {tour.maxAdvanceBookingDays
+                      ? ` Tour hỗ trợ đặt trước tối đa ${tour.maxAdvanceBookingDays} ngày.`
+                      : ''}
+                  </li>
+                </ul>
+              </div>
+            </div>
           </div>
 
           {/* Departure Schedules Selector */}
@@ -491,31 +577,89 @@ export const TourDetailPage: React.FC = () => {
 
           {/* Day-by-Day Itinerary Accordion */}
           <div className="card-base p-6">
-            <h2 className="font-heading text-xl font-semibold text-navy-900">Lịch trình chi tiết</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-heading text-xl font-semibold text-navy-900">
+                  Lịch trình chi tiết từng ngày
+                </h2>
+                <p className="mt-1 text-xs text-muted">
+                  Nhấn từng ngày hoặc mở rộng toàn bộ để xem chi tiết hoạt động Sáng / Trưa / Chiều / Tối.
+                </p>
+              </div>
+              {itineraryDays.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const allOpen = itineraryDays.every((_, idx) => !!openDays[idx]);
+                    const next: Record<number, boolean> = {};
+                    itineraryDays.forEach((_, idx) => {
+                      next[idx] = !allOpen;
+                    });
+                    setOpenDays(next);
+                  }}
+                  className="btn-outline h-8 px-3 text-xs"
+                >
+                  {itineraryDays.every((_, idx) => !!openDays[idx])
+                    ? 'Thu gọn tất cả'
+                    : 'Mở rộng tất cả'}
+                </button>
+              )}
+            </div>
             <div className="mt-4 divide-y divide-border rounded-md border border-border">
               {itineraryDays.map((line, index) => {
                 const isOpen = !!openDays[index];
-                const [heading, ...rest] = line.split(':');
-                const hasColon = rest.length > 0;
+                const [titlePart, ...detailParts] = line.split('|');
+                const hasPipe = detailParts.length > 0;
+                const [colonHeading, ...colonRest] = titlePart.split(':');
+                const hasColon = colonRest.length > 0;
+
+                const dayTitle = hasPipe
+                  ? titlePart.trim()
+                  : hasColon
+                    ? colonHeading.trim()
+                    : `Ngày ${index + 1}`;
+                const dayBody = hasPipe
+                  ? detailParts.join('|').trim()
+                  : hasColon
+                    ? colonRest.join(':').trim()
+                    : line;
+
+                const timeBlocks = dayBody
+                  .split(/(?=\b(?:Sáng|Trưa|Chiều|Tối):)/g)
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+
                 return (
                   <div key={index} className="bg-white">
                     <button
                       type="button"
                       onClick={() => setOpenDays((prev) => ({ ...prev, [index]: !prev[index] }))}
-                      className="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left"
+                      className="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left hover:bg-ivory/60"
                     >
                       <span className="font-heading text-sm font-semibold text-navy-900">
-                        {hasColon ? heading : `Ngày ${index + 1}`}
+                        {dayTitle}
                       </span>
                       {isOpen ? (
-                        <ChevronUp className="h-4 w-4 text-navy-900" />
+                        <ChevronUp className="h-4 w-4 shrink-0 text-navy-900" />
                       ) : (
-                        <ChevronDown className="h-4 w-4 text-navy-900" />
+                        <ChevronDown className="h-4 w-4 shrink-0 text-navy-900" />
                       )}
                     </button>
                     {isOpen && (
-                      <div className="border-t border-border bg-ivory px-4 py-3.5 text-sm leading-relaxed text-body">
-                        {hasColon ? rest.join(':').trim() : line}
+                      <div className="space-y-2 border-t border-border bg-ivory px-4 py-3.5 text-sm leading-relaxed text-body">
+                        {timeBlocks.length > 1 ? (
+                          timeBlocks.map((block, bIdx) => {
+                            const [label, ...content] = block.split(':');
+                            return (
+                              <p key={bIdx}>
+                                <strong className="text-navy-900">{label}:</strong>{' '}
+                                {content.join(':').trim()}
+                              </p>
+                            );
+                          })
+                        ) : (
+                          <p className="whitespace-pre-line">{dayBody}</p>
+                        )}
                       </div>
                     )}
                   </div>
