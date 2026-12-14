@@ -33,12 +33,12 @@ services:
 
   api:
     build:
-      context: .
+      context: ./backend
       dockerfile: Dockerfile
     container_name: tour_booking_api
     restart: unless-stopped
     env_file:
-      - path: .env
+      - path: ./backend/.env
         required: false
     environment:
       NODE_ENV: ${NODE_ENV:-production}
@@ -65,7 +65,7 @@ services:
       redis:
         condition: service_healthy
     volumes:
-      - ./public/uploads:/app/public/uploads
+      - ./backend/public/uploads:/app/public/uploads
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 15s

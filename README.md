@@ -131,69 +131,68 @@ Hệ thống Backend REST API đặt tour du lịch trực tuyến xây dựng b
 
 ```text
 nodejs-naitei16_tour-booking-system/
-├── src/
-│   ├── common/                 # Enums, Decorators, DTOs, GlobalExceptionFilter, Guards, LoggingInterceptor, RedisModule
-│   ├── database/
-│   │   ├── entities/           # 11 TypeORM Entities
-│   │   ├── migrations/         # InitialSchema + AddMaxAdvanceBookingDaysToTours
-│   │   └── seeds/              # Script seed.ts nạp dữ liệu mẫu (idempotent)
-│   └── modules/                # 15 Modules nghiệp vụ độc lập
-│       ├── analytics/          # Thống kê doanh thu, công nợ cọc, tỷ lệ lấp đầy
-│       ├── auth/               # Đăng ký, kích hoạt, JWT, Refresh, Logout Blacklist
-│       ├── bookings/           # Đặt tour (FOR UPDATE), hủy hoàn tiền, Expiration Processor
-│       ├── categories/         # Danh mục Tour
-│       ├── favorites/          # Yêu thích & Wishlist
-│       ├── health/             # Health Check MySQL & Redis
-│       ├── mail/               # Bull Queue + Nodemailer gửi email HTML nền
-│       ├── payments/           # Thanh toán, Verify/Reject/Refund, Webhook HMAC
-│       ├── reviews/            # Đánh giá & Kiểm duyệt
-│       ├── schedule-completion/# Chốt hoàn thành chuyến đi (PAID -> COMPLETED)
-│       ├── schedules/          # Đợt khởi hành Tour
-│       ├── tours/              # Catalog Tour, tìm kiếm, chi tiết, Redis Cache-Aside
-│       ├── uploads/            # Upload album nhiều ảnh Tour
-│       ├── users/              # Hồ sơ cá nhân, Avatar, Admin quản lý Users
-│       └── vouchers/           # Mã giảm giá
-├── test/                       # 5 bộ E2E Test suites + helpers
+├── backend/                    # Backend REST API (NestJS + TypeORM + MySQL + Redis + Bull)
+│   ├── src/
+│   │   ├── common/             # Enums, Decorators, DTOs, GlobalExceptionFilter, Guards, LoggingInterceptor, RedisModule
+│   │   ├── database/
+│   │   │   ├── entities/       # 12 TypeORM Entities (gồm booking_passengers)
+│   │   │   ├── migrations/     # InitialSchema + MaxAdvanceBookingDays + PassengersAndAgePricing
+│   │   │   └── seeds/          # Script seed.ts nạp dữ liệu mẫu (idempotent)
+│   │   └── modules/            # 15 Modules nghiệp vụ độc lập
+│   ├── test/                   # 5 bộ E2E Test suites + helpers
+│   ├── Dockerfile              # Multi-stage build + auto migration + healthcheck
+│   └── package.json
+├── frontend/                   # Frontend Web App (React 18 + Vite + TypeScript + TailwindCSS)
+│   ├── src/
+│   │   ├── components/         # UI components dùng chung (Modal, Pagination, StatusBadge, TourCard)
+│   │   ├── pages/              # Public (Home, TourDetail, Auth OTP), User (Bookings, Favorites, Profile), Admin (Dashboard Analytics, Tours, Schedules Manifest, Bookings, Payments, Reviews, Vouchers, Users)
+│   │   ├── services/           # Axios API services nối tới Backend (/api/v1)
+│   │   └── types/              # TypeScript interfaces đồng bộ với Backend DTO
+│   └── package.json
 ├── docs/                       # Tài liệu Requirement, Design, Team Assignment, QA Checklist
-├── docker-compose.yml          # Docker Compose (API + MySQL 8.0 + Redis 7)
-└── Dockerfile                  # Multi-stage build + auto migration + healthcheck
+├── .github/                    # GitHub Actions CI (Backend + Frontend) & PR/Issue Templates
+└── docker-compose.yml          # Docker Compose (API + MySQL 8.0 + Redis 7)
 ```
 
 ---
 
 ## 6. Hướng dẫn cài đặt & chạy dự án
 
-### Cách 1: Chạy Local (Node.js + Docker MySQL/Redis hoặc MySQL/MariaDB & Redis local)
+### Cách 1: Chạy Local (Backend + Frontend)
 
-1. **Clone repo & cài dependencies:**
+1. **Clone repo:**
    ```bash
    git clone https://github.com/awesome-academy/nodejs-naitei16_tour-booking-system.git
    cd nodejs-naitei16_tour-booking-system
-   cp .env.example .env
-   npm install
    ```
 2. **Bật MySQL & Redis (qua Docker hoặc service local):**
    ```bash
    docker compose up -d mysql redis
    ```
-   *(Nếu chạy MySQL/MariaDB & Redis trực tiếp trên máy local, chỉnh `DB_HOST`, `DB_PORT`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT` trong `.env` cho khớp.)*
-3. **Chạy Migration & Seed dữ liệu mẫu:**
+3. **Cài đặt & khởi chạy Backend (Terminal 1 — port `3000`):**
    ```bash
+   cd backend
+   cp .env.example .env
+   npm install
    npm run migration:run
    npm run seed
-   ```
-4. **Khởi động server:**
-   ```bash
    npm run start:dev
    ```
    - **Swagger UI:** `http://localhost:3000/api/docs`
    - **Health Check:** `http://localhost:3000/api/v1/health`
+4. **Cài đặt & khởi chạy Frontend (Terminal 2 — port `5173`):**
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+   - **Web App:** `http://localhost:5173` (Vite tự proxy `/api` và `/uploads` sang `http://localhost:3000`).
 
-### Cách 2: Chạy trọn gói bằng Docker Compose
+### Cách 2: Chạy Backend trọn gói bằng Docker Compose
 ```bash
 docker compose up --build -d
 ```
-*(Container API tự động chạy `migration:run` trước khi start `dist/main` và có sẵn Docker Healthcheck.)*
+*(Container API tự động build từ `./backend`, chạy `migration:run` trước khi start `dist/main` và có sẵn Docker Healthcheck.)*
 
 ### Tài khoản & Voucher mẫu (sau `npm run seed`)
 - **Admin:** `admin@tourbooking.local` / `Password123!`
@@ -206,12 +205,18 @@ docker compose up --build -d
 ## 7. Kiểm thử & Chất lượng mã nguồn
 
 ```bash
+# Backend (chạy trong thư mục backend/)
+cd backend
 npm run format     # Format code theo Prettier
 npm run lint       # Kiểm tra Prettier + TypeScript (tsc --noEmit)
 npm run build      # Build production
 npm run test       # Chạy toàn bộ Unit Tests (20 suites)
 npm run test:cov   # Chạy Unit Tests + báo cáo độ phủ Coverage (> 83%)
 npm run test:e2e   # Chạy toàn bộ 5 bộ E2E Tests (cần MySQL test DB & Redis)
+
+# Frontend (chạy trong thư mục frontend/)
+cd ../frontend
+npm run build      # Kiểm tra TypeScript (tsc -b) + Vite production build
 ```
 
 *(Lưu ý cho E2E Test: tạo DB `tour_booking_test` và chạy `NODE_ENV=test npm run migration:run` trước khi chạy `npm run test:e2e`.)*

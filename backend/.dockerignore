@@ -11,4 +11,3 @@ test
 *.log
 npm-debug.log*
 .DS_Store
-frontend
