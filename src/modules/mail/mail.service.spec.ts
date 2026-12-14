@@ -4,37 +4,39 @@ import { MailService } from './mail.service';
 
 describe('MailService (N02)', () => {
   let service: MailService;
-  const mockQueue = { add: jest.fn().mockResolvedValue({ id: 'job-1' }) };
+  let mailQueue: { add: jest.Mock };
 
   beforeEach(async () => {
+    mailQueue = {
+      add: jest.fn().mockResolvedValue({ id: 'job-1' }),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
-      providers: [MailService, { provide: getQueueToken('mail'), useValue: mockQueue }],
+      providers: [
+        MailService,
+        { provide: getQueueToken('mail'), useValue: mailQueue },
+      ],
     }).compile();
 
     service = module.get<MailService>(MailService);
-    jest.clearAllMocks();
   });
 
-  it('should enqueue deposit confirmation email with retry options', async () => {
-    await service.sendDepositConfirmedEmail('a@test.com', 'User A', 'BK-1', 300000, 700000);
+  it('should enqueue activation email with 24h notice and retry options', async () => {
+    await service.sendActivationEmail('user@example.com', 'Nguyen Van A', 'token-123');
 
-    expect(mockQueue.add).toHaveBeenCalledWith(
-      'send-email',
+    expect(mailQueue.add).toHaveBeenCalledTimes(1);
+    const [jobName, payload, options] = mailQueue.add.mock.calls[0];
+    expect(jobName).toBe('send');
+    expect(payload.to).toBe('user@example.com');
+    expect(payload.subject).toContain('Kích hoạt tài khoản');
+    expect(payload.html).toContain('Nguyen Van A');
+    expect(payload.html).toContain('token-123');
+    expect(payload.html).toContain('24 giờ');
+    expect(options).toEqual(
       expect.objectContaining({
-        to: 'a@test.com',
-        subject: expect.stringContaining('BK-1'),
+        attempts: 3,
+        removeOnComplete: true,
       }),
-      expect.objectContaining({ attempts: 3 }),
     );
-  });
-
-  it('should enqueue payment completed email', async () => {
-    await service.sendPaymentCompletedEmail('a@test.com', 'User A', 'BK-1', 1000000);
-    expect(mockQueue.add).toHaveBeenCalledTimes(1);
-  });
-
-  it('should enqueue refund confirmation email', async () => {
-    await service.sendRefundConfirmedEmail('a@test.com', 'User A', 'BK-1', 240000, 'REF-123');
-    expect(mockQueue.add).toHaveBeenCalledTimes(1);
   });
 });

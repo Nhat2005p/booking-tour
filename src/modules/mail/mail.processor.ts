@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Job } from 'bull';
 import * as nodemailer from 'nodemailer';
-import { SendMailJobPayload } from './mail.service';
+import { MailJobData } from './mail.service';
 
 @Processor('mail')
 export class MailProcessor {
@@ -22,25 +22,22 @@ export class MailProcessor {
     });
   }
 
-  @Process('send-email')
-  async handleSendEmail(job: Job<SendMailJobPayload>): Promise<void> {
+  @Process('send')
+  async handleSendMail(job: Job<MailJobData>): Promise<void> {
     const { to, subject, html } = job.data;
-    const mailUser = this.configService.get<string>('MAIL_USER', '');
+    const from = this.configService.get<string>('MAIL_FROM', 'no-reply@tourbooking.local');
 
-    if (!mailUser || mailUser === 'your_email@gmail.com') {
-      this.logger.log(`[Mail Dry-Run] To=${to} | Subject="${subject}"`);
+    if (!this.configService.get<string>('MAIL_USER')) {
+      this.logger.log(`[DEV MAIL] To: ${to} | Subject: ${subject}`);
       return;
     }
 
     await this.transporter.sendMail({
-      from: this.configService.get<string>(
-        'MAIL_FROM',
-        '"Tour Booking System" <no-reply@tourbooking.local>',
-      ),
+      from,
       to,
       subject,
       html,
     });
-    this.logger.log(`Sent email to ${to} (${subject})`);
+    this.logger.log(`Email sent to ${to} (subject: ${subject})`);
   }
 }

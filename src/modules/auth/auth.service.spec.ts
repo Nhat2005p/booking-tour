@@ -12,6 +12,7 @@ import * as bcrypt from 'bcryptjs';
 import { UserRole, UserStatus } from '../../common/constants/enums';
 import { RedisService } from '../../common/redis/redis.service';
 import { RefreshToken, User } from '../../database/entities';
+import { MailService } from '../mail/mail.service';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
@@ -20,6 +21,7 @@ describe('AuthService', () => {
   let refreshRepo: Record<string, jest.Mock>;
   let jwtService: Record<string, jest.Mock>;
   let redisService: Record<string, jest.Mock>;
+  let mailService: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     userRepo = {
@@ -40,6 +42,9 @@ describe('AuthService', () => {
       setWithTtl: jest.fn().mockResolvedValue(undefined),
       exists: jest.fn().mockResolvedValue(false),
     };
+    mailService = {
+      sendActivationEmail: jest.fn().mockResolvedValue(undefined),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -52,6 +57,7 @@ describe('AuthService', () => {
           useValue: { get: jest.fn((_k: string, def?: string) => def) },
         },
         { provide: RedisService, useValue: redisService },
+        { provide: MailService, useValue: mailService },
       ],
     }).compile();
 
@@ -74,6 +80,11 @@ describe('AuthService', () => {
       expect(res.activationToken).toBeDefined();
       expect(res.activationToken.length).toBe(64);
       expect(userRepo.save).toHaveBeenCalledTimes(1);
+      expect(mailService.sendActivationEmail).toHaveBeenCalledWith(
+        'test@example.com',
+        'Nguyen Van A',
+        res.activationToken,
+      );
     });
 
     it('should throw 409 EMAIL_ALREADY_EXISTS when email exists', async () => {

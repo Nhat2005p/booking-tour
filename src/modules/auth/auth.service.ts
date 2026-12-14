@@ -15,6 +15,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { UserRole, UserStatus } from '../../common/constants/enums';
 import { RedisService } from '../../common/redis/redis.service';
 import { RefreshToken, User } from '../../database/entities';
+import { MailService } from '../mail/mail.service';
 import {
   ActivateAccountDto,
   LoginDto,
@@ -37,6 +38,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly redisService: RedisService,
+    private readonly mailService: MailService,
   ) {}
 
   private sha256(value: string): string {
@@ -129,6 +131,7 @@ export class AuthService {
       activationTokenExpiresAt,
     });
     const saved = await this.userRepository.save(user);
+    await this.mailService.sendActivationEmail(saved.email, saved.fullName, activationToken);
 
     return {
       id: Number(saved.id),
