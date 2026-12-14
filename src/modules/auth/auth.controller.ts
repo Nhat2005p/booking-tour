@@ -5,10 +5,13 @@ import { CurrentUser, Public } from '../../common/decorators/auth.decorators';
 import { AuthService } from './auth.service';
 import {
   ActivateAccountDto,
+  ForgotPasswordDto,
   LoginDto,
   LogoutDto,
   RefreshTokenDto,
   RegisterDto,
+  ResendActivationDto,
+  ResetPasswordDto,
 } from './dto/auth.dto';
 
 @ApiTags('Auth')
@@ -65,5 +68,42 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Unauthorized / TOKEN_REVOKED' })
   logout(@CurrentUser() user: { id: number; jti?: string; exp?: number }, @Body() dto: LogoutDto) {
     return this.authService.logout(user, dto);
+  }
+
+  @Public()
+  @Post('resend-activation')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'G02 — Gửi lại email kích hoạt tài khoản (sinh token mới 24h)' })
+  @ApiResponse({ status: 200, description: 'Đã gửi lại email kích hoạt' })
+  @ApiResponse({ status: 400, description: 'ACCOUNT_ALREADY_ACTIVATED' })
+  @ApiResponse({ status: 403, description: 'ACCOUNT_LOCKED' })
+  @ApiResponse({ status: 404, description: 'USER_NOT_FOUND' })
+  resendActivation(@Body() dto: ResendActivationDto) {
+    return this.authService.resendActivation(dto);
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Quên mật khẩu — Gửi mã OTP 6 chữ số qua email (hạn 15 phút)' })
+  @ApiResponse({ status: 200, description: 'Đã gửi mã OTP 6 chữ số qua email' })
+  @ApiResponse({ status: 403, description: 'ACCOUNT_NOT_ACTIVATED / ACCOUNT_LOCKED' })
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Đặt lại mật khẩu mới bằng mã OTP 6 chữ số (thu hồi toàn bộ Refresh Token cũ)',
+  })
+  @ApiResponse({ status: 200, description: 'Đặt lại mật khẩu thành công' })
+  @ApiResponse({
+    status: 400,
+    description: 'INVALID_OR_EXPIRED_OTP / INVALID_OTP / OTP_MAX_ATTEMPTS_EXCEEDED',
+  })
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
   }
 }

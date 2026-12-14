@@ -45,6 +45,15 @@ export class Tour {
   @Column({ name: 'duration_days', type: 'int', unsigned: true })
   durationDays: number;
 
+  @Column({
+    name: 'max_advance_booking_days',
+    type: 'int',
+    unsigned: true,
+    nullable: true,
+    default: null,
+  })
+  maxAdvanceBookingDays: number | null;
+
   @Index('idx_tours_departure_location')
   @Column({ name: 'departure_location', type: 'varchar', length: 150 })
   departureLocation: string;

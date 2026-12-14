@@ -77,3 +77,9 @@ export enum AttachableType {
   TOUR = 'Tour',
   PAYMENT = 'Payment',
 }
+
+export enum PassengerType {
+  ADULT = 'ADULT',
+  CHILD = 'CHILD',
+  INFANT = 'INFANT',
+}

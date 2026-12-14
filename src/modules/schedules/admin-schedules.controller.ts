@@ -99,4 +99,15 @@ export class AdminSchedulesController {
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.schedulesService.remove(id);
   }
+
+  @Get(':id/passengers')
+  @ApiOperation({
+    summary: 'Xuất danh sách hành khách (đoàn & bảo hiểm du lịch) theo đợt khởi hành',
+  })
+  @ApiParam({ name: 'id', example: 1, description: 'ID đợt khởi hành' })
+  @ApiOkResponse({ description: 'Danh sách hành khách kèm thông tin booking của đợt khởi hành' })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy đợt khởi hành', type: ErrorResponseDto })
+  getPassengersManifest(@Param('id', ParseIntPipe) id: number) {
+    return this.schedulesService.getPassengersManifest(id);
+  }
 }

@@ -21,6 +21,15 @@ export class BookingExpirationProcessor implements OnModuleInit {
         removeOnComplete: true,
       },
     );
+
+    await this.expirationQueue.add(
+      'process-final-payments',
+      {},
+      {
+        repeat: { every: 5 * 60_000 },
+        removeOnComplete: true,
+      },
+    );
   }
 
   @Process('expire-overdue')
@@ -28,6 +37,16 @@ export class BookingExpirationProcessor implements OnModuleInit {
     const count = await this.bookingsService.expireOverdueBookings();
     if (count > 0) {
       this.logger.log(`Expired ${count} overdue PENDING_PAYMENT bookings`);
+    }
+  }
+
+  @Process('process-final-payments')
+  async handleFinalPayments(): Promise<void> {
+    const result = await this.bookingsService.processFinalPaymentDeadlines();
+    if (result.remindedCount > 0 || result.cancelledCount > 0) {
+      this.logger.log(
+        `Processed 70% final payments: reminded=${result.remindedCount}, autoCancelled=${result.cancelledCount}`,
+      );
     }
   }
 }

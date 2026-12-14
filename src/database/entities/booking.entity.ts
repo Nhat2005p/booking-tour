@@ -10,6 +10,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { BookingStatus, PaymentOption } from '../../common/constants/enums';
+import { BookingPassenger } from './booking-passenger.entity';
 import { Payment } from './payment.entity';
 import { TourSchedule } from './tour-schedule.entity';
 import { User } from './user.entity';
@@ -94,4 +95,7 @@ export class Booking {
 
   @OneToMany(() => Payment, (payment) => payment.booking)
   payments: Payment[];
+
+  @OneToMany(() => BookingPassenger, (passenger) => passenger.booking)
+  passengers: BookingPassenger[];
 }

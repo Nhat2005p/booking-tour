@@ -57,8 +57,20 @@ export class SchedulesService {
   }
 
   private formatSchedule(schedule: TourSchedule) {
+    const adultPrice = Number(schedule.price);
+    const effectiveChildPrice =
+      schedule.childPrice !== null && schedule.childPrice !== undefined
+        ? Number(schedule.childPrice)
+        : Math.round(adultPrice * 0.7);
+    const effectiveInfantPrice =
+      schedule.infantPrice !== null && schedule.infantPrice !== undefined
+        ? Number(schedule.infantPrice)
+        : 0;
+
     return {
       ...schedule,
+      effectiveChildPrice,
+      effectiveInfantPrice,
       availableSlots: Math.max(0, schedule.maxParticipants - schedule.bookedCount),
     };
   }
@@ -132,6 +144,12 @@ export class SchedulesService {
       startDate,
       endDate,
       price: dto.price.toFixed(2),
+      childPrice:
+        dto.childPrice !== undefined && dto.childPrice !== null ? dto.childPrice.toFixed(2) : null,
+      infantPrice:
+        dto.infantPrice !== undefined && dto.infantPrice !== null
+          ? dto.infantPrice.toFixed(2)
+          : null,
       maxParticipants: dto.maxParticipants,
       bookedCount: 0,
       status: dto.status ?? TourScheduleStatus.OPEN,
@@ -166,6 +184,12 @@ export class SchedulesService {
     schedule.endDate = nextEnd;
     if (dto.price !== undefined) {
       schedule.price = dto.price.toFixed(2);
+    }
+    if (dto.childPrice !== undefined) {
+      schedule.childPrice = dto.childPrice === null ? null : dto.childPrice.toFixed(2);
+    }
+    if (dto.infantPrice !== undefined) {
+      schedule.infantPrice = dto.infantPrice === null ? null : dto.infantPrice.toFixed(2);
     }
     if (dto.maxParticipants !== undefined) {
       schedule.maxParticipants = dto.maxParticipants;
@@ -208,5 +232,58 @@ export class SchedulesService {
     await this.scheduleRepo.delete(id);
     await this.invalidateTourListCache();
     return { deleted: true, id };
+  }
+
+  /**
+   * Export passenger manifest for a departure schedule (insurance & group roster).
+   */
+  async getPassengersManifest(scheduleId: number) {
+    const schedule = await this.scheduleRepo.findOne({
+      where: { id: scheduleId },
+      relations: ['tour'],
+    });
+    if (!schedule) {
+      throw new NotFoundException({
+        errorCode: 'SCHEDULE_NOT_FOUND',
+        message: 'Tour schedule not found',
+      });
+    }
+
+    const bookings = await this.bookingRepo.find({
+      where: {
+        tourScheduleId: schedule.id,
+        status: In([...ACTIVE_BOOKING_STATUSES, BookingStatus.COMPLETED]),
+      },
+      relations: ['passengers', 'user'],
+      order: { createdAt: 'ASC' },
+    });
+
+    const passengers = bookings.flatMap((booking) =>
+      (booking.passengers ?? []).map((p) => ({
+        passengerId: Number(p.id),
+        bookingId: Number(booking.id),
+        bookingCode: booking.bookingCode,
+        bookingStatus: booking.status,
+        bookedBy: booking.user
+          ? {
+              id: Number(booking.user.id),
+              fullName: booking.user.fullName,
+              phone: booking.user.phone,
+            }
+          : null,
+        fullName: p.fullName,
+        dateOfBirth: p.dateOfBirth,
+        idNumber: p.idNumber,
+        passengerType: p.passengerType,
+        unitPrice: Number(p.unitPrice),
+        specialNote: p.specialNote,
+      })),
+    );
+
+    return {
+      schedule: this.formatSchedule(schedule),
+      totalPassengers: passengers.length,
+      passengers,
+    };
   }
 }

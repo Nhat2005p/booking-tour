@@ -547,6 +547,7 @@ export class ToursService {
       itinerary: dto.itinerary.trim(),
       basePrice: dto.basePrice.toFixed(2),
       durationDays: dto.durationDays,
+      maxAdvanceBookingDays: dto.maxAdvanceBookingDays ?? null,
       departureLocation: dto.departureLocation.trim(),
       destination: dto.destination.trim(),
       status: dto.status ?? TourStatus.DRAFT,
@@ -589,6 +590,9 @@ export class ToursService {
     }
     if (dto.durationDays !== undefined) {
       tour.durationDays = dto.durationDays;
+    }
+    if (dto.maxAdvanceBookingDays !== undefined) {
+      tour.maxAdvanceBookingDays = dto.maxAdvanceBookingDays;
     }
     if (dto.departureLocation !== undefined) {
       tour.departureLocation = dto.departureLocation.trim();

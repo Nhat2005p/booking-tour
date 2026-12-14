@@ -221,4 +221,86 @@ describe('Auth (QT8) & Catalog (QT7) Integration Flows (e2e)', () => {
         .expect(409);
     });
   });
+
+  describe('Resend Activation & Forgot/Reset Password (e2e)', () => {
+    it('supports resending activation token, activating, and full forgot/reset password flow', async () => {
+      const email = 'recovery@tourbooking.test';
+      const oldPassword = 'Password123!';
+      const newPassword = 'NewPassword456!';
+
+      // 1. Register -> get initial activation token
+      const regRes = await request(app.getHttpServer())
+        .post('/api/v1/auth/register')
+        .send({ email, password: oldPassword, fullName: 'Recovery User' })
+        .expect(201);
+      const firstToken = regRes.body.activationToken;
+
+      // 2. Resend activation email -> issues fresh token and invalidates old token
+      const resendRes = await request(app.getHttpServer())
+        .post('/api/v1/auth/resend-activation')
+        .send({ email })
+        .expect(200);
+      const secondToken = resendRes.body.activationToken;
+      expect(secondToken).toBeDefined();
+      expect(secondToken).not.toBe(firstToken);
+
+      // Old token fails
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/activate')
+        .send({ token: firstToken })
+        .expect(400);
+
+      // New token succeeds
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/activate')
+        .send({ token: secondToken })
+        .expect(200);
+
+      // Resend on already ACTIVE account -> 400
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/resend-activation')
+        .send({ email })
+        .expect(400);
+
+      // 3. Forgot password -> generates 6-digit OTP stored in Redis (15m TTL)
+      const forgotRes = await request(app.getHttpServer())
+        .post('/api/v1/auth/forgot-password')
+        .send({ email })
+        .expect(200);
+      const otp = forgotRes.body.otp;
+      expect(otp).toMatch(/^\d{6}$/);
+
+      // Wrong OTP -> 400 INVALID_OTP
+      const wrongOtp = otp === '000000' ? '111111' : '000000';
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/reset-password')
+        .send({ email, otp: wrongOtp, newPassword })
+        .expect(400);
+
+      // 4. Reset password with valid 6-digit OTP -> 200
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/reset-password')
+        .send({ email, otp, newPassword })
+        .expect(200);
+
+      // Reusing same OTP -> 400
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/reset-password')
+        .send({ email, otp, newPassword: 'AnotherPassword789!' })
+        .expect(400);
+
+      // Old password fails -> 401
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .send({ email, password: oldPassword })
+        .expect(401);
+
+      // New password succeeds -> 200
+      const loginRes = await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .send({ email, password: newPassword })
+        .expect(200);
+      expect(loginRes.body.accessToken).toBeDefined();
+    });
+  });
 });

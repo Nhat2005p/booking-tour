@@ -1,4 +1,13 @@
-import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiForbiddenResponse,
@@ -46,5 +55,19 @@ export class AdminBookingsController {
   @ApiNotFoundResponse({ description: 'Không tìm thấy đơn đặt tour', type: ErrorResponseDto })
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.bookingsService.findOneForAdmin(id);
+  }
+
+  @Post('process-final-payments')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Quét ngay hạn đóng nốt 70%: gửi email nhắc hạn (3–5 ngày trước đi) & tự động hủy đơn quá hạn (< 3 ngày)',
+  })
+  @ApiOkResponse({
+    description: 'Kết quả số đơn đã gửi nhắc hạn và số đơn đã tự động hủy quá hạn cọc 70%',
+    schema: { example: { remindedCount: 2, cancelledCount: 1 } },
+  })
+  processFinalPayments() {
+    return this.bookingsService.processFinalPaymentDeadlines();
   }
 }

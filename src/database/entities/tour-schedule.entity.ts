@@ -33,6 +33,12 @@ export class TourSchedule {
   @Column({ type: 'decimal', precision: 12, scale: 2 })
   price: string;
 
+  @Column({ name: 'child_price', type: 'decimal', precision: 12, scale: 2, nullable: true })
+  childPrice: string | null;
+
+  @Column({ name: 'infant_price', type: 'decimal', precision: 12, scale: 2, nullable: true })
+  infantPrice: string | null;
+
   @Column({ name: 'max_participants', type: 'int', unsigned: true })
   maxParticipants: number;
 
