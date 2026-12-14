@@ -4,17 +4,29 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import {
   BookingStatus,
+  PassengerType,
   PaymentMethod,
   PaymentStatus,
   PaymentType,
   TourScheduleStatus,
 } from '../../common/constants/enums';
-import { Booking, Payment, TourSchedule, Voucher } from '../../database/entities';
+import { RedisService } from '../../common/redis/redis.service';
+import {
+  Booking,
+  BookingPassenger,
+  Payment,
+  Tour,
+  TourSchedule,
+  User,
+  Voucher,
+} from '../../database/entities';
+import { MailService } from '../mail/mail.service';
 import { VouchersService } from '../vouchers/vouchers.service';
 import {
   AdminQueryBookingDto,
@@ -25,6 +37,9 @@ import {
 
 const MS_PER_HOUR = 60 * 60 * 1000;
 const MS_PER_DAY = 24 * MS_PER_HOUR;
+const FINAL_PAYMENT_DEADLINE_DAYS = 3;
+const FINAL_PAYMENT_REMINDER_WINDOW_DAYS = 5;
+const REMINDER_DEDUP_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 @Injectable()
 export class BookingsService {
@@ -33,6 +48,8 @@ export class BookingsService {
     @InjectRepository(Booking)
     private readonly bookingRepository: Repository<Booking>,
     private readonly vouchersService: VouchersService,
+    @Optional() private readonly mailService?: MailService,
+    @Optional() private readonly redisService?: RedisService,
   ) {}
 
   private generateCode(prefix: string): string {
@@ -43,6 +60,21 @@ export class BookingsService {
 
   private normalizeEndDate(rawDate: string): Date {
     return rawDate.length === 10 ? new Date(`${rawDate}T23:59:59.999Z`) : new Date(rawDate);
+  }
+
+  private resolvePassengerUnitPrice(schedule: TourSchedule, type: PassengerType): number {
+    const adultPrice = Number(schedule.price);
+    if (type === PassengerType.CHILD) {
+      return schedule.childPrice !== null && schedule.childPrice !== undefined
+        ? Number(schedule.childPrice)
+        : Math.round(adultPrice * 0.7);
+    }
+    if (type === PassengerType.INFANT) {
+      return schedule.infantPrice !== null && schedule.infantPrice !== undefined
+        ? Number(schedule.infantPrice)
+        : 0;
+    }
+    return adultPrice;
   }
 
   async createBooking(userId: number, dto: CreateBookingDto): Promise<Booking> {
@@ -85,6 +117,19 @@ export class BookingsService {
         });
       }
 
+      // QT2 (mở rộng): Giới hạn số ngày đặt trước tối đa theo từng Tour (VD: 30, 60 ngày)
+      const tour = await manager.findOne(Tour, { where: { id: schedule.tourId } });
+      if (
+        tour?.maxAdvanceBookingDays !== null &&
+        tour?.maxAdvanceBookingDays !== undefined &&
+        schedule.startDate.getTime() - now.getTime() > tour.maxAdvanceBookingDays * MS_PER_DAY
+      ) {
+        throw new BadRequestException({
+          errorCode: 'BOOKING_ADVANCE_LIMIT_EXCEEDED',
+          message: `Tour này chỉ cho phép đặt trước ngày khởi hành tối đa ${tour.maxAdvanceBookingDays} ngày`,
+        });
+      }
+
       // QT1: Chống quá tải chỗ (Anti-Overbooking)
       if (schedule.bookedCount + dto.numPeople > schedule.maxParticipants) {
         throw new ConflictException({
@@ -94,7 +139,44 @@ export class BookingsService {
       }
 
       const unitPrice = Number(schedule.price);
-      const subtotal = unitPrice * dto.numPeople;
+      let subtotal = unitPrice * dto.numPeople;
+      let passengerPricingList: Array<{
+        fullName: string;
+        dateOfBirth: string | null;
+        idNumber: string | null;
+        passengerType: PassengerType;
+        unitPrice: string;
+        specialNote: string | null;
+      }> = [];
+
+      if (dto.passengers && dto.passengers.length > 0) {
+        if (dto.passengers.length !== dto.numPeople) {
+          throw new BadRequestException({
+            errorCode: 'PASSENGERS_COUNT_MISMATCH',
+            message: 'Số lượng hành khách chi tiết phải khớp với numPeople',
+          });
+        }
+
+        const hasAdult = dto.passengers.some((p) => p.passengerType === PassengerType.ADULT);
+        if (!hasAdult) {
+          throw new BadRequestException({
+            errorCode: 'ADULT_PASSENGER_REQUIRED',
+            message: 'Mỗi đơn đặt tour phải có ít nhất 1 hành khách Người lớn (ADULT)',
+          });
+        }
+
+        passengerPricingList = dto.passengers.map((p) => ({
+          fullName: p.fullName.trim(),
+          dateOfBirth: p.dateOfBirth ? p.dateOfBirth.slice(0, 10) : null,
+          idNumber: p.idNumber?.trim() || null,
+          passengerType: p.passengerType,
+          unitPrice: String(this.resolvePassengerUnitPrice(schedule, p.passengerType)),
+          specialNote: p.specialNote?.trim() || null,
+        }));
+
+        subtotal = passengerPricingList.reduce((sum, p) => sum + Number(p.unitPrice), 0);
+      }
+
       let discountAmount = 0;
       let voucherId: number | null = null;
 
@@ -137,7 +219,24 @@ export class BookingsService {
         note: dto.note ?? null,
       });
 
-      return manager.save(Booking, booking);
+      const savedBooking = await manager.save(Booking, booking);
+
+      if (passengerPricingList.length > 0) {
+        const passengerEntities = passengerPricingList.map((p) =>
+          manager.create(BookingPassenger, {
+            bookingId: savedBooking.id,
+            fullName: p.fullName,
+            dateOfBirth: p.dateOfBirth,
+            idNumber: p.idNumber,
+            passengerType: p.passengerType,
+            unitPrice: p.unitPrice,
+            specialNote: p.specialNote,
+          }),
+        );
+        savedBooking.passengers = await manager.save(BookingPassenger, passengerEntities);
+      }
+
+      return savedBooking;
     });
   }
 
@@ -174,7 +273,7 @@ export class BookingsService {
   async findOneForUser(userId: number, bookingId: number): Promise<Booking> {
     const booking = await this.bookingRepository.findOne({
       where: { id: bookingId },
-      relations: ['tourSchedule', 'tourSchedule.tour', 'voucher', 'payments'],
+      relations: ['tourSchedule', 'tourSchedule.tour', 'voucher', 'payments', 'passengers'],
     });
     if (!booking) {
       throw new NotFoundException({
@@ -236,7 +335,7 @@ export class BookingsService {
   async findOneForAdmin(bookingId: number): Promise<Booking> {
     const booking = await this.bookingRepository.findOne({
       where: { id: bookingId },
-      relations: ['user', 'tourSchedule', 'tourSchedule.tour', 'voucher', 'payments'],
+      relations: ['user', 'tourSchedule', 'tourSchedule.tour', 'voucher', 'payments', 'passengers'],
     });
     if (!booking) {
       throw new NotFoundException({
@@ -391,5 +490,142 @@ export class BookingsService {
     }
 
     return expiredCount;
+  }
+
+  /**
+   * Nhắc hạn đóng nốt 70% còn lại cho các đơn DEPOSITED trước hạn chót (3–5 ngày trước ngày khởi hành).
+   * Dùng Redis chống gửi trùng lặp cho cùng một đơn.
+   */
+  async sendFinalPaymentReminders(): Promise<number> {
+    const now = new Date();
+    const minStart = new Date(now.getTime() + FINAL_PAYMENT_DEADLINE_DAYS * MS_PER_DAY);
+    const maxStart = new Date(now.getTime() + FINAL_PAYMENT_REMINDER_WINDOW_DAYS * MS_PER_DAY);
+
+    const dueBookings = await this.bookingRepository
+      .createQueryBuilder('booking')
+      .leftJoinAndSelect('booking.tourSchedule', 'schedule')
+      .leftJoinAndSelect('booking.user', 'user')
+      .where('booking.status = :status', { status: BookingStatus.DEPOSITED })
+      .andWhere('schedule.startDate >= :minStart', { minStart })
+      .andWhere('schedule.startDate <= :maxStart', { maxStart })
+      .getMany();
+
+    let remindedCount = 0;
+    for (const booking of dueBookings) {
+      if (!booking.user || !booking.tourSchedule) continue;
+      const dedupKey = `final_pay_reminded:${booking.id}`;
+      if (this.redisService) {
+        const alreadySent = await this.redisService.exists(dedupKey);
+        if (alreadySent) continue;
+      }
+
+      const remainingAmount = Math.max(0, Number(booking.totalAmount) - Number(booking.paidAmount));
+      if (remainingAmount <= 0) continue;
+
+      const deadlineDate = new Date(
+        booking.tourSchedule.startDate.getTime() - FINAL_PAYMENT_DEADLINE_DAYS * MS_PER_DAY,
+      );
+
+      if (this.mailService) {
+        await this.mailService.sendFinalPaymentReminderEmail(
+          booking.user.email,
+          booking.user.fullName,
+          booking.bookingCode,
+          remainingAmount,
+          deadlineDate,
+          booking.tourSchedule.startDate,
+        );
+      }
+
+      if (this.redisService) {
+        await this.redisService.setWithTtl(dedupKey, '1', REMINDER_DEDUP_TTL_SECONDS);
+      }
+      remindedCount += 1;
+    }
+
+    return remindedCount;
+  }
+
+  /**
+   * Tự động hủy các đơn DEPOSITED đã quá hạn đóng nốt 70% (< 3 ngày trước ngày khởi hành),
+   * hoàn lại chỗ về TourSchedule và gửi email thông báo (mất cọc theo QT4).
+   */
+  async cancelOverdueDepositedBookings(): Promise<number> {
+    const now = new Date();
+    const deadlineCutoff = new Date(now.getTime() + FINAL_PAYMENT_DEADLINE_DAYS * MS_PER_DAY);
+
+    const overdueDeposited = await this.bookingRepository
+      .createQueryBuilder('booking')
+      .innerJoin('booking.tourSchedule', 'schedule')
+      .select(['booking.id'])
+      .where('booking.status = :status', { status: BookingStatus.DEPOSITED })
+      .andWhere('schedule.startDate < :deadlineCutoff', { deadlineCutoff })
+      .getMany();
+
+    let cancelledCount = 0;
+    for (const item of overdueDeposited) {
+      const cancelledInfo = await this.dataSource.transaction(async (manager) => {
+        const booking = await manager
+          .createQueryBuilder(Booking, 'booking')
+          .setLock('pessimistic_write')
+          .where('booking.id = :id', { id: item.id })
+          .getOne();
+
+        if (!booking || booking.status !== BookingStatus.DEPOSITED) {
+          return null;
+        }
+
+        const schedule = await manager
+          .createQueryBuilder(TourSchedule, 'schedule')
+          .setLock('pessimistic_write')
+          .where('schedule.id = :id', { id: booking.tourScheduleId })
+          .getOne();
+
+        if (!schedule) {
+          return null;
+        }
+
+        schedule.bookedCount = Math.max(0, schedule.bookedCount - booking.numPeople);
+        if (
+          schedule.status === TourScheduleStatus.FULL &&
+          schedule.bookedCount < schedule.maxParticipants
+        ) {
+          schedule.status = TourScheduleStatus.OPEN;
+        }
+        await manager.save(TourSchedule, schedule);
+
+        booking.status = BookingStatus.CANCELLED;
+        booking.cancelledAt = now;
+        booking.cancelReason =
+          'Tự động hủy do quá hạn thanh toán 70% còn lại trước ngày khởi hành 3 ngày';
+        await manager.save(Booking, booking);
+
+        const user = await manager.findOne(User, { where: { id: booking.userId } });
+        return { booking, schedule, user };
+      });
+
+      if (cancelledInfo) {
+        cancelledCount += 1;
+        if (cancelledInfo.user && this.mailService) {
+          await this.mailService.sendDepositOverdueCancelledEmail(
+            cancelledInfo.user.email,
+            cancelledInfo.user.fullName,
+            cancelledInfo.booking.bookingCode,
+            cancelledInfo.schedule.startDate,
+          );
+        }
+      }
+    }
+
+    return cancelledCount;
+  }
+
+  async processFinalPaymentDeadlines(): Promise<{
+    remindedCount: number;
+    cancelledCount: number;
+  }> {
+    const remindedCount = await this.sendFinalPaymentReminders();
+    const cancelledCount = await this.cancelOverdueDepositedBookings();
+    return { remindedCount, cancelledCount };
   }
 }

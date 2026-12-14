@@ -15,6 +15,7 @@ import { RedisModule } from './common/redis/redis.module';
 import {
   Attachment,
   Booking,
+  BookingPassenger,
   Category,
   Payment,
   RefreshToken,
@@ -83,6 +84,7 @@ import { VouchersModule } from './modules/vouchers/vouchers.module';
           TourSchedule,
           Voucher,
           Booking,
+          BookingPassenger,
           Payment,
           Review,
           UserFavorite,

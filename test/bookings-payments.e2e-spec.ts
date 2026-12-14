@@ -7,6 +7,7 @@ import { DataSource, In } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import {
   BookingStatus,
+  PassengerType,
   PaymentMethod,
   PaymentOption,
   PaymentStatus,
@@ -502,6 +503,133 @@ describe('Bookings & Payments Concurrency (QT1) & Full Lifecycle (QT2-QT4, A08-A
       expect(cancelRes.body.refundPayment).toBeDefined();
       expect(Number(cancelRes.body.refundPayment.amount)).toBe(300000);
       expect(cancelRes.body.refundPayment.status).toBe(PaymentStatus.PENDING);
+    });
+  });
+
+  describe('Per-tour Advance Booking Window (maxAdvanceBookingDays)', () => {
+    it('should block booking beyond tour maxAdvanceBookingDays (30d) and allow after raising limit (60d)', async () => {
+      const schedule = await createSchedule({
+        daysFromNow: 45,
+        price: 2000000,
+        maxParticipants: 10,
+        bookedCount: 0,
+      });
+
+      // Set tour limit to 30 days
+      await request(app.getHttpServer())
+        .patch(`/api/v1/admin/tours/${tourId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ maxAdvanceBookingDays: 30 })
+        .expect(200);
+
+      // Schedule is 45 days away -> blocked with BOOKING_ADVANCE_LIMIT_EXCEEDED
+      const blockedRes = await request(app.getHttpServer())
+        .post('/api/v1/bookings')
+        .set('Authorization', `Bearer ${userAToken}`)
+        .send({
+          tourScheduleId: Number(schedule.id),
+          numPeople: 1,
+          paymentOption: PaymentOption.DEPOSIT,
+        })
+        .expect(400);
+      expect(blockedRes.body.errorCode).toBe('BOOKING_ADVANCE_LIMIT_EXCEEDED');
+
+      // Raise tour limit to 60 days -> booking succeeds
+      await request(app.getHttpServer())
+        .patch(`/api/v1/admin/tours/${tourId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ maxAdvanceBookingDays: 60 })
+        .expect(200);
+
+      const okRes = await request(app.getHttpServer())
+        .post('/api/v1/bookings')
+        .set('Authorization', `Bearer ${userAToken}`)
+        .send({
+          tourScheduleId: Number(schedule.id),
+          numPeople: 1,
+          paymentOption: PaymentOption.DEPOSIT,
+        })
+        .expect(201);
+      createdBookingIds.push(Number(okRes.body.id));
+
+      // Reset to unlimited (null)
+      await request(app.getHttpServer())
+        .patch(`/api/v1/admin/tours/${tourId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ maxAdvanceBookingDays: null })
+        .expect(200);
+    });
+  });
+
+  describe('Passengers & Age-based Pricing (ADULT / CHILD / INFANT)', () => {
+    it('should calculate ADULT/CHILD/INFANT pricing, persist passengers, and expose admin manifest', async () => {
+      const schedule = await createSchedule({
+        daysFromNow: 15,
+        price: 2000000,
+        maxParticipants: 10,
+        bookedCount: 0,
+      });
+
+      // Admin configures childPrice = 1,200,000 (60%) and infantPrice = 200,000 (surcharge)
+      await request(app.getHttpServer())
+        .patch(`/api/v1/admin/schedules/${Number(schedule.id)}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ childPrice: 1200000, infantPrice: 200000 })
+        .expect(200);
+
+      const bookingRes = await request(app.getHttpServer())
+        .post('/api/v1/bookings')
+        .set('Authorization', `Bearer ${userAToken}`)
+        .send({
+          tourScheduleId: Number(schedule.id),
+          numPeople: 3,
+          paymentOption: PaymentOption.DEPOSIT,
+          passengers: [
+            {
+              fullName: 'Trần Văn Lớn',
+              dateOfBirth: '1992-03-10',
+              idNumber: '079092001234',
+              passengerType: PassengerType.ADULT,
+              specialNote: 'Ăn chay',
+            },
+            {
+              fullName: 'Trần Bé Nhỏ',
+              dateOfBirth: '2017-08-22',
+              passengerType: PassengerType.CHILD,
+              specialNote: 'Dị ứng hải sản',
+            },
+            {
+              fullName: 'Trần Em Bé',
+              dateOfBirth: '2025-01-05',
+              passengerType: PassengerType.INFANT,
+            },
+          ],
+        })
+        .expect(201);
+
+      const bookingId = Number(bookingRes.body.id);
+      createdBookingIds.push(bookingId);
+
+      // 2,000,000 + 1,200,000 + 200,000 = 3,400,000; 30% deposit = 1,020,000
+      expect(Number(bookingRes.body.totalAmount)).toBe(3400000);
+      expect(Number(bookingRes.body.depositAmount)).toBe(1020000);
+
+      // User booking detail returns passengers
+      const detailRes = await request(app.getHttpServer())
+        .get(`/api/v1/bookings/${bookingId}`)
+        .set('Authorization', `Bearer ${userAToken}`)
+        .expect(200);
+      expect(detailRes.body.passengers).toHaveLength(3);
+
+      // Admin manifest endpoint returns all 3 passengers for insurance / roster
+      const manifestRes = await request(app.getHttpServer())
+        .get(`/api/v1/admin/schedules/${Number(schedule.id)}/passengers`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(manifestRes.body.totalPassengers).toBe(3);
+      expect(manifestRes.body.passengers.map((p: { fullName: string }) => p.fullName)).toEqual(
+        expect.arrayContaining(['Trần Văn Lớn', 'Trần Bé Nhỏ', 'Trần Em Bé']),
+      );
     });
   });
 });

@@ -17,7 +17,7 @@ export class MailProcessor {
       secure: false,
       auth: {
         user: this.configService.get<string>('MAIL_USER', ''),
-        pass: this.configService.get<string>('MAIL_PASS', ''),
+        pass: this.configService.get<string>('MAIL_PASS', '').replace(/\s+/g, ''),
       },
     });
   }
@@ -25,9 +25,19 @@ export class MailProcessor {
   @Process('send')
   async handleSendMail(job: Job<MailJobData>): Promise<void> {
     const { to, subject, html } = job.data;
-    const from = this.configService.get<string>('MAIL_FROM', 'no-reply@tourbooking.local');
+    const mailUser = this.configService.get<string>('MAIL_USER', '');
+    const mailPass = this.configService.get<string>('MAIL_PASS', '');
+    const from = this.configService.get<string>(
+      'MAIL_FROM',
+      mailUser ? `"Tour Booking System" <${mailUser}>` : 'no-reply@tourbooking.local',
+    );
 
-    if (!this.configService.get<string>('MAIL_USER')) {
+    if (
+      !mailUser ||
+      !mailPass ||
+      mailUser === 'your_email@gmail.com' ||
+      mailPass === 'your_app_password'
+    ) {
       this.logger.log(`[DEV MAIL] To: ${to} | Subject: ${subject}`);
       return;
     }
@@ -38,6 +48,6 @@ export class MailProcessor {
       subject,
       html,
     });
-    this.logger.log(`Email sent to ${to} (subject: ${subject})`);
+    this.logger.log(`Email sent from ${mailUser} to ${to} (subject: ${subject})`);
   }
 }

@@ -7,8 +7,15 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { BookingStatus, PaymentOption, TourScheduleStatus } from '../../common/constants/enums';
+import {
+  BookingStatus,
+  PassengerType,
+  PaymentOption,
+  TourScheduleStatus,
+} from '../../common/constants/enums';
+import { RedisService } from '../../common/redis/redis.service';
 import { Booking, Payment, TourSchedule } from '../../database/entities';
+import { MailService } from '../mail/mail.service';
 import { VouchersService } from '../vouchers/vouchers.service';
 import { BookingsService } from './bookings.service';
 
@@ -23,6 +30,7 @@ describe('BookingsService (QT1-QT5)', () => {
 
   const mockManager = {
     createQueryBuilder: jest.fn(() => mockQb),
+    findOne: jest.fn(),
     create: jest.fn((_entity, data) => data),
     save: jest.fn(async (_entity, data) => ({ id: 1, ...data })),
   };
@@ -40,6 +48,16 @@ describe('BookingsService (QT1-QT5)', () => {
     validateAndCalculateDiscount: jest.fn().mockReturnValue(0),
   };
 
+  const mockMailService = {
+    sendFinalPaymentReminderEmail: jest.fn().mockResolvedValue(undefined),
+    sendDepositOverdueCancelledEmail: jest.fn().mockResolvedValue(undefined),
+  };
+
+  const mockRedisService = {
+    exists: jest.fn().mockResolvedValue(false),
+    setWithTtl: jest.fn().mockResolvedValue(undefined),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -47,6 +65,8 @@ describe('BookingsService (QT1-QT5)', () => {
         { provide: DataSource, useValue: mockDataSource },
         { provide: getRepositoryToken(Booking), useValue: mockBookingRepo },
         { provide: VouchersService, useValue: mockVouchersService },
+        { provide: MailService, useValue: mockMailService },
+        { provide: RedisService, useValue: mockRedisService },
       ],
     }).compile();
 
@@ -100,6 +120,149 @@ describe('BookingsService (QT1-QT5)', () => {
         paymentOption: PaymentOption.DEPOSIT,
       }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('QT2: should reject booking when startDate exceeds tour maxAdvanceBookingDays (e.g., 30 days)', async () => {
+    mockQb.getOne.mockResolvedValueOnce({
+      id: 1,
+      tourId: 10,
+      status: TourScheduleStatus.OPEN,
+      startDate: new Date(Date.now() + 45 * 24 * 3600 * 1000),
+      price: '2000000',
+      maxParticipants: 10,
+      bookedCount: 0,
+    } as TourSchedule);
+    mockManager.findOne.mockResolvedValueOnce({
+      id: 10,
+      maxAdvanceBookingDays: 30,
+    });
+
+    await expect(
+      service.createBooking(1, {
+        tourScheduleId: 1,
+        numPeople: 2,
+        paymentOption: PaymentOption.DEPOSIT,
+      }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ errorCode: 'BOOKING_ADVANCE_LIMIT_EXCEEDED' }),
+    });
+  });
+
+  it('QT2: should allow booking when startDate is within tour maxAdvanceBookingDays (e.g., 60 days)', async () => {
+    mockQb.getOne.mockResolvedValueOnce({
+      id: 1,
+      tourId: 10,
+      status: TourScheduleStatus.OPEN,
+      startDate: new Date(Date.now() + 45 * 24 * 3600 * 1000),
+      price: '1000000',
+      maxParticipants: 10,
+      bookedCount: 0,
+    } as TourSchedule);
+    mockManager.findOne.mockResolvedValueOnce({
+      id: 10,
+      maxAdvanceBookingDays: 60,
+    });
+
+    const result = await service.createBooking(1, {
+      tourScheduleId: 1,
+      numPeople: 2,
+      paymentOption: PaymentOption.DEPOSIT,
+    });
+
+    expect(result.status).toBe(BookingStatus.PENDING_PAYMENT);
+    expect(result.totalAmount).toBe('2000000');
+  });
+
+  it('should compute age-based pricing (ADULT/CHILD/INFANT) and save passenger details', async () => {
+    mockQb.getOne.mockResolvedValueOnce({
+      id: 1,
+      tourId: 10,
+      status: TourScheduleStatus.OPEN,
+      startDate: new Date(Date.now() + 72 * 3600 * 1000),
+      price: '2000000',
+      childPrice: '1200000',
+      infantPrice: '0',
+      maxParticipants: 10,
+      bookedCount: 0,
+    } as TourSchedule);
+    mockManager.findOne.mockResolvedValueOnce({ id: 10, maxAdvanceBookingDays: null });
+
+    const result = await service.createBooking(1, {
+      tourScheduleId: 1,
+      numPeople: 3,
+      paymentOption: PaymentOption.DEPOSIT,
+      passengers: [
+        {
+          fullName: 'Nguyễn Văn A',
+          dateOfBirth: '1990-01-01',
+          idNumber: '079090001111',
+          passengerType: PassengerType.ADULT,
+        },
+        {
+          fullName: 'Nguyễn Bé B',
+          dateOfBirth: '2018-06-15',
+          passengerType: PassengerType.CHILD,
+          specialNote: 'Dị ứng đậu phộng',
+        },
+        {
+          fullName: 'Nguyễn Em C',
+          dateOfBirth: '2025-02-01',
+          passengerType: PassengerType.INFANT,
+        },
+      ],
+    });
+
+    // 2,000,000 + 1,200,000 + 0 = 3,200,000; 30% deposit = 960,000
+    expect(result.totalAmount).toBe('3200000');
+    expect(result.depositAmount).toBe('960000');
+  });
+
+  it('should reject when passengers.length !== numPeople', async () => {
+    mockQb.getOne.mockResolvedValueOnce({
+      id: 1,
+      tourId: 10,
+      status: TourScheduleStatus.OPEN,
+      startDate: new Date(Date.now() + 72 * 3600 * 1000),
+      price: '2000000',
+      maxParticipants: 10,
+      bookedCount: 0,
+    } as TourSchedule);
+    mockManager.findOne.mockResolvedValueOnce({ id: 10, maxAdvanceBookingDays: null });
+
+    await expect(
+      service.createBooking(1, {
+        tourScheduleId: 1,
+        numPeople: 2,
+        paymentOption: PaymentOption.DEPOSIT,
+        passengers: [{ fullName: 'Only One', passengerType: PassengerType.ADULT }],
+      }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ errorCode: 'PASSENGERS_COUNT_MISMATCH' }),
+    });
+  });
+
+  it('should reject booking without any ADULT passenger', async () => {
+    mockQb.getOne.mockResolvedValueOnce({
+      id: 1,
+      tourId: 10,
+      status: TourScheduleStatus.OPEN,
+      startDate: new Date(Date.now() + 72 * 3600 * 1000),
+      price: '2000000',
+      maxParticipants: 10,
+      bookedCount: 0,
+    } as TourSchedule);
+    mockManager.findOne.mockResolvedValueOnce({ id: 10, maxAdvanceBookingDays: null });
+
+    await expect(
+      service.createBooking(1, {
+        tourScheduleId: 1,
+        numPeople: 1,
+        paymentOption: PaymentOption.DEPOSIT,
+        passengers: [{ fullName: 'Child Alone', passengerType: PassengerType.CHILD }],
+      }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ errorCode: 'ADULT_PASSENGER_REQUIRED' }),
+    });
   });
 
   it('QT3: should create booking with 30% depositAmount and PENDING_PAYMENT', async () => {
@@ -246,5 +409,88 @@ describe('BookingsService (QT1-QT5)', () => {
     expect(expiredCount).toBe(1);
     expect(booking.status).toBe(BookingStatus.EXPIRED);
     expect(schedule.bookedCount).toBe(3);
+  });
+
+  it('should send 70% final-payment reminder email once per DEPOSITED booking (dedup via Redis)', async () => {
+    const reminderQb = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getMany: jest.fn().mockResolvedValue([
+        {
+          id: 40,
+          bookingCode: 'BK-REMIND-1',
+          totalAmount: '5000000',
+          paidAmount: '1500000',
+          status: BookingStatus.DEPOSITED,
+          user: { id: 1, email: 'guest@example.com', fullName: 'Guest A' },
+          tourSchedule: { id: 9, startDate: new Date(Date.now() + 4 * 24 * 3600 * 1000) },
+        },
+      ]),
+    };
+    mockBookingRepo.createQueryBuilder.mockReturnValue(reminderQb);
+    mockRedisService.exists.mockResolvedValueOnce(false);
+
+    const reminded = await service.sendFinalPaymentReminders();
+    expect(reminded).toBe(1);
+    expect(mockMailService.sendFinalPaymentReminderEmail).toHaveBeenCalledWith(
+      'guest@example.com',
+      'Guest A',
+      'BK-REMIND-1',
+      3500000,
+      expect.any(Date),
+      expect.any(Date),
+    );
+    expect(mockRedisService.setWithTtl).toHaveBeenCalledWith(
+      'final_pay_reminded:40',
+      '1',
+      expect.any(Number),
+    );
+  });
+
+  it('should auto-cancel overdue DEPOSITED bookings (< 3 days before departure), release slots & notify user', async () => {
+    const overdueDepQb = {
+      innerJoin: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getMany: jest.fn().mockResolvedValue([{ id: 41 }]),
+    };
+    mockBookingRepo.createQueryBuilder.mockReturnValue(overdueDepQb);
+
+    const booking = {
+      id: 41,
+      bookingCode: 'BK-OVERDUE-70',
+      userId: 5,
+      tourScheduleId: 10,
+      numPeople: 2,
+      status: BookingStatus.DEPOSITED,
+    } as Booking;
+    const schedule = {
+      id: 10,
+      maxParticipants: 10,
+      bookedCount: 10,
+      status: TourScheduleStatus.FULL,
+      startDate: new Date(Date.now() + 2 * 24 * 3600 * 1000),
+    } as TourSchedule;
+
+    mockQb.getOne.mockResolvedValueOnce(booking).mockResolvedValueOnce(schedule);
+    mockManager.findOne.mockResolvedValueOnce({
+      id: 5,
+      email: 'late@example.com',
+      fullName: 'Late Guest',
+    });
+
+    const cancelled = await service.cancelOverdueDepositedBookings();
+    expect(cancelled).toBe(1);
+    expect(booking.status).toBe(BookingStatus.CANCELLED);
+    expect(schedule.bookedCount).toBe(8);
+    expect(schedule.status).toBe(TourScheduleStatus.OPEN);
+    expect(mockMailService.sendDepositOverdueCancelledEmail).toHaveBeenCalledWith(
+      'late@example.com',
+      'Late Guest',
+      'BK-OVERDUE-70',
+      schedule.startDate,
+    );
   });
 });

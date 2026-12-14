@@ -3,14 +3,15 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
-import { createHash, randomBytes } from 'crypto';
-import { Repository } from 'typeorm';
+import { createHash, randomBytes, randomInt } from 'crypto';
+import { IsNull, Repository } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import { UserRole, UserStatus } from '../../common/constants/enums';
 import { RedisService } from '../../common/redis/redis.service';
@@ -18,15 +19,20 @@ import { RefreshToken, User } from '../../database/entities';
 import { MailService } from '../mail/mail.service';
 import {
   ActivateAccountDto,
+  ForgotPasswordDto,
   LoginDto,
   LogoutDto,
   RefreshTokenDto,
   RegisterDto,
+  ResendActivationDto,
+  ResetPasswordDto,
 } from './dto/auth.dto';
 
 const BCRYPT_SALT_ROUNDS = 10;
 const ACTIVATION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const RESET_PASSWORD_TTL_SECONDS = 15 * 60; // 15 minutes
+const RESET_OTP_MAX_ATTEMPTS = 5;
 
 @Injectable()
 export class AuthService {
@@ -272,5 +278,140 @@ export class AuthService {
     }
 
     return { message: 'Logged out successfully' };
+  }
+
+  async resendActivation(dto: ResendActivationDto) {
+    const emailNormalized = dto.email.trim().toLowerCase();
+    const user = await this.userRepository.findOne({ where: { email: emailNormalized } });
+
+    if (!user) {
+      throw new NotFoundException({
+        errorCode: 'USER_NOT_FOUND',
+        message: 'User not found',
+      });
+    }
+
+    if (user.status === UserStatus.ACTIVE) {
+      throw new BadRequestException({
+        errorCode: 'ACCOUNT_ALREADY_ACTIVATED',
+        message: 'Account is already activated',
+      });
+    }
+
+    if (user.status === UserStatus.LOCKED) {
+      throw new ForbiddenException({
+        errorCode: 'ACCOUNT_LOCKED',
+        message: 'Account has been locked by administrator',
+      });
+    }
+
+    const activationToken = randomBytes(32).toString('hex');
+    const activationTokenHash = this.sha256(activationToken);
+    const activationTokenExpiresAt = new Date(Date.now() + ACTIVATION_TTL_MS);
+
+    user.activationTokenHash = activationTokenHash;
+    user.activationTokenExpiresAt = activationTokenExpiresAt;
+    await this.userRepository.save(user);
+    await this.mailService.sendActivationEmail(user.email, user.fullName, activationToken);
+
+    return {
+      message: 'Activation email resent successfully',
+      email: user.email,
+      activationToken,
+      activationTokenExpiresAt,
+    };
+  }
+
+  async forgotPassword(dto: ForgotPasswordDto) {
+    const emailNormalized = dto.email.trim().toLowerCase();
+    const user = await this.userRepository.findOne({ where: { email: emailNormalized } });
+
+    if (!user) {
+      return {
+        message: 'If an active account exists with this email, a 6-digit OTP has been sent',
+      };
+    }
+
+    this.assertUserActive(user);
+
+    const otp = randomInt(100000, 1000000).toString();
+    const otpHash = this.sha256(`${emailNormalized}:${otp}`);
+    const redisKey = `pwd_reset_otp:${emailNormalized}`;
+
+    await this.redisService.setWithTtl(
+      redisKey,
+      JSON.stringify({ otpHash, userId: Number(user.id), attempts: 0 }),
+      RESET_PASSWORD_TTL_SECONDS,
+    );
+    await this.mailService.sendResetPasswordEmail(user.email, user.fullName, otp);
+
+    const isTestEnv = this.configService.get<string>('NODE_ENV') === 'test';
+    return {
+      message: 'A 6-digit OTP has been sent to your email',
+      expiresInSeconds: RESET_PASSWORD_TTL_SECONDS,
+      ...(isTestEnv ? { otp } : {}),
+    };
+  }
+
+  async resetPassword(dto: ResetPasswordDto) {
+    const emailNormalized = dto.email.trim().toLowerCase();
+    const redisKey = `pwd_reset_otp:${emailNormalized}`;
+    const rawPayload = await this.redisService.get(redisKey);
+
+    if (!rawPayload) {
+      throw new BadRequestException({
+        errorCode: 'INVALID_OR_EXPIRED_OTP',
+        message: 'OTP code is invalid or has expired',
+      });
+    }
+
+    const stored = JSON.parse(rawPayload) as {
+      otpHash: string;
+      userId: number;
+      attempts: number;
+    };
+
+    const incomingHash = this.sha256(`${emailNormalized}:${dto.otp}`);
+    if (incomingHash !== stored.otpHash) {
+      const nextAttempts = (stored.attempts ?? 0) + 1;
+      if (nextAttempts >= RESET_OTP_MAX_ATTEMPTS) {
+        await this.redisService.del(redisKey);
+        throw new BadRequestException({
+          errorCode: 'OTP_MAX_ATTEMPTS_EXCEEDED',
+          message: 'Maximum OTP attempts exceeded. Please request a new OTP',
+        });
+      }
+      await this.redisService.setWithTtl(
+        redisKey,
+        JSON.stringify({ ...stored, attempts: nextAttempts }),
+        RESET_PASSWORD_TTL_SECONDS,
+      );
+      throw new BadRequestException({
+        errorCode: 'INVALID_OTP',
+        message: 'OTP code is incorrect',
+      });
+    }
+
+    const user = await this.userRepository.findOne({ where: { id: Number(stored.userId) } });
+    if (!user) {
+      throw new BadRequestException({
+        errorCode: 'INVALID_OR_EXPIRED_OTP',
+        message: 'OTP code is invalid or has expired',
+      });
+    }
+
+    this.assertUserActive(user);
+
+    user.passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_SALT_ROUNDS);
+    await this.userRepository.save(user);
+    await this.redisService.del(redisKey);
+    await this.refreshTokenRepository.update(
+      { userId: Number(user.id), revokedAt: IsNull() },
+      { revokedAt: new Date() },
+    );
+
+    return {
+      message: 'Password reset successfully',
+    };
   }
 }

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsDateString,
   IsEnum,
@@ -69,6 +69,23 @@ export class CreateTourDto {
   @IsInt()
   @Min(1)
   durationDays: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Maximum days in advance a user can book before departure (e.g., 30, 60; null = unlimited)',
+    example: 60,
+    minimum: 1,
+    maximum: 365,
+    nullable: true,
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === null || value === undefined || value === '' ? null : Number(value),
+  )
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  maxAdvanceBookingDays?: number | null;
 
   @ApiProperty({ description: 'Departure location', example: 'TP. Hồ Chí Minh', maxLength: 150 })
   @IsString()

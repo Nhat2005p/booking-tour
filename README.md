@@ -1,42 +1,229 @@
-# Tour Booking System — Nhóm 2 (Naitei 16)
+# Tour Booking System — Nhóm 2 (NodeJS Naitei 16)
 
-Hệ thống Backend REST API đặt tour du lịch trực tuyến hỗ trợ **đa lịch khởi hành (`TourSchedule`)**, **đặt cọc 30%**, **thanh toán nhiều đợt**, **chính sách hủy & hoàn tiền (`Refund`)**, **mã giảm giá (`Voucher`)**, **Redis Cache/Blacklist** và **Bull Queue gửi email nền**.
+Hệ thống Backend REST API đặt tour du lịch trực tuyến xây dựng bằng **NestJS + TypeORM + MySQL/MariaDB + Redis + Bull Queue**, hỗ trợ đầy đủ **đa lịch khởi hành (`TourSchedule`)**, **giới hạn ngày đặt trước theo từng Tour (`maxAdvanceBookingDays`)**, **đặt cọc 30%**, **thanh toán nhiều đợt**, **Mock Payment Webhook (HMAC-SHA256 + Idempotency Key)**, **chính sách hủy & hoàn tiền (`Refund`)**, **mã giảm giá (`Voucher`)**, **Redis Cache-Aside / JWT Blacklist**, **Bull Queue gửi email nền** và **thống kê doanh thu/công nợ/tỷ lệ lấp đầy (`Analytics`)**.
 
-## 📚 Tài liệu Milestone 1 & Quản lý dự án
-- **GitHub Project (Board 5 cột):** [awesome-academy/projects/100](https://github.com/orgs/awesome-academy/projects/100)
-- **Tài liệu Yêu cầu & Thiết kế:** Xem tại [docs/README.md](docs/README.md) (chứa link Google Sheets 8.1 Requirement & 8.2 Thiết kế 5 Tabs).
+---
 
-## 🚀 Hướng dẫn cài đặt cho thành viên nhóm
+## 1. Thông tin nhóm & Tài liệu dự án
 
-### 1. Clone repo & tạo file `.env`
-```bash
-git clone https://github.com/awesome-academy/nodejs-naitei16_tour-booking-system.git
-cd nodejs-naitei16_tour-booking-system
-cp .env.example .env
-npm install
+- **GitHub Project Board:** [awesome-academy/projects/100](https://github.com/orgs/awesome-academy/projects/100)
+- **Tài liệu thiết kế & phân công:**
+  - [docs/REQUIREMENT.md](docs/REQUIREMENT.md) — Phân tích yêu cầu chức năng & quy tắc nghiệp vụ
+  - [docs/DESIGN.md](docs/DESIGN.md) — Thiết kế kiến trúc, API & CSDL 11 bảng
+  - [docs/TEAM_ASSIGNMENT.md](docs/TEAM_ASSIGNMENT.md) — Phân công chi tiết 4 thành viên
+  - [docs/QA_REGRESSION_CHECKLIST.md](docs/QA_REGRESSION_CHECKLIST.md) — Checklist kiểm thử hồi quy trước Demo
+
+| Thành viên | GitHub | Vai trò & Cụm module phụ trách |
+| :--- | :--- | :--- |
+| **Phạm Văn Minh Nhật** | `@Nhat2005p` | **TV1 (Leader):** Hạ tầng Base, 11 Entities & Migrations, Seeder, `Auth`, `Users`, `Health`, Guards, `LoggingInterceptor`, Rate Limit, Review & Merge PR |
+| **Mai Phúc Thịnh** | `@thinhgangg` | **TV2:** Swagger & Pagination DTO, `Categories`, `Tours`, `Schedules`, `Uploads` (Album ảnh Tour), Redis Cache-Aside, Tối ưu N+1, E2E Catalog/Upload/Cache |
+| **Ngô Thế Ngọc** | `@The-Ngoc` | **TV3:** `Vouchers`, `Bookings` (`FOR UPDATE`, giữ chỗ 24h, hủy & hoàn tiền, Expiration Processor), `Payments` (30%/70%/100%, Verify/Reject/Refund, Webhook HMAC), `Mail` (Bull Queue), E2E Booking/Payment |
+| **Nguyễn Bảo Phúc** | `@bacxiunong555` | **TV4:** Docker Compose & CI E2E, `Favorites`, `ScheduleCompletion`, `Reviews`, `Analytics`, QA Coverage (`>= 80%`) & E2E Auth/Catalog/Reviews/Analytics |
+
+---
+
+## 2. Công nghệ & Kiến trúc hệ thống
+
+- **Framework & Language:** NestJS 10, TypeScript 5
+- **Database & ORM:** TypeORM + MySQL 8.0 / MariaDB (11 bảng, khóa ngoại `RESTRICT`/`CASCADE`, Check Constraints, quản lý qua Migrations)
+- **Caching, Blacklist & Background Jobs:**
+  - `ioredis`: JWT Access Token Blacklist khi Logout, Redis Cache-Aside (`TTL 10 phút`) cho danh sách Tour kèm tự động xóa cache (Invalidation), Health Check Redis
+  - `@nestjs/bull` + `nodemailer`: Hàng đợi gửi email HTML nền (Kích hoạt tài khoản, Xác nhận đặt cọc 30%, Thanh toán đủ 100%, Xác nhận hoàn tiền) retry 3 lần exponential backoff, và tác vụ định kỳ tự hủy đơn quá hạn giữ chỗ 24h (`EXPIRED`)
+- **Bảo mật & Vận hành:**
+  - `helmet`, `cors`, `@nestjs/throttler` (Global 60 req/phút, Auth 10 req/phút)
+  - `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`)
+  - `ClassSerializerInterceptor` (ẩn `passwordHash`, `activationTokenHash`)
+  - `GlobalExceptionFilter` (chuẩn hóa JSON lỗi kèm `errorCode`)
+  - `LoggingInterceptor` (gắn `X-Correlation-Id` và đo thời gian xử lý mọi request)
+- **Tài liệu API:** Swagger UI chuẩn hóa 100% tại `/api/docs` (hỗ trợ `persistAuthorization: true`)
+
+---
+
+## 3. Các quy tắc nghiệp vụ cốt lõi (`QT1–QT8`)
+
+| Quy tắc | Mô tả nghiệp vụ đã cài đặt |
+| :--- | :--- |
+| **QT1** | **Chống quá tải chỗ (Anti-Overbooking):** Dùng `dataSource.transaction` + khóa dòng bi quan `SELECT ... FOR UPDATE` (`setLock('pessimistic_write')`) trên `tour_schedules` và `vouchers` khi tạo booking. |
+| **QT2** | **Điều kiện đặt, giới hạn ngày đặt trước & giữ chỗ 24h:** Chỉ đặt lịch `OPEN`, từ `1–10` khách/đơn, trước `startDate` tối thiểu `24 giờ` (`BOOKING_DEADLINE_PASSED`), không vượt quá `maxAdvanceBookingDays` của từng Tour nếu có cấu hình (VD: `30`, `60` ngày — `BOOKING_ADVANCE_LIMIT_EXCEEDED`). Đơn chưa thanh toán giữ chỗ tối đa 24h (`holdExpiresAt`), quá hạn tự chuyển `EXPIRED` & nhả chỗ. |
+| **QT3** | **Phân loại giá theo độ tuổi, Đặt cọc 30% & Snapshot giá:** Hỗ trợ cấu hình giá Người lớn (`price`), Trẻ em (`childPrice`, mặc định 70%) và Em bé (`infantPrice`, mặc định miễn phí `0`) trên từng `TourSchedule`; lưu chi tiết hành khách đi cùng (`booking_passengers`: họ tên, ngày sinh, CCCD/Passport, ghi chú ăn uống/dị ứng) và snapshot `unitPrice`, `discountAmount`, `totalAmount`, `depositAmount` (30%). Luồng trạng thái `PENDING_PAYMENT → DEPOSITED → PAID → COMPLETED`. |
+| **QT4** | **Chính sách hủy & Hoàn tiền tự động:** Khi khách hủy đơn, hệ thống nhả `bookedCount` về `TourSchedule` và tự tính số tiền hoàn theo số ngày trước khởi hành (`>= 7 ngày`: **80%**, `3–6 ngày`: **50%**, `< 3 ngày`: **0%**), đồng thời tạo bản ghi `Payment(REFUND)` chờ Admin xác nhận. |
+| **QT5** | **Kiểm tra Voucher:** Kiểm tra trạng thái `ACTIVE`, thời gian hiệu lực `startAt..endAt`, giới hạn `usedCount < usageLimit` và giá trị đơn tối thiểu `minOrderAmount`. |
+| **QT6** | **Đánh giá Tour:** Chỉ khách có đơn `COMPLETED` thuộc Tour mới được đánh giá (`403 REVIEW_REQUIRES_COMPLETED_BOOKING`), mỗi khách 1 đánh giá/Tour; đánh giá mới ở trạng thái `PENDING`, chỉ hiển thị & tính điểm trung bình khi Admin duyệt `APPROVED`. |
+| **QT7** | **Toàn vẹn dữ liệu khi xóa:** Chặn xóa `Category` khi còn `Tour`; chặn xóa `Tour` hoặc `TourSchedule` khi còn đơn hiệu lực (`PENDING_PAYMENT`, `DEPOSITED`, `PAID`). |
+| **QT8** | **Bảo mật tài khoản & Webhook:** Chặn user `INACTIVE`/`LOCKED`, vô hiệu hóa JWT qua Redis Blacklist khi Logout, xoay vòng Refresh Token (Rotation), thu hồi toàn bộ Refresh Token khi Admin khóa user; Webhook thanh toán xác thực chữ ký HMAC-SHA256 bằng `crypto.timingSafeEqual` + chống cộng tiền lặp qua `Idempotency Key`. |
+
+---
+
+## 4. Danh sách đầy đủ chức năng & API Endpoints (Prefix: `/api/v1`)
+
+### 4.1. Xác thực & Tài khoản (`Auth` & `Users`)
+| Method | Endpoint | Quyền | Chức năng |
+| :--- | :--- | :---: | :--- |
+| `POST` | `/auth/register` | Public | `G01` — Đăng ký tài khoản (bcrypt + gửi email kích hoạt nền 24h) |
+| `POST` | `/auth/activate` | Public | `G02` — Kích hoạt tài khoản bằng token |
+| `POST` | `/auth/resend-activation` | Public | `G02` — Gửi lại email kích hoạt tài khoản (sinh token mới 24h) |
+| `POST` | `/auth/forgot-password` | Public | Quên mật khẩu — Gửi mã OTP 6 chữ số qua email (Redis TTL 15 phút, tối đa 5 lần nhập sai) |
+| `POST` | `/auth/reset-password` | Public | Đặt lại mật khẩu mới bằng email + mã OTP 6 chữ số (dùng 1 lần) & thu hồi Refresh Token cũ |
+| `POST` | `/auth/login` | Public | `U01` — Đăng nhập JWT (chặn `INACTIVE`/`LOCKED` - QT8) |
+| `POST` | `/auth/refresh` | Public | `U02` — Làm mới Access Token (Refresh Token Rotation) |
+| `POST` | `/auth/logout` | Auth | `U02` — Đăng xuất (đưa Access Token vào Redis Blacklist + thu hồi Refresh Token) |
+| `GET` | `/users/me` | Auth | `U03` — Xem hồ sơ cá nhân kèm `avatarUrl` |
+| `PATCH` | `/users/me` | Auth | `U03` — Cập nhật thông tin cá nhân |
+| `PATCH` | `/users/me/password` | Auth | `U04` — Đổi mật khẩu (bắt buộc xác minh mật khẩu cũ) |
+| `POST` | `/users/me/avatar` | Auth | `U13` — Upload ảnh đại diện (Multer `jpg/png/webp <= 5MB`) |
+| `GET` | `/admin/users` | Admin | `A01` — Danh sách người dùng (tìm kiếm, lọc role/status, phân trang) |
+| `GET` | `/admin/users/:id` | Admin | `A01` — Xem chi tiết người dùng |
+| `PATCH` | `/admin/users/:id/status` | Admin | `A02` — Khóa / Mở khóa tài khoản (`ACTIVE`/`LOCKED` + thu hồi token) |
+
+### 4.2. Danh mục, Tour, Đợt khởi hành & Album ảnh (`Categories`, `Tours`, `Schedules`, `Uploads`)
+| Method | Endpoint | Quyền | Chức năng |
+| :--- | :--- | :---: | :--- |
+| `GET` | `/categories` | Public | `G03` — Danh sách danh mục công khai kèm `tourCount` |
+| `GET` | `/tours` | Public | `G04`, `N05` — Tìm kiếm & lọc Tour đa tiêu chí (Redis Cache-Aside 10 phút, tối ưu N+1) |
+| `GET` | `/tours/:slug` | Public | `G05` — Chi tiết Tour theo slug (lịch trình, album ảnh, lịch còn chỗ `availableSlots`, review & điểm TB) |
+| `GET/POST/PATCH/DELETE` | `/admin/categories(/:id)` | Admin | `A03` — CRUD Danh mục Tour (chặn xóa QT7, tự xóa cache Tour) |
+| `GET/POST/PATCH/DELETE` | `/admin/tours(/:id)` | Admin | `A04` — CRUD Tour (tự sinh slug, cấu hình `maxAdvanceBookingDays`, chặn xóa QT7, tự xóa cache) |
+| `GET/POST/DELETE` | `/admin/tours/:tourId/images(/:imageId)` | Admin | `N01` — Quản lý & upload album nhiều ảnh Tour (tối đa 10 ảnh/lần) & xóa đồng bộ file đĩa |
+| `GET/POST/PATCH/DELETE` | `/admin/schedules(/:id)` | Admin | `A05` — CRUD Đợt khởi hành (`startDate < endDate`, `max >= booked`, chặn xóa QT7, tự xóa cache) |
+| `PATCH` | `/admin/schedules/:id/complete` | Admin | `A11` — Xác nhận hoàn thành chuyến đi (chuyển các đơn `PAID → COMPLETED`) |
+| `GET` | `/admin/schedules/:id/passengers` | Admin | Xuất danh sách hành khách (họ tên, ngày sinh, CCCD/Passport, ghi chú dị ứng) để mua bảo hiểm & điều hành đoàn |
+
+### 4.3. Yêu thích & Đánh giá (`Favorites` & `Reviews`)
+| Method | Endpoint | Quyền | Chức năng |
+| :--- | :--- | :---: | :--- |
+| `POST` | `/tours/:id/favorite` | Auth | `U05` — Toggle thêm/bỏ Tour yêu thích |
+| `GET` | `/users/me/favorites` | Auth | `U05` — Danh sách Tour yêu thích có phân trang |
+| `GET` | `/tours/:tourId/reviews` | Public | Danh sách đánh giá đã duyệt (`APPROVED`) & điểm trung bình |
+| `POST` | `/tours/:tourId/reviews` | Auth | `U12` — Viết đánh giá cho Tour đã hoàn thành (QT6) |
+| `GET` | `/admin/reviews` | Admin | `A12` — Danh sách đánh giá cho Admin kiểm duyệt |
+| `PATCH` | `/admin/reviews/:id/status` | Admin | `A12` — Kiểm duyệt đánh giá (`APPROVED` / `HIDDEN`) |
+
+### 4.4. Mã giảm giá, Đặt Tour & Thanh toán (`Vouchers`, `Bookings`, `Payments`)
+| Method | Endpoint | Quyền | Chức năng |
+| :--- | :--- | :---: | :--- |
+| `POST` | `/vouchers/validate` | Auth | `U06` — Kiểm tra hợp lệ & tính số tiền giảm Voucher (QT5) |
+| `GET/POST/PATCH/DELETE` | `/admin/vouchers(/:id)` | Admin | `A06` — CRUD & vô hiệu hóa mã giảm giá |
+| `POST` | `/bookings` | User | `U07` — Đặt tour kèm Voucher, khóa dòng `FOR UPDATE`, check `maxAdvanceBookingDays`, tính cọc 30%, giữ chỗ 24h |
+| `GET` | `/bookings/me` | User | `U08` — Danh sách đơn đặt tour của cá nhân (lọc trạng thái, ngày) |
+| `GET` | `/bookings/:id` | User | `U08` — Chi tiết đơn & lịch sử thanh toán (đơn người khác trả `403`) |
+| `PATCH` | `/bookings/:id/cancel` | User | `U11` — Hủy đơn, hoàn chỗ về `TourSchedule`, tự tính hoàn tiền (QT4) |
+| `GET` | `/admin/bookings(/:id)` | Admin | `A07` — Lọc & xem chi tiết toàn bộ đơn đặt tour (kèm `passengers` & `payments`) |
+| `POST` | `/admin/bookings/process-final-payments` | Admin | Quét thủ công hạn đóng nốt 70%: gửi email nhắc hạn (3–5 ngày trước khởi hành) & tự hủy đơn quá hạn (< 3 ngày, hoàn chỗ) |
+| `POST` | `/bookings/:id/payments` | Auth | `U09` — Tạo yêu cầu cọc 30%, thanh toán 100% hoặc thanh toán 70% còn lại |
+| `GET` | `/bookings/:id/payments` | Auth | `U10` — Lịch sử giao dịch thanh toán của đơn |
+| `POST` | `/payments/webhook/mock` | Public (HMAC) | `N04` — Mock Payment Webhook xác thực HMAC-SHA256 (`x-webhook-signature`) & Idempotency Key |
+| `PATCH` | `/admin/payments/:id/verify` | Admin | `A08` — Xác nhận giao dịch cọc/thanh toán trong Transaction + gửi email nền |
+| `PATCH` | `/admin/payments/:id/reject` | Admin | `A09` — Từ chối giao dịch thanh toán không hợp lệ |
+| `PATCH` | `/admin/payments/:id/refund` | Admin | `A10` — Xác nhận đã hoàn tiền (`REFUND → REFUNDED`) kèm `transactionRef` + gửi email nền |
+
+### 4.5. Thống kê & Vận hành (`Analytics` & `Health`)
+| Method | Endpoint | Quyền | Chức năng |
+| :--- | :--- | :---: | :--- |
+| `GET` | `/admin/analytics/revenue` | Admin | `N06` — Doanh thu thực thu (`SUM(PAID) - SUM(REFUNDED)`) theo tháng & danh mục |
+| `GET` | `/admin/analytics/deposit-receivables` | Admin | `N06` — Công nợ đặt cọc đang chờ đóng nốt 70% |
+| `GET` | `/admin/analytics/occupancy` | Admin | `N06` — Tỷ lệ lấp đầy (`bookedCount / maxParticipants`) các đợt khởi hành |
+| `GET` | `/health` | Public | `N09` — Health Check kiểm tra kết nối thật của MySQL & Redis |
+| `GET` | `/` | Public | Service metadata & đường dẫn Swagger |
+
+---
+
+## 5. Cấu trúc thư mục dự án
+
+```text
+nodejs-naitei16_tour-booking-system/
+├── src/
+│   ├── common/                 # Enums, Decorators, DTOs, GlobalExceptionFilter, Guards, LoggingInterceptor, RedisModule
+│   ├── database/
+│   │   ├── entities/           # 11 TypeORM Entities
+│   │   ├── migrations/         # InitialSchema + AddMaxAdvanceBookingDaysToTours
+│   │   └── seeds/              # Script seed.ts nạp dữ liệu mẫu (idempotent)
+│   └── modules/                # 15 Modules nghiệp vụ độc lập
+│       ├── analytics/          # Thống kê doanh thu, công nợ cọc, tỷ lệ lấp đầy
+│       ├── auth/               # Đăng ký, kích hoạt, JWT, Refresh, Logout Blacklist
+│       ├── bookings/           # Đặt tour (FOR UPDATE), hủy hoàn tiền, Expiration Processor
+│       ├── categories/         # Danh mục Tour
+│       ├── favorites/          # Yêu thích & Wishlist
+│       ├── health/             # Health Check MySQL & Redis
+│       ├── mail/               # Bull Queue + Nodemailer gửi email HTML nền
+│       ├── payments/           # Thanh toán, Verify/Reject/Refund, Webhook HMAC
+│       ├── reviews/            # Đánh giá & Kiểm duyệt
+│       ├── schedule-completion/# Chốt hoàn thành chuyến đi (PAID -> COMPLETED)
+│       ├── schedules/          # Đợt khởi hành Tour
+│       ├── tours/              # Catalog Tour, tìm kiếm, chi tiết, Redis Cache-Aside
+│       ├── uploads/            # Upload album nhiều ảnh Tour
+│       ├── users/              # Hồ sơ cá nhân, Avatar, Admin quản lý Users
+│       └── vouchers/           # Mã giảm giá
+├── test/                       # 5 bộ E2E Test suites + helpers
+├── docs/                       # Tài liệu Requirement, Design, Team Assignment, QA Checklist
+├── docker-compose.yml          # Docker Compose (API + MySQL 8.0 + Redis 7)
+└── Dockerfile                  # Multi-stage build + auto migration + healthcheck
 ```
 
-### 2. Chạy Database (MySQL), Redis, Migration & Seed dữ liệu mẫu
-```bash
-docker compose up -d mysql redis
-npm run migration:run
-npm run seed
-```
-*(Tài khoản mẫu sau khi seed — mật khẩu chung `Password123!`: Admin `admin@tourbooking.local`, User `user@tourbooking.local`)*
+---
 
-### 3. Chạy ứng dụng & kiểm thử
+## 6. Hướng dẫn cài đặt & chạy dự án
+
+### Cách 1: Chạy Local (Node.js + Docker MySQL/Redis hoặc MySQL/MariaDB & Redis local)
+
+1. **Clone repo & cài dependencies:**
+   ```bash
+   git clone https://github.com/awesome-academy/nodejs-naitei16_tour-booking-system.git
+   cd nodejs-naitei16_tour-booking-system
+   cp .env.example .env
+   npm install
+   ```
+2. **Bật MySQL & Redis (qua Docker hoặc service local):**
+   ```bash
+   docker compose up -d mysql redis
+   ```
+   *(Nếu chạy MySQL/MariaDB & Redis trực tiếp trên máy local, chỉnh `DB_HOST`, `DB_PORT`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT` trong `.env` cho khớp.)*
+3. **Chạy Migration & Seed dữ liệu mẫu:**
+   ```bash
+   npm run migration:run
+   npm run seed
+   ```
+4. **Khởi động server:**
+   ```bash
+   npm run start:dev
+   ```
+   - **Swagger UI:** `http://localhost:3000/api/docs`
+   - **Health Check:** `http://localhost:3000/api/v1/health`
+
+### Cách 2: Chạy trọn gói bằng Docker Compose
 ```bash
-npm run start:dev   # Swagger UI: http://localhost:3000/api/docs
-npm run lint        # Kiểm tra Prettier + TypeScript
-npm run build       # Build production
-npm run test        # Chạy Unit tests
+docker compose up --build -d
+```
+*(Container API tự động chạy `migration:run` trước khi start `dist/main` và có sẵn Docker Healthcheck.)*
+
+### Tài khoản & Voucher mẫu (sau `npm run seed`)
+- **Admin:** `admin@tourbooking.local` / `Password123!`
+- **User:** `user@tourbooking.local` / `Password123!`
+- **Vouchers:** `WELCOME10` (giảm 10%, tối đa 500.000đ, đơn từ 2tr), `GIAM300K` (giảm 300.000đ, đơn từ 3tr)
+- **Tours mẫu:** Phú Quốc 3N2Đ (`maxAdvanceBookingDays = 60`), Sapa Fansipan 3N2Đ (`30`), Đà Nẵng – Hội An – Huế 4N3Đ (`90`)
+
+---
+
+## 7. Kiểm thử & Chất lượng mã nguồn
+
+```bash
+npm run format     # Format code theo Prettier
+npm run lint       # Kiểm tra Prettier + TypeScript (tsc --noEmit)
+npm run build      # Build production
+npm run test       # Chạy toàn bộ Unit Tests (20 suites)
+npm run test:cov   # Chạy Unit Tests + báo cáo độ phủ Coverage (> 83%)
+npm run test:e2e   # Chạy toàn bộ 5 bộ E2E Tests (cần MySQL test DB & Redis)
 ```
 
-## 🌿 Quy trình Git cho nhóm 4 thành viên
-1. **Thành viên (TV2, TV3, TV4):** Không push trực tiếp lên `master`. Tạo nhánh mới cho mỗi task từ `master` mới nhất:
+*(Lưu ý cho E2E Test: tạo DB `tour_booking_test` và chạy `NODE_ENV=test npm run migration:run` trước khi chạy `npm run test:e2e`.)*
+
+---
+
+## 8. Quy trình Git của nhóm
+
+1. Thành viên tạo nhánh mới từ `master` mới nhất:
    ```bash
    git pull --rebase origin master
    git checkout -b feat/<issue-id>-<ten-ngan>
    ```
-2. Mở Pull Request vào nhánh `master` (gắn `Closes #<issue-id>` và Project #100), đảm bảo GitHub Actions CI xanh.
-3. **Nhóm trưởng (Leader — TV1):** Kiểm tra code (review PR), xác nhận CI pass và trực tiếp duyệt/merge code lên nhánh `master`.
+2. Đảm bảo `npm run lint`, `npm run build` và `npm run test` pass trước khi mở Pull Request vào `master` (gắn `Closes #<issue-id>` và Project `#100`).
+3. **Nhóm trưởng (`TV1`)** kiểm tra code (review PR), xác minh CI xanh và merge vào `master`.

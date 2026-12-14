@@ -1,5 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class RegisterDto {
   @ApiProperty({ example: 'customer@example.com' })
@@ -56,4 +64,36 @@ export class LogoutDto {
   @IsOptional()
   @IsString()
   refreshToken?: string;
+}
+
+export class ResendActivationDto {
+  @ApiProperty({ example: 'customer@example.com' })
+  @IsEmail()
+  @MaxLength(255)
+  email: string;
+}
+
+export class ForgotPasswordDto {
+  @ApiProperty({ example: 'customer@example.com' })
+  @IsEmail()
+  @MaxLength(255)
+  email: string;
+}
+
+export class ResetPasswordDto {
+  @ApiProperty({ example: 'customer@example.com' })
+  @IsEmail()
+  @MaxLength(255)
+  email: string;
+
+  @ApiProperty({ example: '482915', description: '6-digit OTP code sent via email' })
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'OTP must be a 6-digit numeric code' })
+  otp: string;
+
+  @ApiProperty({ example: 'NewPassword123!', minLength: 8 })
+  @IsString()
+  @MinLength(8)
+  @MaxLength(100)
+  newPassword: string;
 }

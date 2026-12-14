@@ -1,16 +1,49 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsDateString,
   IsEnum,
   IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
-import { BookingStatus, PaymentOption } from '../../../common/constants/enums';
+import { BookingStatus, PassengerType, PaymentOption } from '../../../common/constants/enums';
+
+export class CreateBookingPassengerDto {
+  @ApiProperty({ example: 'Nguyễn Văn A', maxLength: 150 })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(150)
+  fullName: string;
+
+  @ApiPropertyOptional({ example: '1995-05-20', description: 'Date of birth (YYYY-MM-DD)' })
+  @IsOptional()
+  @IsDateString()
+  dateOfBirth?: string;
+
+  @ApiPropertyOptional({ example: '079095001234', description: 'CCCD / Passport number' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  idNumber?: string;
+
+  @ApiProperty({ enum: PassengerType, example: PassengerType.ADULT })
+  @IsEnum(PassengerType)
+  passengerType: PassengerType;
+
+  @ApiPropertyOptional({ example: 'Ăn chay, dị ứng hải sản', maxLength: 255 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  specialNote?: string;
+}
 
 export class CreateBookingDto {
   @ApiProperty({ example: 1 })
@@ -41,6 +74,18 @@ export class CreateBookingDto {
   @IsString()
   @MaxLength(500)
   note?: string;
+
+  @ApiPropertyOptional({
+    type: [CreateBookingPassengerDto],
+    description:
+      'Detailed list of accompanying passengers (fullName, DOB, CCCD/Passport, passengerType, specialNote). When provided, length must equal numPeople and include at least 1 ADULT.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => CreateBookingPassengerDto)
+  passengers?: CreateBookingPassengerDto[];
 }
 
 export class CancelBookingDto {

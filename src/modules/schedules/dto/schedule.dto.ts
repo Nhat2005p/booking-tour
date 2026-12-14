@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { IsDateString, IsEnum, IsInt, IsNumber, IsOptional, Max, Min } from 'class-validator';
 import { TourScheduleStatus } from '../../../common/constants/enums';
 
@@ -24,11 +24,37 @@ export class CreateScheduleDto {
   @IsDateString()
   endDate: string;
 
-  @ApiProperty({ description: 'Schedule price in VND', example: 4500000 })
+  @ApiProperty({ description: 'Schedule adult price in VND', example: 4500000 })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   price: number;
+
+  @ApiPropertyOptional({
+    description: 'Child price in VND (defaults to 70% of adult price if omitted/null)',
+    example: 3150000,
+    nullable: true,
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === null || value === undefined || value === '' ? null : Number(value),
+  )
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  childPrice?: number | null;
+
+  @ApiPropertyOptional({
+    description: 'Infant price/surcharge in VND (defaults to 0 / free if omitted/null)',
+    example: 0,
+    nullable: true,
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === null || value === undefined || value === '' ? null : Number(value),
+  )
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  infantPrice?: number | null;
 
   @ApiProperty({ description: 'Maximum participants for this departure', example: 20, minimum: 1 })
   @Type(() => Number)
