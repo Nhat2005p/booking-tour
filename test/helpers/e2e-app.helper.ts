@@ -60,4 +60,3 @@ export async function truncateTestDatabase(dataSource: DataSource): Promise<void
     await dataSource.query('SET FOREIGN_KEY_CHECKS = 1');
   }
 }
-

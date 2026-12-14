@@ -109,7 +109,6 @@ import { VouchersModule } from './modules/vouchers/vouchers.module';
     PaymentsModule,
     AnalyticsModule,
     HealthModule,
-    MailModule,
   ],
   controllers: [AppController],
   providers: [

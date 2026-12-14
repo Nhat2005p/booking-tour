@@ -12,10 +12,7 @@ describe('MailService (N02)', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        MailService,
-        { provide: getQueueToken('mail'), useValue: mailQueue },
-      ],
+      providers: [MailService, { provide: getQueueToken('mail'), useValue: mailQueue }],
     }).compile();
 
     service = module.get<MailService>(MailService);

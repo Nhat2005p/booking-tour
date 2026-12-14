@@ -222,4 +222,3 @@ describe('Auth (QT8) & Catalog (QT7) Integration Flows (e2e)', () => {
     });
   });
 });
-
