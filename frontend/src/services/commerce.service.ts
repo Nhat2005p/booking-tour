@@ -1,0 +1,297 @@
+import { apiClient, cleanParams } from '../lib/api';
+import type {
+  Booking,
+  BookingStatus,
+  CreateBookingPassengerInput,
+  DepositReceivablesResponse,
+  FavoriteItem,
+  OccupancyAnalyticsResponse,
+  PaginatedResponse,
+  Payment,
+  PaymentMethod,
+  PaymentOption,
+  PaymentType,
+  RevenueAnalyticsResponse,
+  Review,
+  ReviewStatus,
+  TourScheduleStatus,
+  Voucher,
+  VoucherDiscountType,
+  VoucherStatus,
+} from '../types';
+
+export const vouchersService = {
+  async validate(payload: {
+    code: string;
+    orderAmount: number;
+  }): Promise<{ valid: true; code: string; discountAmount: number; finalAmount: number }> {
+    const { data } = await apiClient.post('/vouchers/validate', {
+      code: payload.code.trim().toUpperCase(),
+      orderAmount: payload.orderAmount,
+    });
+    return data;
+  },
+
+  async listAdmin(params: {
+    status?: VoucherStatus | '';
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<Voucher>> {
+    const { data } = await apiClient.get<{
+      items: Voucher[];
+      meta: { total: number; page: number; limit: number; totalPages: number };
+    }>('/admin/vouchers', { params: cleanParams(params) });
+
+    return {
+      data: data.items,
+      meta: {
+        page: data.meta.page,
+        limit: data.meta.limit,
+        totalItems: data.meta.total,
+        totalPages: data.meta.totalPages,
+      },
+    };
+  },
+
+  async create(payload: {
+    code: string;
+    discountType: VoucherDiscountType;
+    discountValue: number;
+    maxDiscountAmount?: number | null;
+    minOrderAmount?: number;
+    usageLimit: number;
+    startAt: string;
+    endAt: string;
+    status?: VoucherStatus;
+  }): Promise<Voucher> {
+    const { data } = await apiClient.post<Voucher>('/admin/vouchers', payload);
+    return data;
+  },
+
+  async update(id: number, payload: Partial<Record<string, unknown>>): Promise<Voucher> {
+    const { data } = await apiClient.patch<Voucher>(`/admin/vouchers/${id}`, cleanParams(payload));
+    return data;
+  },
+
+  async deactivate(id: number): Promise<{ message: string }> {
+    const { data } = await apiClient.delete(`/admin/vouchers/${id}`);
+    return data;
+  },
+};
+
+export const bookingsService = {
+  async create(payload: {
+    tourScheduleId: number;
+    numPeople: number;
+    paymentOption: PaymentOption;
+    voucherCode?: string;
+    note?: string;
+    passengers?: CreateBookingPassengerInput[];
+  }): Promise<Booking> {
+    const body: Record<string, unknown> = cleanParams(payload);
+    if (payload.passengers && payload.passengers.length > 0) {
+      body.passengers = payload.passengers.map((p) => cleanParams(p as unknown as Record<string, unknown>));
+    }
+    const { data } = await apiClient.post<Booking>('/bookings', body);
+    return data;
+  },
+
+  async listMe(params: {
+    status?: BookingStatus | '';
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<Booking>> {
+    const { data } = await apiClient.get<{
+      items: Booking[];
+      meta: { total: number; page: number; limit: number; totalPages: number };
+    }>('/bookings/me', { params: cleanParams(params) });
+
+    return {
+      data: data.items,
+      meta: {
+        page: data.meta.page,
+        limit: data.meta.limit,
+        totalItems: data.meta.total,
+        totalPages: data.meta.totalPages,
+      },
+    };
+  },
+
+  async getMyDetail(id: number): Promise<Booking> {
+    const { data } = await apiClient.get<Booking>(`/bookings/${id}`);
+    return data;
+  },
+
+  async cancel(
+    id: number,
+    cancelReason?: string,
+  ): Promise<{ booking: Booking; refundAmount: number; refundPayment: Payment | null }> {
+    const { data } = await apiClient.patch(
+      `/bookings/${id}/cancel`,
+      cancelReason?.trim() ? { cancelReason: cancelReason.trim() } : {},
+    );
+    return data;
+  },
+
+  async listAdmin(params: {
+    status?: BookingStatus | '';
+    page?: number;
+    limit?: number;
+    tourId?: number;
+    tourScheduleId?: number;
+  }): Promise<PaginatedResponse<Booking>> {
+    const { data } = await apiClient.get<{
+      items: Booking[];
+      meta: { total: number; page: number; limit: number; totalPages: number };
+    }>('/admin/bookings', { params: cleanParams(params) });
+
+    return {
+      data: data.items,
+      meta: {
+        page: data.meta.page,
+        limit: data.meta.limit,
+        totalItems: data.meta.total,
+        totalPages: data.meta.totalPages,
+      },
+    };
+  },
+
+  async getAdminDetail(id: number): Promise<Booking> {
+    const { data } = await apiClient.get<Booking>(`/admin/bookings/${id}`);
+    return data;
+  },
+
+  async processFinalPayments(): Promise<{ remindedCount: number; cancelledCount: number }> {
+    const { data } = await apiClient.post('/admin/bookings/process-final-payments');
+    return data;
+  },
+};
+
+export const paymentsService = {
+  async createForBooking(
+    bookingId: number,
+    payload: {
+      paymentType: Exclude<PaymentType, 'REFUND'>;
+      paymentMethod: PaymentMethod;
+      amount: number;
+      transactionRef?: string;
+      note?: string;
+    },
+  ): Promise<Payment> {
+    const { data } = await apiClient.post<Payment>(
+      `/bookings/${bookingId}/payments`,
+      cleanParams(payload),
+    );
+    return data;
+  },
+
+  async listForBooking(bookingId: number): Promise<Payment[]> {
+    const { data } = await apiClient.get<Payment[]>(`/bookings/${bookingId}/payments`);
+    return data;
+  },
+
+  async adminVerify(paymentId: number): Promise<{ payment: Payment; booking: Booking }> {
+    const { data } = await apiClient.patch(`/admin/payments/${paymentId}/verify`);
+    return data;
+  },
+
+  async adminReject(paymentId: number, note: string): Promise<Payment> {
+    const { data } = await apiClient.patch<Payment>(`/admin/payments/${paymentId}/reject`, {
+      note,
+    });
+    return data;
+  },
+
+  async adminConfirmRefund(
+    paymentId: number,
+    payload: { transactionRef: string; note?: string },
+  ): Promise<Payment> {
+    const { data } = await apiClient.patch<Payment>(
+      `/admin/payments/${paymentId}/refund`,
+      cleanParams(payload),
+    );
+    return data;
+  },
+};
+
+export const favoritesService = {
+  async toggle(tourId: number): Promise<{ tourId: number; favorited: boolean; favoritesCount: number }> {
+    const { data } = await apiClient.post(`/tours/${tourId}/favorite`);
+    return data;
+  },
+
+  async listMe(params: { page?: number; limit?: number } = {}): Promise<PaginatedResponse<FavoriteItem>> {
+    const { data } = await apiClient.get<PaginatedResponse<FavoriteItem>>('/users/me/favorites', {
+      params: cleanParams(params),
+    });
+    return data;
+  },
+};
+
+export const reviewsService = {
+  async listByTour(
+    tourId: number,
+    params: { page?: number; limit?: number } = {},
+  ): Promise<
+    PaginatedResponse<Review> & { summary: { tourId: number; averageRating: number; approvedCount: number } }
+  > {
+    const { data } = await apiClient.get(`/tours/${tourId}/reviews`, {
+      params: cleanParams(params),
+    });
+    return data;
+  },
+
+  async create(
+    tourId: number,
+    payload: { rating: number; comment: string; bookingId?: number },
+  ): Promise<Review> {
+    const { data } = await apiClient.post<Review>(
+      `/tours/${tourId}/reviews`,
+      cleanParams(payload),
+    );
+    return data;
+  },
+
+  async listAdmin(params: {
+    status?: ReviewStatus | '';
+    tourId?: number;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<Review>> {
+    const { data } = await apiClient.get<PaginatedResponse<Review>>('/admin/reviews', {
+      params: cleanParams(params),
+    });
+    return data;
+  },
+
+  async adminModerate(id: number, status: 'APPROVED' | 'HIDDEN'): Promise<Review> {
+    const { data } = await apiClient.patch<Review>(`/admin/reviews/${id}/status`, { status });
+    return data;
+  },
+};
+
+export const analyticsService = {
+  async getRevenue(params: { fromDate?: string; toDate?: string } = {}): Promise<RevenueAnalyticsResponse> {
+    const { data } = await apiClient.get<RevenueAnalyticsResponse>('/admin/analytics/revenue', {
+      params: cleanParams(params),
+    });
+    return data;
+  },
+
+  async getDepositReceivables(): Promise<DepositReceivablesResponse> {
+    const { data } = await apiClient.get<DepositReceivablesResponse>(
+      '/admin/analytics/deposit-receivables',
+    );
+    return data;
+  },
+
+  async getOccupancy(
+    params: { tourId?: number; status?: TourScheduleStatus | '' } = {},
+  ): Promise<OccupancyAnalyticsResponse> {
+    const { data } = await apiClient.get<OccupancyAnalyticsResponse>('/admin/analytics/occupancy', {
+      params: cleanParams(params),
+    });
+    return data;
+  },
+};
+

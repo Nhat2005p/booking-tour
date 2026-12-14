@@ -1,0 +1,56 @@
+@import './tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    color: var(--text-body);
+    background-color: var(--ivory);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    color: var(--navy-900);
+  }
+}
+
+@layer components {
+  .btn-cta {
+    @apply inline-flex h-[44px] items-center justify-center gap-2 rounded-md bg-gold-500 px-5 font-body text-sm font-semibold text-navy-900 transition-colors hover:bg-gold-600 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply inline-flex h-[44px] items-center justify-center gap-2 rounded-md bg-navy-900 px-5 font-body text-sm font-medium text-ivory transition-colors hover:bg-navy-700 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-outline {
+    @apply inline-flex h-[44px] items-center justify-center gap-2 rounded-md border border-navy-900 bg-transparent px-5 font-body text-sm font-medium text-navy-900 transition-colors hover:bg-navy-100 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-danger-outline {
+    @apply inline-flex h-[44px] items-center justify-center gap-2 rounded-md border border-red-600 bg-transparent px-5 font-body text-sm font-medium text-red-600 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-danger-solid {
+    @apply inline-flex h-[44px] items-center justify-center gap-2 rounded-md bg-red-600 px-5 font-body text-sm font-medium text-ivory transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .input-base {
+    @apply h-[44px] w-full rounded-md border border-border bg-white px-4 font-body text-sm text-navy-900 placeholder:text-muted transition-colors focus:border-navy-900 focus:outline-none;
+  }
+
+  .card-base {
+    @apply rounded-md border border-border bg-white;
+  }
+
+  .badge-base {
+    @apply inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium;
+  }
+}
+
