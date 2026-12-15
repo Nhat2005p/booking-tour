@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Optional,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -12,9 +23,11 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { Response } from 'express';
 import { UserRole } from '../../common/constants/enums';
 import { CurrentUser, Roles } from '../../common/decorators/auth.decorators';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto';
+import { ExportsService } from '../exports/exports.service';
 import { BookingsService } from './bookings.service';
 import { CancelBookingDto, CreateBookingDto, QueryBookingDto } from './dto/bookings.dto';
 
@@ -31,7 +44,10 @@ import { CancelBookingDto, CreateBookingDto, QueryBookingDto } from './dto/booki
 @Roles(UserRole.USER)
 @Controller('bookings')
 export class BookingsController {
-  constructor(private readonly bookingsService: BookingsService) {}
+  constructor(
+    private readonly bookingsService: BookingsService,
+    @Optional() private readonly exportsService?: ExportsService,
+  ) {}
 
   @Post()
   @ApiOperation({
@@ -69,6 +85,31 @@ export class BookingsController {
   @ApiNotFoundResponse({ description: 'Không tìm thấy đơn đặt tour', type: ErrorResponseDto })
   findOne(@CurrentUser('id') userId: number, @Param('id', ParseIntPipe) id: number) {
     return this.bookingsService.findOneForUser(userId, id);
+  }
+
+  @Get(':id/invoice/pdf')
+  @ApiOperation({ summary: 'Xuất hóa đơn PDF đơn đặt tour & lịch sử thanh toán của chính mình' })
+  @ApiParam({ name: 'id', example: 1, description: 'ID đơn đặt tour' })
+  @ApiOkResponse({ description: 'File PDF hóa đơn đặt tour' })
+  @ApiForbiddenResponse({
+    description: 'Không được phép xuất hóa đơn của người dùng khác',
+    type: ErrorResponseDto,
+  })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy đơn đặt tour', type: ErrorResponseDto })
+  async downloadInvoicePdf(
+    @CurrentUser('id') userId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Res() res: Response,
+  ) {
+    const booking = await this.bookingsService.findOneForUser(userId, id);
+    const exporter = this.exportsService ?? new ExportsService();
+    const pdfBuffer = await exporter.generateBookingInvoicePdf(booking);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="hoa-don-${booking.bookingCode}.pdf"`,
+    );
+    res.send(pdfBuffer);
   }
 
   @Patch(':id/cancel')

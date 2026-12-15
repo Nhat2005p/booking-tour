@@ -4,10 +4,12 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
 import { BookingStatus, TourScheduleStatus } from '../../common/constants/enums';
 import { Booking, TourSchedule } from '../../database/entities';
+import { NotificationsGateway } from '../notifications/notifications.gateway';
 
 export interface CompleteScheduleResult {
   scheduleId: number;
@@ -20,7 +22,10 @@ export interface CompleteScheduleResult {
 export class ScheduleCompletionService {
   private readonly logger = new Logger(ScheduleCompletionService.name);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Optional() private readonly notificationsGateway?: NotificationsGateway,
+  ) {}
 
   async completeSchedule(scheduleId: number): Promise<CompleteScheduleResult> {
     return this.dataSource.transaction(async (manager) => {
@@ -68,6 +73,13 @@ export class ScheduleCompletionService {
       schedule.status = TourScheduleStatus.COMPLETED;
       await scheduleRepo.save(schedule);
 
+      const paidBookings = this.notificationsGateway
+        ? await bookingRepo.find({
+            where: { tourScheduleId: schedule.id, status: BookingStatus.PAID },
+            select: ['id', 'userId', 'bookingCode'],
+          })
+        : [];
+
       const updateResult = await bookingRepo.update(
         {
           tourScheduleId: schedule.id,
@@ -77,6 +89,17 @@ export class ScheduleCompletionService {
           status: BookingStatus.COMPLETED,
         },
       );
+
+      for (const b of paidBookings) {
+        this.notificationsGateway?.notifyUser(Number(b.userId), {
+          type: 'SCHEDULE_COMPLETED',
+          title: 'Chuyến đi đã hoàn thành',
+          message: `Đơn ${b.bookingCode} đã hoàn tất! Hãy để lại đánh giá trải nghiệm Tour của bạn nhé.`,
+          bookingId: Number(b.id),
+          bookingCode: b.bookingCode,
+          scheduleId: Number(schedule.id),
+        });
+      }
 
       return {
         scheduleId: Number(schedule.id),

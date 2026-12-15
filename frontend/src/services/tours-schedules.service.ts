@@ -230,5 +230,20 @@ export const schedulesService = {
     );
     return data;
   },
+
+  async exportPassengersManifest(id: number, format: 'xlsx' | 'pdf'): Promise<void> {
+    const res = await apiClient.get<Blob>(`/admin/schedules/${id}/passengers/export`, {
+      params: { format },
+      responseType: 'blob',
+    });
+    const url = window.URL.createObjectURL(res.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `danh-sach-doan-dot-${id}.${format}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  },
 };
 

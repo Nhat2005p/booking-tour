@@ -1,4 +1,4 @@
-import { BellRing, CheckCircle2, Eye, Info } from 'lucide-react';
+import { BellRing, CheckCircle2, Download, Eye, Info } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Modal } from '../../components/Modal';
 import { Pagination } from '../../components/Pagination';
@@ -197,14 +197,30 @@ export const AdminBookingsPage: React.FC = () => {
       >
         {detail && (
           <div className="space-y-4 text-sm">
-            <div className="flex items-center justify-between rounded-md border border-border bg-ivory p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-ivory p-4">
               <div>
                 <p className="font-semibold text-navy-900">{detail.tourSchedule?.tour?.title}</p>
                 <p className="mt-1 text-xs text-body">
                   Khách: {detail.user?.fullName} ({detail.user?.email}) · {detail.numPeople} khách
                 </p>
               </div>
-              <StatusBadge config={BOOKING_STATUS[detail.status]} showDot />
+              <div className="flex items-center gap-2">
+                <StatusBadge config={BOOKING_STATUS[detail.status]} showDot />
+                <button
+                  type="button"
+                  onClick={() =>
+                    void bookingsService.downloadInvoicePdf(
+                      Number(detail.id),
+                      detail.bookingCode,
+                      true,
+                    )
+                  }
+                  className="btn-outline h-8 px-2.5 text-xs"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Hóa đơn PDF
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-3 gap-3">

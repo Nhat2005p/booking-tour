@@ -1,4 +1,4 @@
-import { CheckCircle2, Info, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { CheckCircle2, Download, FileSpreadsheet, Info, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Modal } from '../../components/Modal';
 import { Pagination } from '../../components/Pagination';
@@ -46,6 +46,7 @@ export const AdminSchedulesPage: React.FC = () => {
   const [manifestOpen, setManifestOpen] = useState(false);
   const [manifestLoading, setManifestLoading] = useState(false);
   const [manifest, setManifest] = useState<SchedulePassengerManifest | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<'xlsx' | 'pdf' | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -179,6 +180,18 @@ export const AdminSchedulesPage: React.FC = () => {
       setManifestOpen(false);
     } finally {
       setManifestLoading(false);
+    }
+  };
+
+  const handleExportManifest = async (format: 'xlsx' | 'pdf') => {
+    if (!manifest) return;
+    setExportingFormat(format);
+    try {
+      await schedulesService.exportPassengersManifest(Number(manifest.schedule.id), format);
+    } catch (err) {
+      setNotice({ type: 'error', text: getErrorMessage(err) });
+    } finally {
+      setExportingFormat(null);
     }
   };
 
@@ -463,47 +476,78 @@ export const AdminSchedulesPage: React.FC = () => {
       >
         {manifestLoading ? (
           <p className="py-8 text-center text-sm text-body">Đang tải danh sách hành khách...</p>
-        ) : !manifest || manifest.passengers.length === 0 ? (
+        ) : !manifest ? (
           <p className="rounded-md border border-border bg-ivory p-6 text-center text-sm text-body">
-            Chưa có hành khách nào đăng ký chi tiết trong đợt khởi hành này.
+            Không có dữ liệu đợt khởi hành.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-md border border-border">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-border bg-ivory font-medium text-navy-900">
-                <tr>
-                  <th className="px-3 py-2.5">#</th>
-                  <th className="px-3 py-2.5">Họ tên</th>
-                  <th className="px-3 py-2.5">Loại khách</th>
-                  <th className="px-3 py-2.5">Ngày sinh</th>
-                  <th className="px-3 py-2.5">CCCD / Passport</th>
-                  <th className="px-3 py-2.5">Mã đơn</th>
-                  <th className="px-3 py-2.5">Ghi chú</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {manifest.passengers.map((p, idx) => (
-                  <tr key={p.passengerId}>
-                    <td className="tabular px-3 py-2 text-muted">{idx + 1}</td>
-                    <td className="px-3 py-2 font-medium text-navy-900">{p.fullName}</td>
-                    <td className="px-3 py-2 text-body">
-                      {PASSENGER_TYPE_LABEL[p.passengerType]}
-                    </td>
-                    <td className="tabular px-3 py-2 text-body">
-                      {p.dateOfBirth ? formatDate(p.dateOfBirth) : '—'}
-                    </td>
-                    <td className="tabular px-3 py-2 text-body">{p.idNumber || '—'}</td>
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className="tabular font-semibold text-navy-900">{p.bookingCode}</span>
-                        <StatusBadge config={BOOKING_STATUS[p.bookingStatus]} />
-                      </div>
-                    </td>
-                    <td className="px-3 py-2 text-body">{p.specialNote || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={exportingFormat !== null}
+                onClick={() => void handleExportManifest('xlsx')}
+                className="btn-outline h-9 px-3 text-xs"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-teal-800" />
+                {exportingFormat === 'xlsx' ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}
+              </button>
+              <button
+                type="button"
+                disabled={exportingFormat !== null}
+                onClick={() => void handleExportManifest('pdf')}
+                className="btn-primary h-9 px-3 text-xs"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {exportingFormat === 'pdf' ? 'Đang xuất PDF...' : 'Xuất PDF danh sách đoàn'}
+              </button>
+            </div>
+
+            {manifest.passengers.length === 0 ? (
+              <p className="rounded-md border border-border bg-ivory p-6 text-center text-sm text-body">
+                Chưa có hành khách nào đăng ký chi tiết trong đợt khởi hành này.
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-md border border-border">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-border bg-ivory font-medium text-navy-900">
+                    <tr>
+                      <th className="px-3 py-2.5">#</th>
+                      <th className="px-3 py-2.5">Họ tên</th>
+                      <th className="px-3 py-2.5">Loại khách</th>
+                      <th className="px-3 py-2.5">Ngày sinh</th>
+                      <th className="px-3 py-2.5">CCCD / Passport</th>
+                      <th className="px-3 py-2.5">Mã đơn</th>
+                      <th className="px-3 py-2.5">Ghi chú</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {manifest.passengers.map((p, idx) => (
+                      <tr key={p.passengerId}>
+                        <td className="tabular px-3 py-2 text-muted">{idx + 1}</td>
+                        <td className="px-3 py-2 font-medium text-navy-900">{p.fullName}</td>
+                        <td className="px-3 py-2 text-body">
+                          {PASSENGER_TYPE_LABEL[p.passengerType]}
+                        </td>
+                        <td className="tabular px-3 py-2 text-body">
+                          {p.dateOfBirth ? formatDate(p.dateOfBirth) : '—'}
+                        </td>
+                        <td className="tabular px-3 py-2 text-body">{p.idNumber || '—'}</td>
+                        <td className="px-3 py-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="tabular font-semibold text-navy-900">
+                              {p.bookingCode}
+                            </span>
+                            <StatusBadge config={BOOKING_STATUS[p.bookingStatus]} />
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-body">{p.specialNote || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
       </Modal>

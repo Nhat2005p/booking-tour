@@ -165,6 +165,19 @@ export const bookingsService = {
     const { data } = await apiClient.post('/admin/bookings/process-final-payments');
     return data;
   },
+
+  async downloadInvoicePdf(id: number, bookingCode: string, isAdmin = false): Promise<void> {
+    const endpoint = isAdmin ? `/admin/bookings/${id}/invoice/pdf` : `/bookings/${id}/invoice/pdf`;
+    const res = await apiClient.get<Blob>(endpoint, { responseType: 'blob' });
+    const url = window.URL.createObjectURL(res.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `hoa-don-${bookingCode}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  },
 };
 
 export const paymentsService = {

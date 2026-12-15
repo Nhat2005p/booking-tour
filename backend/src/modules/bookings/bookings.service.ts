@@ -27,6 +27,7 @@ import {
   Voucher,
 } from '../../database/entities';
 import { MailService } from '../mail/mail.service';
+import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { VouchersService } from '../vouchers/vouchers.service';
 import {
   AdminQueryBookingDto,
@@ -50,6 +51,7 @@ export class BookingsService {
     private readonly vouchersService: VouchersService,
     @Optional() private readonly mailService?: MailService,
     @Optional() private readonly redisService?: RedisService,
+    @Optional() private readonly notificationsGateway?: NotificationsGateway,
   ) {}
 
   private generateCode(prefix: string): string {
@@ -85,159 +87,181 @@ export class BookingsService {
       });
     }
 
-    return this.dataSource.transaction(async (manager) => {
-      const now = new Date();
+    return this.dataSource
+      .transaction(async (manager) => {
+        const now = new Date();
 
-      // QT1: Khóa dòng bi quan (SELECT ... FOR UPDATE) trên tour_schedules
-      const schedule = await manager
-        .createQueryBuilder(TourSchedule, 'schedule')
-        .setLock('pessimistic_write')
-        .where('schedule.id = :id', { id: dto.tourScheduleId })
-        .getOne();
-
-      if (!schedule) {
-        throw new NotFoundException({
-          errorCode: 'SCHEDULE_NOT_FOUND',
-          message: 'Không tìm thấy đợt khởi hành',
-        });
-      }
-
-      // QT2: Chỉ đặt đợt khởi hành OPEN và startDate cách hiện tại >= 24h
-      if (schedule.status !== TourScheduleStatus.OPEN) {
-        throw new BadRequestException({
-          errorCode: 'SCHEDULE_NOT_OPEN',
-          message: 'Đợt khởi hành hiện không mở bán',
-        });
-      }
-
-      if (schedule.startDate.getTime() - now.getTime() < 24 * MS_PER_HOUR) {
-        throw new BadRequestException({
-          errorCode: 'BOOKING_DEADLINE_PASSED',
-          message: 'Chỉ được đặt trước ngày khởi hành tối thiểu 24 giờ',
-        });
-      }
-
-      // QT2 (mở rộng): Giới hạn số ngày đặt trước tối đa theo từng Tour (VD: 30, 60 ngày)
-      const tour = await manager.findOne(Tour, { where: { id: schedule.tourId } });
-      if (
-        tour?.maxAdvanceBookingDays !== null &&
-        tour?.maxAdvanceBookingDays !== undefined &&
-        schedule.startDate.getTime() - now.getTime() > tour.maxAdvanceBookingDays * MS_PER_DAY
-      ) {
-        throw new BadRequestException({
-          errorCode: 'BOOKING_ADVANCE_LIMIT_EXCEEDED',
-          message: `Tour này chỉ cho phép đặt trước ngày khởi hành tối đa ${tour.maxAdvanceBookingDays} ngày`,
-        });
-      }
-
-      // QT1: Chống quá tải chỗ (Anti-Overbooking)
-      if (schedule.bookedCount + dto.numPeople > schedule.maxParticipants) {
-        throw new ConflictException({
-          errorCode: 'INSUFFICIENT_SEATS',
-          message: 'Số chỗ còn lại không đủ cho số lượng khách yêu cầu',
-        });
-      }
-
-      const unitPrice = Number(schedule.price);
-      let subtotal = unitPrice * dto.numPeople;
-      let passengerPricingList: Array<{
-        fullName: string;
-        dateOfBirth: string | null;
-        idNumber: string | null;
-        passengerType: PassengerType;
-        unitPrice: string;
-        specialNote: string | null;
-      }> = [];
-
-      if (dto.passengers && dto.passengers.length > 0) {
-        if (dto.passengers.length !== dto.numPeople) {
-          throw new BadRequestException({
-            errorCode: 'PASSENGERS_COUNT_MISMATCH',
-            message: 'Số lượng hành khách chi tiết phải khớp với numPeople',
-          });
-        }
-
-        const hasAdult = dto.passengers.some((p) => p.passengerType === PassengerType.ADULT);
-        if (!hasAdult) {
-          throw new BadRequestException({
-            errorCode: 'ADULT_PASSENGER_REQUIRED',
-            message: 'Mỗi đơn đặt tour phải có ít nhất 1 hành khách Người lớn (ADULT)',
-          });
-        }
-
-        passengerPricingList = dto.passengers.map((p) => ({
-          fullName: p.fullName.trim(),
-          dateOfBirth: p.dateOfBirth ? p.dateOfBirth.slice(0, 10) : null,
-          idNumber: p.idNumber?.trim() || null,
-          passengerType: p.passengerType,
-          unitPrice: String(this.resolvePassengerUnitPrice(schedule, p.passengerType)),
-          specialNote: p.specialNote?.trim() || null,
-        }));
-
-        subtotal = passengerPricingList.reduce((sum, p) => sum + Number(p.unitPrice), 0);
-      }
-
-      let discountAmount = 0;
-      let voucherId: number | null = null;
-
-      // QT5: Khóa dòng voucher trong cùng transaction nếu có mã giảm giá
-      if (dto.voucherCode) {
-        const voucher = await manager
-          .createQueryBuilder(Voucher, 'voucher')
+        // QT1: Khóa dòng bi quan (SELECT ... FOR UPDATE) trên tour_schedules
+        const schedule = await manager
+          .createQueryBuilder(TourSchedule, 'schedule')
           .setLock('pessimistic_write')
-          .where('voucher.code = :code', { code: dto.voucherCode.trim().toUpperCase() })
+          .where('schedule.id = :id', { id: dto.tourScheduleId })
           .getOne();
 
-        discountAmount = this.vouchersService.validateAndCalculateDiscount(voucher, subtotal, now);
-        voucher!.usedCount += 1;
-        await manager.save(Voucher, voucher!);
-        voucherId = voucher!.id;
-      }
+        if (!schedule) {
+          throw new NotFoundException({
+            errorCode: 'SCHEDULE_NOT_FOUND',
+            message: 'Không tìm thấy đợt khởi hành',
+          });
+        }
 
-      // QT3: Snapshot giá và tính đặt cọc 30%
-      const totalAmount = Math.max(0, subtotal - discountAmount);
-      const depositAmount = Math.round(totalAmount * 0.3);
-      const holdExpiresAt = new Date(now.getTime() + 24 * MS_PER_HOUR);
+        // QT2: Chỉ đặt đợt khởi hành OPEN và startDate cách hiện tại >= 24h
+        if (schedule.status !== TourScheduleStatus.OPEN) {
+          throw new BadRequestException({
+            errorCode: 'SCHEDULE_NOT_OPEN',
+            message: 'Đợt khởi hành hiện không mở bán',
+          });
+        }
 
-      schedule.bookedCount += dto.numPeople;
-      await manager.save(TourSchedule, schedule);
+        if (schedule.startDate.getTime() - now.getTime() < 24 * MS_PER_HOUR) {
+          throw new BadRequestException({
+            errorCode: 'BOOKING_DEADLINE_PASSED',
+            message: 'Chỉ được đặt trước ngày khởi hành tối thiểu 24 giờ',
+          });
+        }
 
-      const booking = manager.create(Booking, {
-        bookingCode: this.generateCode('BK'),
-        userId,
-        tourScheduleId: schedule.id,
-        voucherId,
-        numPeople: dto.numPeople,
-        unitPrice: String(unitPrice),
-        discountAmount: String(discountAmount),
-        totalAmount: String(totalAmount),
-        depositAmount: String(depositAmount),
-        paidAmount: '0',
-        paymentOption: dto.paymentOption,
-        status: BookingStatus.PENDING_PAYMENT,
-        holdExpiresAt,
-        note: dto.note ?? null,
-      });
+        // QT2 (mở rộng): Giới hạn số ngày đặt trước tối đa theo từng Tour (VD: 30, 60 ngày)
+        const tour = await manager.findOne(Tour, { where: { id: schedule.tourId } });
+        if (
+          tour?.maxAdvanceBookingDays !== null &&
+          tour?.maxAdvanceBookingDays !== undefined &&
+          schedule.startDate.getTime() - now.getTime() > tour.maxAdvanceBookingDays * MS_PER_DAY
+        ) {
+          throw new BadRequestException({
+            errorCode: 'BOOKING_ADVANCE_LIMIT_EXCEEDED',
+            message: `Tour này chỉ cho phép đặt trước ngày khởi hành tối đa ${tour.maxAdvanceBookingDays} ngày`,
+          });
+        }
 
-      const savedBooking = await manager.save(Booking, booking);
+        // QT1: Chống quá tải chỗ (Anti-Overbooking)
+        if (schedule.bookedCount + dto.numPeople > schedule.maxParticipants) {
+          throw new ConflictException({
+            errorCode: 'INSUFFICIENT_SEATS',
+            message: 'Số chỗ còn lại không đủ cho số lượng khách yêu cầu',
+          });
+        }
 
-      if (passengerPricingList.length > 0) {
-        const passengerEntities = passengerPricingList.map((p) =>
-          manager.create(BookingPassenger, {
-            bookingId: savedBooking.id,
-            fullName: p.fullName,
-            dateOfBirth: p.dateOfBirth,
-            idNumber: p.idNumber,
+        const unitPrice = Number(schedule.price);
+        let subtotal = unitPrice * dto.numPeople;
+        let passengerPricingList: Array<{
+          fullName: string;
+          dateOfBirth: string | null;
+          idNumber: string | null;
+          passengerType: PassengerType;
+          unitPrice: string;
+          specialNote: string | null;
+        }> = [];
+
+        if (dto.passengers && dto.passengers.length > 0) {
+          if (dto.passengers.length !== dto.numPeople) {
+            throw new BadRequestException({
+              errorCode: 'PASSENGERS_COUNT_MISMATCH',
+              message: 'Số lượng hành khách chi tiết phải khớp với numPeople',
+            });
+          }
+
+          const hasAdult = dto.passengers.some((p) => p.passengerType === PassengerType.ADULT);
+          if (!hasAdult) {
+            throw new BadRequestException({
+              errorCode: 'ADULT_PASSENGER_REQUIRED',
+              message: 'Mỗi đơn đặt tour phải có ít nhất 1 hành khách Người lớn (ADULT)',
+            });
+          }
+
+          passengerPricingList = dto.passengers.map((p) => ({
+            fullName: p.fullName.trim(),
+            dateOfBirth: p.dateOfBirth ? p.dateOfBirth.slice(0, 10) : null,
+            idNumber: p.idNumber?.trim() || null,
             passengerType: p.passengerType,
-            unitPrice: p.unitPrice,
-            specialNote: p.specialNote,
-          }),
-        );
-        savedBooking.passengers = await manager.save(BookingPassenger, passengerEntities);
-      }
+            unitPrice: String(this.resolvePassengerUnitPrice(schedule, p.passengerType)),
+            specialNote: p.specialNote?.trim() || null,
+          }));
 
-      return savedBooking;
-    });
+          subtotal = passengerPricingList.reduce((sum, p) => sum + Number(p.unitPrice), 0);
+        }
+
+        let discountAmount = 0;
+        let voucherId: number | null = null;
+
+        // QT5: Khóa dòng voucher trong cùng transaction nếu có mã giảm giá
+        if (dto.voucherCode) {
+          const voucher = await manager
+            .createQueryBuilder(Voucher, 'voucher')
+            .setLock('pessimistic_write')
+            .where('voucher.code = :code', { code: dto.voucherCode.trim().toUpperCase() })
+            .getOne();
+
+          discountAmount = this.vouchersService.validateAndCalculateDiscount(
+            voucher,
+            subtotal,
+            now,
+          );
+          voucher!.usedCount += 1;
+          await manager.save(Voucher, voucher!);
+          voucherId = voucher!.id;
+        }
+
+        // QT3: Snapshot giá và tính đặt cọc 30%
+        const totalAmount = Math.max(0, subtotal - discountAmount);
+        const depositAmount = Math.round(totalAmount * 0.3);
+        const holdExpiresAt = new Date(now.getTime() + 24 * MS_PER_HOUR);
+
+        schedule.bookedCount += dto.numPeople;
+        await manager.save(TourSchedule, schedule);
+
+        const booking = manager.create(Booking, {
+          bookingCode: this.generateCode('BK'),
+          userId,
+          tourScheduleId: schedule.id,
+          voucherId,
+          numPeople: dto.numPeople,
+          unitPrice: String(unitPrice),
+          discountAmount: String(discountAmount),
+          totalAmount: String(totalAmount),
+          depositAmount: String(depositAmount),
+          paidAmount: '0',
+          paymentOption: dto.paymentOption,
+          status: BookingStatus.PENDING_PAYMENT,
+          holdExpiresAt,
+          note: dto.note ?? null,
+        });
+
+        const savedBooking = await manager.save(Booking, booking);
+
+        if (passengerPricingList.length > 0) {
+          const passengerEntities = passengerPricingList.map((p) =>
+            manager.create(BookingPassenger, {
+              bookingId: savedBooking.id,
+              fullName: p.fullName,
+              dateOfBirth: p.dateOfBirth,
+              idNumber: p.idNumber,
+              passengerType: p.passengerType,
+              unitPrice: p.unitPrice,
+              specialNote: p.specialNote,
+            }),
+          );
+          savedBooking.passengers = await manager.save(BookingPassenger, passengerEntities);
+        }
+
+        return savedBooking;
+      })
+      .then((savedBooking) => {
+        this.notificationsGateway?.notifyAdmins({
+          type: 'BOOKING_CREATED',
+          title: 'Đơn đặt tour mới',
+          message: `Khách hàng vừa tạo đơn ${savedBooking.bookingCode} (${savedBooking.numPeople} khách).`,
+          bookingId: Number(savedBooking.id),
+          bookingCode: savedBooking.bookingCode,
+        });
+        this.notificationsGateway?.notifyUser(Number(userId), {
+          type: 'BOOKING_CREATED',
+          title: 'Đặt tour thành công',
+          message: `Đơn ${savedBooking.bookingCode} đã được giữ chỗ 24h. Vui lòng thanh toán cọc 30% đúng hạn.`,
+          bookingId: Number(savedBooking.id),
+          bookingCode: savedBooking.bookingCode,
+        });
+        return savedBooking;
+      });
   }
 
   async findMyBookings(userId: number, query: QueryBookingDto) {
@@ -347,104 +371,115 @@ export class BookingsService {
   }
 
   async cancelBooking(userId: number, bookingId: number, dto: CancelBookingDto) {
-    return this.dataSource.transaction(async (manager) => {
-      const now = new Date();
+    return this.dataSource
+      .transaction(async (manager) => {
+        const now = new Date();
 
-      const booking = await manager
-        .createQueryBuilder(Booking, 'booking')
-        .setLock('pessimistic_write')
-        .where('booking.id = :id', { id: bookingId })
-        .getOne();
+        const booking = await manager
+          .createQueryBuilder(Booking, 'booking')
+          .setLock('pessimistic_write')
+          .where('booking.id = :id', { id: bookingId })
+          .getOne();
 
-      if (!booking) {
-        throw new NotFoundException({
-          errorCode: 'BOOKING_NOT_FOUND',
-          message: 'Không tìm thấy đơn đặt tour',
-        });
-      }
-
-      if (Number(booking.userId) !== Number(userId)) {
-        throw new ForbiddenException({
-          errorCode: 'FORBIDDEN_BOOKING_ACCESS',
-          message: 'Bạn không có quyền hủy đơn đặt tour này',
-        });
-      }
-
-      if (
-        booking.status === BookingStatus.COMPLETED ||
-        booking.status === BookingStatus.CANCELLED ||
-        booking.status === BookingStatus.EXPIRED
-      ) {
-        throw new BadRequestException({
-          errorCode: 'BOOKING_CANNOT_CANCEL',
-          message: `Không thể hủy đơn ở trạng thái ${booking.status}`,
-        });
-      }
-
-      const schedule = await manager
-        .createQueryBuilder(TourSchedule, 'schedule')
-        .setLock('pessimistic_write')
-        .where('schedule.id = :id', { id: booking.tourScheduleId })
-        .getOne();
-
-      if (!schedule) {
-        throw new NotFoundException({
-          errorCode: 'SCHEDULE_NOT_FOUND',
-          message: 'Không tìm thấy đợt khởi hành',
-        });
-      }
-
-      // QT4: Chỉ được hủy trước ngày khởi hành
-      if (now >= schedule.startDate) {
-        throw new BadRequestException({
-          errorCode: 'BOOKING_CANNOT_CANCEL_AFTER_START',
-          message: 'Không thể hủy đơn sau khi chuyến đi đã khởi hành',
-        });
-      }
-
-      // Hoàn trả số chỗ về TourSchedule
-      schedule.bookedCount = Math.max(0, schedule.bookedCount - booking.numPeople);
-      await manager.save(TourSchedule, schedule);
-
-      // QT4: Tính số tiền hoàn theo mốc ngày
-      const paidAmount = Number(booking.paidAmount);
-      let refundAmount = 0;
-
-      if (booking.status !== BookingStatus.PENDING_PAYMENT && paidAmount > 0) {
-        const daysBeforeDeparture = (schedule.startDate.getTime() - now.getTime()) / MS_PER_DAY;
-        if (daysBeforeDeparture >= 7) {
-          refundAmount = Math.round(paidAmount * 0.8);
-        } else if (daysBeforeDeparture >= 3) {
-          refundAmount = Math.round(paidAmount * 0.5);
-        } else {
-          refundAmount = 0;
+        if (!booking) {
+          throw new NotFoundException({
+            errorCode: 'BOOKING_NOT_FOUND',
+            message: 'Không tìm thấy đơn đặt tour',
+          });
         }
-      }
 
-      booking.status = BookingStatus.CANCELLED;
-      booking.cancelReason = dto.cancelReason ?? null;
-      booking.cancelledAt = now;
-      await manager.save(Booking, booking);
+        if (Number(booking.userId) !== Number(userId)) {
+          throw new ForbiddenException({
+            errorCode: 'FORBIDDEN_BOOKING_ACCESS',
+            message: 'Bạn không có quyền hủy đơn đặt tour này',
+          });
+        }
 
-      let refundPayment: Payment | null = null;
-      if (refundAmount > 0) {
-        refundPayment = manager.create(Payment, {
-          bookingId: booking.id,
-          paymentCode: this.generateCode('REF'),
-          paymentType: PaymentType.REFUND,
-          paymentMethod: PaymentMethod.BANK_TRANSFER,
-          amount: String(refundAmount),
-          status: PaymentStatus.PENDING,
+        if (
+          booking.status === BookingStatus.COMPLETED ||
+          booking.status === BookingStatus.CANCELLED ||
+          booking.status === BookingStatus.EXPIRED
+        ) {
+          throw new BadRequestException({
+            errorCode: 'BOOKING_CANNOT_CANCEL',
+            message: `Không thể hủy đơn ở trạng thái ${booking.status}`,
+          });
+        }
+
+        const schedule = await manager
+          .createQueryBuilder(TourSchedule, 'schedule')
+          .setLock('pessimistic_write')
+          .where('schedule.id = :id', { id: booking.tourScheduleId })
+          .getOne();
+
+        if (!schedule) {
+          throw new NotFoundException({
+            errorCode: 'SCHEDULE_NOT_FOUND',
+            message: 'Không tìm thấy đợt khởi hành',
+          });
+        }
+
+        // QT4: Chỉ được hủy trước ngày khởi hành
+        if (now >= schedule.startDate) {
+          throw new BadRequestException({
+            errorCode: 'BOOKING_CANNOT_CANCEL_AFTER_START',
+            message: 'Không thể hủy đơn sau khi chuyến đi đã khởi hành',
+          });
+        }
+
+        // Hoàn trả số chỗ về TourSchedule
+        schedule.bookedCount = Math.max(0, schedule.bookedCount - booking.numPeople);
+        await manager.save(TourSchedule, schedule);
+
+        // QT4: Tính số tiền hoàn theo mốc ngày
+        const paidAmount = Number(booking.paidAmount);
+        let refundAmount = 0;
+
+        if (booking.status !== BookingStatus.PENDING_PAYMENT && paidAmount > 0) {
+          const daysBeforeDeparture = (schedule.startDate.getTime() - now.getTime()) / MS_PER_DAY;
+          if (daysBeforeDeparture >= 7) {
+            refundAmount = Math.round(paidAmount * 0.8);
+          } else if (daysBeforeDeparture >= 3) {
+            refundAmount = Math.round(paidAmount * 0.5);
+          } else {
+            refundAmount = 0;
+          }
+        }
+
+        booking.status = BookingStatus.CANCELLED;
+        booking.cancelReason = dto.cancelReason ?? null;
+        booking.cancelledAt = now;
+        await manager.save(Booking, booking);
+
+        let refundPayment: Payment | null = null;
+        if (refundAmount > 0) {
+          refundPayment = manager.create(Payment, {
+            bookingId: booking.id,
+            paymentCode: this.generateCode('REF'),
+            paymentType: PaymentType.REFUND,
+            paymentMethod: PaymentMethod.BANK_TRANSFER,
+            amount: String(refundAmount),
+            status: PaymentStatus.PENDING,
+          });
+          refundPayment = await manager.save(Payment, refundPayment);
+        }
+
+        return {
+          booking,
+          refundAmount,
+          refundPayment,
+        };
+      })
+      .then((res) => {
+        this.notificationsGateway?.notifyAdmins({
+          type: 'BOOKING_CANCELLED',
+          title: 'Khách hàng hủy đơn',
+          message: `Đơn ${res.booking.bookingCode} đã bị hủy.${res.refundAmount > 0 ? ` Cần duyệt hoàn tiền ${res.refundAmount.toLocaleString('vi-VN')}đ.` : ''}`,
+          bookingId: Number(res.booking.id),
+          bookingCode: res.booking.bookingCode,
         });
-        refundPayment = await manager.save(Payment, refundPayment);
-      }
-
-      return {
-        booking,
-        refundAmount,
-        refundPayment,
-      };
-    });
+        return res;
+      });
   }
 
   /**

@@ -14,6 +14,7 @@ import {
 import React from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Logo } from '../components/Logo';
+import { NotificationBell } from '../components/NotificationBell';
 import { useAuth } from '../contexts/AuthContext';
 
 const ADMIN_NAV = [
@@ -103,6 +104,9 @@ export const AdminLayout: React.FC = () => {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-center justify-end border-b border-border bg-white px-6 py-3">
+          <NotificationBell />
+        </div>
         <main className="mx-auto w-full max-w-[1320px] flex-1 p-8">
           <Outlet />
         </main>

@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  Download,
   Info,
   Receipt,
   Star,
@@ -460,7 +461,23 @@ export const MyBookingsPage: React.FC = () => {
                   khách
                 </p>
               </div>
-              <StatusBadge config={BOOKING_STATUS[detailBooking.status]} showDot />
+              <div className="flex items-center gap-2">
+                <StatusBadge config={BOOKING_STATUS[detailBooking.status]} showDot />
+                <button
+                  type="button"
+                  onClick={() =>
+                    void bookingsService.downloadInvoicePdf(
+                      Number(detailBooking.id),
+                      detailBooking.bookingCode,
+                      false,
+                    )
+                  }
+                  className="btn-outline h-8 px-2.5 text-xs"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Tải Hóa đơn PDF
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">

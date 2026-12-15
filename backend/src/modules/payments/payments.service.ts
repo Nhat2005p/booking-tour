@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -19,6 +20,7 @@ import {
 } from '../../common/constants/enums';
 import { Attachment, Booking, Payment, TourSchedule, User } from '../../database/entities';
 import { MailService } from '../mail/mail.service';
+import { NotificationsGateway } from '../notifications/notifications.gateway';
 import {
   ConfirmRefundDto,
   CreatePaymentDto,
@@ -38,6 +40,7 @@ export class PaymentsService {
     private readonly paymentRepository: Repository<Payment>,
     @InjectRepository(Booking)
     private readonly bookingRepository: Repository<Booking>,
+    @Optional() private readonly notificationsGateway?: NotificationsGateway,
   ) {}
 
   private generatePaymentCode(): string {
@@ -143,82 +146,92 @@ export class PaymentsService {
   }
 
   async createPayment(userId: number, bookingId: number, dto: CreatePaymentDto): Promise<Payment> {
-    return this.dataSource.transaction(async (manager) => {
-      const now = new Date();
-      const booking = await manager.findOne(Booking, { where: { id: bookingId } });
-      if (!booking) {
-        throw new NotFoundException({
-          errorCode: 'BOOKING_NOT_FOUND',
-          message: 'Không tìm thấy đơn đặt tour',
-        });
-      }
-      if (Number(booking.userId) !== Number(userId)) {
-        throw new ForbiddenException({
-          errorCode: 'FORBIDDEN_BOOKING_ACCESS',
-          message: 'Bạn không có quyền thanh toán cho đơn đặt tour này',
-        });
-      }
+    return this.dataSource
+      .transaction(async (manager) => {
+        const now = new Date();
+        const booking = await manager.findOne(Booking, { where: { id: bookingId } });
+        if (!booking) {
+          throw new NotFoundException({
+            errorCode: 'BOOKING_NOT_FOUND',
+            message: 'Không tìm thấy đơn đặt tour',
+          });
+        }
+        if (Number(booking.userId) !== Number(userId)) {
+          throw new ForbiddenException({
+            errorCode: 'FORBIDDEN_BOOKING_ACCESS',
+            message: 'Bạn không có quyền thanh toán cho đơn đặt tour này',
+          });
+        }
 
-      const schedule = await manager.findOne(TourSchedule, {
-        where: { id: booking.tourScheduleId },
+        const schedule = await manager.findOne(TourSchedule, {
+          where: { id: booking.tourScheduleId },
+        });
+        if (!schedule) {
+          throw new NotFoundException({
+            errorCode: 'SCHEDULE_NOT_FOUND',
+            message: 'Không tìm thấy đợt khởi hành',
+          });
+        }
+
+        if (
+          booking.status === BookingStatus.PENDING_PAYMENT &&
+          booking.holdExpiresAt &&
+          booking.holdExpiresAt.getTime() < now.getTime()
+        ) {
+          throw new BadRequestException({
+            errorCode: 'BOOKING_HOLD_EXPIRED',
+            message: 'Đơn đặt tour đã quá hạn giữ chỗ 24 giờ',
+          });
+        }
+
+        const existingPending = await this.paymentRepository.findOne({
+          where: { bookingId: booking.id, status: PaymentStatus.PENDING },
+        });
+        if (existingPending) {
+          throw new ConflictException({
+            errorCode: 'PAYMENT_PENDING_EXISTS',
+            message: 'Đơn đặt tour đang có một giao dịch chờ xác nhận',
+          });
+        }
+
+        this.validatePaymentRule(booking, schedule, dto.paymentType, dto.amount, now);
+
+        const payment = manager.create(Payment, {
+          bookingId: booking.id,
+          paymentCode: this.generatePaymentCode(),
+          paymentType: dto.paymentType,
+          paymentMethod: dto.paymentMethod,
+          amount: String(dto.amount),
+          status: PaymentStatus.PENDING,
+          transactionRef: dto.transactionRef ?? null,
+          note: dto.note ?? null,
+        });
+
+        const savedPayment = await manager.save(Payment, payment);
+
+        if (dto.proofUrl) {
+          const attachment = manager.create(Attachment, {
+            attachableType: AttachableType.PAYMENT,
+            attachableId: savedPayment.id,
+            url: dto.proofUrl,
+            fileName: dto.proofUrl.split('/').pop() || 'proof.png',
+            fileType: 'image/png',
+            fileSize: 0,
+          });
+          await manager.save(Attachment, attachment);
+        }
+
+        return savedPayment;
+      })
+      .then((savedPayment) => {
+        this.notificationsGateway?.notifyAdmins({
+          type: 'PAYMENT_CREATED',
+          title: 'Yêu cầu thanh toán mới',
+          message: `Giao dịch ${savedPayment.paymentCode} (${Number(savedPayment.amount).toLocaleString('vi-VN')}đ) đang chờ Admin xác nhận.`,
+          bookingId: Number(savedPayment.bookingId),
+        });
+        return savedPayment;
       });
-      if (!schedule) {
-        throw new NotFoundException({
-          errorCode: 'SCHEDULE_NOT_FOUND',
-          message: 'Không tìm thấy đợt khởi hành',
-        });
-      }
-
-      if (
-        booking.status === BookingStatus.PENDING_PAYMENT &&
-        booking.holdExpiresAt &&
-        booking.holdExpiresAt.getTime() < now.getTime()
-      ) {
-        throw new BadRequestException({
-          errorCode: 'BOOKING_HOLD_EXPIRED',
-          message: 'Đơn đặt tour đã quá hạn giữ chỗ 24 giờ',
-        });
-      }
-
-      const existingPending = await this.paymentRepository.findOne({
-        where: { bookingId: booking.id, status: PaymentStatus.PENDING },
-      });
-      if (existingPending) {
-        throw new ConflictException({
-          errorCode: 'PAYMENT_PENDING_EXISTS',
-          message: 'Đơn đặt tour đang có một giao dịch chờ xác nhận',
-        });
-      }
-
-      this.validatePaymentRule(booking, schedule, dto.paymentType, dto.amount, now);
-
-      const payment = manager.create(Payment, {
-        bookingId: booking.id,
-        paymentCode: this.generatePaymentCode(),
-        paymentType: dto.paymentType,
-        paymentMethod: dto.paymentMethod,
-        amount: String(dto.amount),
-        status: PaymentStatus.PENDING,
-        transactionRef: dto.transactionRef ?? null,
-        note: dto.note ?? null,
-      });
-
-      const savedPayment = await manager.save(Payment, payment);
-
-      if (dto.proofUrl) {
-        const attachment = manager.create(Attachment, {
-          attachableType: AttachableType.PAYMENT,
-          attachableId: savedPayment.id,
-          url: dto.proofUrl,
-          fileName: dto.proofUrl.split('/').pop() || 'proof.png',
-          fileType: 'image/png',
-          fileSize: 0,
-        });
-        await manager.save(Attachment, attachment);
-      }
-
-      return savedPayment;
-    });
   }
 
   async findByBookingForUser(userId: number, bookingId: number): Promise<Payment[]> {
@@ -325,6 +338,13 @@ export class PaymentsService {
     });
 
     await this.notifyPaymentSuccess(result.booking, result.user);
+    this.notificationsGateway?.notifyUser(Number(result.booking.userId), {
+      type: 'PAYMENT_VERIFIED',
+      title: 'Thanh toán đã được xác nhận',
+      message: `Giao dịch ${result.payment.paymentCode} cho đơn ${result.booking.bookingCode} đã được duyệt.`,
+      bookingId: Number(result.booking.id),
+      bookingCode: result.booking.bookingCode,
+    });
 
     return { payment: result.payment, booking: result.booking };
   }
@@ -348,7 +368,18 @@ export class PaymentsService {
     payment.note = dto.note;
     payment.verifiedBy = adminId;
     payment.verifiedAt = new Date();
-    return this.paymentRepository.save(payment);
+    const saved = await this.paymentRepository.save(payment);
+    const booking = await this.bookingRepository.findOne({ where: { id: payment.bookingId } });
+    if (booking) {
+      this.notificationsGateway?.notifyUser(Number(booking.userId), {
+        type: 'PAYMENT_REJECTED',
+        title: 'Giao dịch thanh toán bị từ chối',
+        message: `Giao dịch ${saved.paymentCode} cho đơn ${booking.bookingCode} bị từ chối: ${dto.note}`,
+        bookingId: Number(booking.id),
+        bookingCode: booking.bookingCode,
+      });
+    }
+    return saved;
   }
 
   async confirmRefund(adminId: number, paymentId: number, dto: ConfirmRefundDto) {
@@ -401,6 +432,13 @@ export class PaymentsService {
         Number(result.payment.amount),
         dto.transactionRef,
       );
+      this.notificationsGateway?.notifyUser(Number(result.booking.userId), {
+        type: 'PAYMENT_REFUNDED',
+        title: 'Hoàn tiền thành công',
+        message: `Đã hoàn ${Number(result.payment.amount).toLocaleString('vi-VN')}đ cho đơn ${result.booking.bookingCode} (Mã GD: ${dto.transactionRef}).`,
+        bookingId: Number(result.booking.id),
+        bookingCode: result.booking.bookingCode,
+      });
     }
 
     return result.payment;

@@ -2,6 +2,7 @@ import { Heart, LayoutDashboard, LogOut, Receipt, User as UserIcon } from 'lucid
 import React, { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Logo } from '../components/Logo';
+import { NotificationBell } from '../components/NotificationBell';
 import { useAuth } from '../contexts/AuthContext';
 
 export const MainLayout: React.FC = () => {
@@ -51,6 +52,7 @@ export const MainLayout: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
+            {user && <NotificationBell />}
             <Link
               to={user ? '/account/favorites' : '/auth'}
               aria-label="Tour yêu thích"

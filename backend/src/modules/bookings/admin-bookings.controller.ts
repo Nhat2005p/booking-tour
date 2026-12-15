@@ -3,10 +3,12 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Optional,
   Param,
   ParseIntPipe,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -18,9 +20,11 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { Response } from 'express';
 import { UserRole } from '../../common/constants/enums';
 import { Roles } from '../../common/decorators/auth.decorators';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto';
+import { ExportsService } from '../exports/exports.service';
 import { BookingsService } from './bookings.service';
 import { AdminQueryBookingDto } from './dto/bookings.dto';
 
@@ -37,7 +41,10 @@ import { AdminQueryBookingDto } from './dto/bookings.dto';
 @Roles(UserRole.ADMIN)
 @Controller('admin/bookings')
 export class AdminBookingsController {
-  constructor(private readonly bookingsService: BookingsService) {}
+  constructor(
+    private readonly bookingsService: BookingsService,
+    @Optional() private readonly exportsService?: ExportsService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'A07 — Lọc toàn bộ đơn đặt tour (Admin)' })
@@ -55,6 +62,23 @@ export class AdminBookingsController {
   @ApiNotFoundResponse({ description: 'Không tìm thấy đơn đặt tour', type: ErrorResponseDto })
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.bookingsService.findOneForAdmin(id);
+  }
+
+  @Get(':id/invoice/pdf')
+  @ApiOperation({ summary: 'Xuất hóa đơn PDF đơn đặt tour & thanh toán (Admin)' })
+  @ApiParam({ name: 'id', example: 1, description: 'ID đơn đặt tour' })
+  @ApiOkResponse({ description: 'File PDF hóa đơn đặt tour' })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy đơn đặt tour', type: ErrorResponseDto })
+  async downloadInvoicePdf(@Param('id', ParseIntPipe) id: number, @Res() res: Response) {
+    const booking = await this.bookingsService.findOneForAdmin(id);
+    const exporter = this.exportsService ?? new ExportsService();
+    const pdfBuffer = await exporter.generateBookingInvoicePdf(booking);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="hoa-don-${booking.bookingCode}.pdf"`,
+    );
+    res.send(pdfBuffer);
   }
 
   @Post('process-final-payments')

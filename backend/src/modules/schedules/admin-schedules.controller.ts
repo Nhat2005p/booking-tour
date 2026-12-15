@@ -1,13 +1,16 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
   Get,
+  Optional,
   Param,
   ParseIntPipe,
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -19,12 +22,15 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { Response } from 'express';
 import { UserRole } from '../../common/constants/enums';
 import { Roles } from '../../common/decorators/auth.decorators';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto';
+import { ExportsService } from '../exports/exports.service';
 import { AdminSchedulesQueryDto, CreateScheduleDto, UpdateScheduleDto } from './dto/schedule.dto';
 import { SchedulesService } from './schedules.service';
 
@@ -41,7 +47,10 @@ import { SchedulesService } from './schedules.service';
 @Roles(UserRole.ADMIN)
 @Controller('admin/schedules')
 export class AdminSchedulesController {
-  constructor(private readonly schedulesService: SchedulesService) {}
+  constructor(
+    private readonly schedulesService: SchedulesService,
+    @Optional() private readonly exportsService?: ExportsService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'A05 — Danh sách đợt khởi hành (lọc theo tourId, status, phân trang)' })
@@ -109,5 +118,50 @@ export class AdminSchedulesController {
   @ApiNotFoundResponse({ description: 'Không tìm thấy đợt khởi hành', type: ErrorResponseDto })
   getPassengersManifest(@Param('id', ParseIntPipe) id: number) {
     return this.schedulesService.getPassengersManifest(id);
+  }
+
+  @Get(':id/passengers/export')
+  @ApiOperation({
+    summary: 'Xuất file Excel (.xlsx) hoặc PDF danh sách đoàn hành khách theo đợt khởi hành',
+  })
+  @ApiParam({ name: 'id', example: 1, description: 'ID đợt khởi hành' })
+  @ApiQuery({
+    name: 'format',
+    required: false,
+    enum: ['xlsx', 'pdf'],
+    description: 'Định dạng file xuất (mặc định: xlsx)',
+  })
+  @ApiOkResponse({ description: 'File nhị phân Excel (.xlsx) hoặc PDF danh sách đoàn' })
+  async exportPassengersManifest(
+    @Param('id', ParseIntPipe) id: number,
+    @Query('format') format: string = 'xlsx',
+    @Res() res: Response,
+  ) {
+    const normalizedFormat = (format || 'xlsx').toLowerCase();
+    if (normalizedFormat !== 'xlsx' && normalizedFormat !== 'pdf') {
+      throw new BadRequestException({
+        errorCode: 'INVALID_EXPORT_FORMAT',
+        message: 'format must be either xlsx or pdf',
+      });
+    }
+
+    const manifest = await this.schedulesService.getPassengersManifest(id);
+    const exporter = this.exportsService ?? new ExportsService();
+
+    if (normalizedFormat === 'pdf') {
+      const pdfBuffer = await exporter.generatePassengerManifestPdf(manifest);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="danh-sach-doan-dot-${id}.pdf"`);
+      res.send(pdfBuffer);
+      return;
+    }
+
+    const xlsxBuffer = await exporter.generatePassengerManifestExcel(manifest);
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    res.setHeader('Content-Disposition', `attachment; filename="danh-sach-doan-dot-${id}.xlsx"`);
+    res.send(xlsxBuffer);
   }
 }

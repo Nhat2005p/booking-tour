@@ -30,9 +30,11 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { CategoriesModule } from './modules/categories/categories.module';
+import { ExportsModule } from './modules/exports/exports.module';
 import { FavoritesModule } from './modules/favorites/favorites.module';
 import { HealthModule } from './modules/health/health.module';
 import { MailModule } from './modules/mail/mail.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { ScheduleCompletionModule } from './modules/schedule-completion/schedule-completion.module';
@@ -110,6 +112,8 @@ import { VouchersModule } from './modules/vouchers/vouchers.module';
     BookingsModule,
     PaymentsModule,
     AnalyticsModule,
+    ExportsModule,
+    NotificationsModule,
     HealthModule,
   ],
   controllers: [AppController],
