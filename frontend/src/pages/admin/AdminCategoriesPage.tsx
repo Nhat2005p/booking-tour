@@ -1,0 +1,233 @@
+import { CheckCircle2, Info, Pencil, Plus, Trash2 } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Modal } from '../../components/Modal';
+import { getErrorMessage } from '../../lib/api';
+import { categoriesService } from '../../services/users-categories.service';
+import type { Category } from '../../types';
+
+export const AdminCategoriesPage: React.FC = () => {
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Category | null>(null);
+  const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
+  const [description, setDescription] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      setCategories(await categoriesService.listAdmin());
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const openCreate = () => {
+    setEditing(null);
+    setName('');
+    setSlug('');
+    setDescription('');
+    setModalOpen(true);
+  };
+
+  const openEdit = (cat: Category) => {
+    setEditing(cat);
+    setName(cat.name);
+    setSlug(cat.slug);
+    setDescription(cat.description || '');
+    setModalOpen(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setNotice(null);
+    try {
+      if (editing) {
+        await categoriesService.update(Number(editing.id), {
+          name: name.trim(),
+          slug: slug.trim() || undefined,
+          description: description.trim() || undefined,
+        });
+        setNotice({ type: 'success', text: 'Đã cập nhật danh mục thành công.' });
+      } else {
+        await categoriesService.create({
+          name: name.trim(),
+          slug: slug.trim() || undefined,
+          description: description.trim() || undefined,
+        });
+        setNotice({ type: 'success', text: 'Đã tạo danh mục mới thành công.' });
+      }
+      setModalOpen(false);
+      await load();
+    } catch (err) {
+      setNotice({ type: 'error', text: getErrorMessage(err) });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (cat: Category) => {
+    setNotice(null);
+    try {
+      await categoriesService.remove(Number(cat.id));
+      setNotice({ type: 'success', text: `Đã xóa danh mục "${cat.name}".` });
+      await load();
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: getErrorMessage(err, 'Không thể xóa danh mục vẫn còn tour liên kết (QT7).'),
+      });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-heading text-2xl font-bold text-navy-900">Danh mục Tour</h1>
+          <p className="mt-1 text-sm text-body">
+            Quản lý phân loại tour du lịch. Hệ thống tự động chặn xóa danh mục khi vẫn còn tour.
+          </p>
+        </div>
+        <button type="button" onClick={openCreate} className="btn-cta">
+          <Plus className="h-4 w-4" />
+          Thêm danh mục
+        </button>
+      </div>
+
+      {notice && (
+        <div
+          className={`flex items-center gap-2.5 rounded-md border px-4 py-3 text-sm ${
+            notice.type === 'success'
+              ? 'border-teal-500 bg-teal-100 text-teal-800'
+              : 'border-red-600 bg-red-100 text-red-800'
+          }`}
+        >
+          {notice.type === 'success' ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          ) : (
+            <Info className="h-4 w-4 shrink-0" />
+          )}
+          <span>{notice.text}</span>
+        </div>
+      )}
+
+      <div className="card-base overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-border bg-ivory text-xs font-medium text-navy-900">
+              <tr>
+                <th className="px-5 py-3">Tên danh mục</th>
+                <th className="px-5 py-3">Đường dẫn (Slug)</th>
+                <th className="px-5 py-3">Mô tả</th>
+                <th className="px-5 py-3 text-right">Số tour</th>
+                <th className="px-5 py-3 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="px-5 py-10 text-center text-body">
+                    Đang tải danh mục...
+                  </td>
+                </tr>
+              ) : (
+                categories.map((cat) => (
+                  <tr key={cat.id}>
+                    <td className="px-5 py-3.5 font-semibold text-navy-900">{cat.name}</td>
+                    <td className="px-5 py-3.5 font-mono text-xs text-teal-800">{cat.slug}</td>
+                    <td className="max-w-md truncate px-5 py-3.5 text-body">
+                      {cat.description || '—'}
+                    </td>
+                    <td className="tabular px-5 py-3.5 text-right font-semibold text-navy-900">
+                      {cat.tourCount ?? 0}
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(cat)}
+                          className="btn-outline h-8 px-3 text-xs"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Sửa
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(cat)}
+                          className="btn-danger-outline h-8 px-3 text-xs"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Xóa
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editing ? 'Chỉnh sửa danh mục' : 'Thêm danh mục mới'}
+      >
+        <form onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-navy-900">Tên danh mục</label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="VD: Tour Ẩm Thực Miền Tây"
+              className="input-base"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-navy-900">
+              Slug (để trống để tự sinh)
+            </label>
+            <input
+              type="text"
+              value={slug}
+              onChange={(e) => setSlug(e.target.value)}
+              placeholder="tour-am-thuc-mien-tay"
+              className="input-base"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-navy-900">Mô tả</label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
+            />
+          </div>
+          <div className="flex justify-end gap-2.5 pt-2">
+            <button type="button" onClick={() => setModalOpen(false)} className="btn-outline">
+              Hủy
+            </button>
+            <button type="submit" disabled={saving} className="btn-cta">
+              {saving ? 'Đang lưu...' : 'Lưu danh mục'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+};
+

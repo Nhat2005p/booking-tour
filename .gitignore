@@ -1,15 +1,28 @@
 /dist
 /node_modules
 /coverage
-/public/uploads/*
-!/public/uploads/.gitkeep
+/backend/dist
+/backend/node_modules
+/backend/coverage
+/backend/public/uploads/*
+!/backend/public/uploads/.gitkeep
+/frontend/node_modules
+/frontend/dist
 
 .env
 .env.*
 !.env.example
 !.env.test
+/backend/.env
+/backend/.env.*
+!/backend/.env.example
+!/backend/.env.test
+/frontend/.env
+/frontend/.env.*
+!/frontend/.env.example
 
 *.log
+*.tsbuildinfo
 .DS_Store
 Thumbs.db
 .idea

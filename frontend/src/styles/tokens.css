@@ -1,0 +1,92 @@
+/* TourNow design tokens: NGUỒN DUY NHẤT cho màu, font, bo góc, khoảng cách.
+   Không hardcode hex ở component. Cần màu mới thì thêm vào file này trước. */
+
+:root {
+  /* ---------- Brand ---------- */
+  --navy-900: #0B1F3A;   /* primary: nav, heading, nút phụ, thanh tiến độ */
+  --navy-700: #1B3557;   /* hover của navy */
+  --navy-100: #E3E8F0;   /* nền nhạt cho pill/badge navy */
+
+  --gold-500: #D4B483;   /* accent: nút CTA chính, dấu chấm logo, indicator (CHỈ làm nền) */
+  --gold-600: #C4A06B;   /* hover của gold */
+  --gold-100: #FBF3E4;   /* nền cảnh báo nhẹ / chờ thanh toán */
+  --gold-700: #7A5B1E;   /* chữ trên nền gold-100 */
+  --gold-star: #B8894A;  /* sao đánh giá */
+
+  --teal-500: #1FA3A3;   /* màu phụ: chấm trạng thái, icon thành công */
+  --teal-100: #D6F1F1;   /* nền badge teal */
+  --teal-800: #0B5757;   /* chữ trên nền teal-100 và chữ teal trên nền trắng */
+
+  --green-100: #E3F1E7;  /* nền badge hoàn thành */
+  --green-800: #1F5A34;
+
+  --red-600: #B4403A;    /* lỗi, từ chối, hoàn tiền */
+  --red-100: #F8E6E4;
+  --red-800: #8A2F2A;
+
+  --stone-100: #E8E4DA;  /* nền badge trung tính (đã hủy, hết hạn) */
+  --stone-800: #4A4437;
+
+  /* ---------- Nền, viền, chữ ---------- */
+  --ivory: #F8F5EF;      /* nền trang */
+  --white: #FFFFFF;      /* card, input, bảng, modal */
+  --border: #E6DFD0;     /* viền 1px mặc định */
+  --text-body: #4A5568;
+  --text-muted: #8A93A3; /* chỉ cho placeholder, caption; KHÔNG dùng cho nội dung quan trọng */
+  --overlay: rgba(11, 31, 58, 0.4);
+  --hero-scrim: rgba(11, 31, 58, 0.56);
+  --surface-dark-hover: rgba(248, 245, 239, 0.08);
+  --surface-dark-border: rgba(248, 245, 239, 0.14);
+
+  /* ---------- Semantic (component nên dùng nhóm này) ---------- */
+  --color-page: var(--ivory);
+  --color-card: var(--white);
+  --color-border: var(--border);
+  --color-heading: var(--navy-900);
+  --color-text: var(--text-body);
+  --color-primary: var(--navy-900);
+  --color-primary-hover: var(--navy-700);
+  --color-cta: var(--gold-500);
+  --color-cta-hover: var(--gold-600);
+  --color-on-cta: var(--navy-900);
+  --color-on-primary: var(--ivory);
+  --color-error: var(--red-600);
+  --color-focus: var(--navy-900);
+
+  /* ---------- Font ---------- */
+  --font-heading: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+
+  /* ---------- Bo góc ---------- */
+  --radius-sm: 8px;      /* badge, nút nhỏ */
+  --radius-md: 12px;     /* card, input, nút */
+  --radius-lg: 16px;     /* modal, booking card, form card */
+  --radius-full: 999px;  /* pill, avatar */
+
+  /* ---------- Khoảng cách (lưới 8px) ---------- */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 40px; --space-8: 48px;
+
+  /* ---------- Bóng: gần như không dùng, chỉ phân tầng bằng viền ---------- */
+  --shadow-popover: 0 8px 24px rgba(11, 31, 58, 0.10);
+}
+
+/* Số tiền, số lượng: luôn canh đều chữ số */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus ring thống nhất */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.overlay-backdrop {
+  background-color: var(--overlay);
+}
+
+.hero-scrim {
+  background-color: var(--hero-scrim);
+}
+
