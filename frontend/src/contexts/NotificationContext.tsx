@@ -49,7 +49,17 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const token = tokenStorage.getAccessToken();
     if (!token) return;
 
-    const socket: Socket = io('/notifications', {
+    const apiBase = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+    let socketUrl = '/notifications';
+    if (/^https?:\/\//i.test(apiBase)) {
+      try {
+        socketUrl = `${new URL(apiBase).origin}/notifications`;
+      } catch {
+        socketUrl = '/notifications';
+      }
+    }
+
+    const socket: Socket = io(socketUrl, {
       auth: { token },
       transports: ['websocket', 'polling'],
       reconnectionAttempts: 5,
