@@ -473,6 +473,234 @@ Lịch trình thiết kế khoa học cho cả gia đình nhiều thế hệ, nh
       destination: 'Đảo Lý Sơn (Quảng Ngãi)',
       status: TourStatus.PUBLISHED,
     },
+    {
+      categorySlug: 'tour-bien-dao',
+      title: 'Phan Thiết — Mũi Né — Bàu Trắng & Đồi Cát Bay 2N1Đ',
+      slug: 'phan-thiet-mui-ne-bau-trang-2n1d',
+      description: `Kỳ nghỉ cuối tuần siêu tiết kiệm 2 ngày 1 đêm tại thủ phủ resort Mũi Né — trải nghiệm xe Jeep chinh phục tiểu sa mạc Bàu Trắng, check-in cung đường ven biển đẹp nhất Việt Nam và thưởng thức hải sản tươi ngon Làng Chài.
+
+Điểm nhấn nổi bật:
+• Trải nghiệm xe Jeep địa hình đón bình minh tại Đồi Cát Trắng (Bàu Trắng) và trượt cát tại Đồi Cát Bay.
+• Check-in Suối Tiên Mũi Né, Lâu đài Rượu Vang, Bãi đá Ông Địa và Công viên Bikini Beach NovaWorld.
+• Lưu trú resort 4 sao sát biển có hồ bơi riêng, đi cao tốc Dầu Giây – Phan Thiết chỉ 2,5 giờ từ TP.HCM.`,
+      itinerary:
+        'Ngày 1: TP.HCM — Cao tốc Phan Thiết — Bikini Beach — Lâu đài Rượu Vang — Đồi Cát Bay | Sáng (07:00 - 11:30): Xe đón đoàn tại TP.HCM đi Phan Thiết qua cao tốc mới, check-in công viên biển Bikini Beach NovaWorld. Trưa (11:30 - 13:30): Ăn trưa hải sản Mũi Né, nhận phòng resort 4 sao sát biển. Chiều (14:30 - 17:30): Tham quan Lâu đài Rượu Vang, Suối Tiên và ngắm hoàng hôn tại Đồi Cát Bay. Tối (18:30 - 21:00): Ăn tối lẩu thả Phan Thiết và tự do dạo biển.\nNgày 2: Xe Jeep Bàu Trắng — Làng Chài Mũi Né — Trở về TP.HCM | Sáng (05:30 - 11:00): Xe Jeep đưa đoàn săn bình minh tại Bàu Trắng và tham quan Làng Chài Mũi Né, về resort ăn sáng buffet và tắm biển. Trưa (11:30 - 13:30): Trả phòng, ăn trưa và mua nước mắm, mực một nắng làm quà. Chiều (14:00 - 17:00): Lên cao tốc về lại TP.HCM, kết thúc chuyến đi.',
+      basePrice: '2390000.00',
+      durationDays: 2,
+      maxAdvanceBookingDays: 45,
+      departureLocation: 'TP. Hồ Chí Minh',
+      destination: 'Phan Thiết - Mũi Né',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-bien-dao',
+      title: 'Đảo Phú Quý — Dốc Phượt & Gành Hang 3N2Đ',
+      slug: 'dao-phu-quy-ganh-hang-3n2d',
+      description: `Khám phá "Hòn ngọc thô" Đảo Phú Quý 3 ngày 2 đêm — nơi sở hữu làn nước biển xanh ngọc trong vắt, cung đường Dốc Phượt ôm sát biển, hồ vô cực tự nhiên tại Gành Hang và đặc sản cua Huỳnh Đế trứ danh.
+
+Điểm nhấn nổi bật:
+• Đi tàu cao tốc Trưng Trắc / Superdong ra đảo Phú Quý, check-in Dốc Phượt, Cây Cô Đơn, Cột cờ chủ quyền và Bãi Nhỏ – Gành Hang.
+• Trải nghiệm cano ra Hòn Tranh chèo SUP, lặn ngắm san hô và thưởng thức bữa trưa hải sản trên lồng bè.
+• Nghỉ khách sạn trung tâm đảo, thưởng thức bò nóng Phú Quý và cua Huỳnh Đế tươi sống.`,
+      itinerary:
+        'Ngày 1: Cảng Phan Thiết — Tàu cao tốc Đảo Phú Quý — Dốc Phượt — Vịnh Triều Dương | Sáng (07:00 - 10:30): Lên tàu cao tốc tại cảng Phan Thiết ra Đảo Phú Quý (khoảng 2,5 giờ). Trưa (11:00 - 13:30): Ăn trưa hải sản, nhận phòng khách sạn nghỉ ngơi. Chiều (14:30 - 18:00): Check-in Vịnh Triều Dương, Cột cờ Phú Quý, Bãi Nhỏ – Gành Hang và ngắm hoàng hôn tại Dốc Phượt. Tối (18:30 - 21:00): Ăn tối đặc sản bò nóng Phú Quý.\nNgày 2: Cano Hòn Tranh — Lặn san hô — Chùa Linh Sơn — Điện Gió | Sáng (07:30 - 11:30): Ăn sáng, lên cano ra Hòn Tranh tắm biển, chèo SUP và lặn ngắm san hô. Trưa (11:30 - 13:30): Dùng bữa trưa hải sản tươi sống trên nhà bè. Chiều (14:30 - 17:30): Tham quan Chùa Linh Sơn trên núi Cao Cát, check-in cánh đồng Điện Gió và Hồ Cá Làng Dương. Tối (18:30 - 21:00): Tiệc BBQ hải sản cua Huỳnh Đế & cá mú.\nNgày 3: Chợ Phú Quý — Tàu cao tốc về Phan Thiết — TP.HCM | Sáng (07:00 - 10:30): Ăn sáng, mua hải sản khô tại chợ đảo, trả phòng ra cảng lên tàu cao tốc về đất liền. Trưa (12:00 - 16:30): Ăn trưa tại Phan Thiết và di chuyển về TP.HCM, kết thúc hành trình.',
+      basePrice: '3490000.00',
+      durationDays: 3,
+      maxAdvanceBookingDays: 60,
+      departureLocation: 'TP. Hồ Chí Minh',
+      destination: 'Đảo Phú Quý (Bình Thuận)',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-nui-kham-pha',
+      title: 'Mộc Châu — Đồi Chè Trái Tim — Cầu Kính Bạch Long 2N1Đ',
+      slug: 'moc-chau-cau-kinh-bach-long-2n1d',
+      description: `Hành trình 2 ngày 1 đêm về cao nguyên xanh Mộc Châu — check-in Đồi chè Trái Tim mướt mắt, thử thách bản thân trên Cầu Kính Bạch Long dài nhất thế giới, dạo Rừng thông Bản Áng và thưởng thức bê chao, cá suối Tây Bắc.
+
+Điểm nhấn nổi bật:
+• Check-in Cầu Kính Bạch Long (Kỷ lục Guinness thế giới) tại khu du lịch Mộc Châu Island.
+• Tham quan Đồi chè Trái Tim, Thác Dải Yếm, Thung lũng mận Nà Ka và Rừng thông Bản Áng.
+• Thưởng thức đặc sản bê chao Mộc Châu, cá hồi nướng, sữa tươi nông trường và giao lưu lửa trại.`,
+      itinerary:
+        'Ngày 1: Hà Nội — Đèo Thung Khe — Thác Dải Yếm — Cầu Kính Bạch Long | Sáng (06:30 - 11:30): Xe đón đoàn tại Hà Nội khởi hành đi Mộc Châu, dừng chân chụp ảnh Đèo Đá Trắng (Thung Khe). Trưa (12:00 - 13:30): Ăn trưa đặc sản bê chao & cá suối, nhận phòng khách sạn. Chiều (14:30 - 17:30): Tham quan Thác Dải Yếm và chinh phục Cầu Kính Bạch Long tại Mộc Châu Island. Tối (18:30 - 21:00): Ăn tối lẩu cá hồi và nghỉ đêm tại Mộc Châu.\nNgày 2: Đồi chè Trái Tim — Rừng thông Bản Áng — Trở về Hà Nội | Sáng (07:30 - 11:30): Ăn sáng, tham quan Đồi chè Trái Tim, vườn dâu tây Chimi Farm và Rừng thông Bản Áng. Trưa (12:00 - 13:30): Trả phòng, ăn trưa và mua sữa tươi, bánh sữa đặc sản. Chiều (14:00 - 18:30): Khởi hành về Hà Nội, kết thúc hành trình 2N1Đ.',
+      basePrice: '1990000.00',
+      durationDays: 2,
+      maxAdvanceBookingDays: 45,
+      departureLocation: 'Hà Nội',
+      destination: 'Mộc Châu (Sơn La)',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-nui-kham-pha',
+      title: 'Cao Bằng — Thác Bản Giốc — Hồ Ba Bể 3N2Đ',
+      slug: 'cao-bang-thac-ban-gioc-ba-be-3n2d',
+      description: `Hành trình 3 ngày 2 đêm khám phá vẻ đẹp hùng vĩ bậc nhất Đông Bắc: đi thuyền trên Hồ Ba Bể xanh ngắt, chiêm ngưỡng Thác Bản Giốc — thác nước tự nhiên lớn nhất Đông Nam Á, Động Ngườm Ngao và di tích Pác Bó lịch sử.
+
+Điểm nhấn nổi bật:
+• Ngồi thuyền máy du ngoạn Hồ Ba Bể (Đảo Bà Góa, Ao Tiên, Động Puông) và nghỉ homestay nhà sàn ven hồ.
+• Chiêm ngưỡng Thác Bản Giốc hùng vĩ, Động Ngườm Ngao kỳ ảo và Chùa Phật Tích Trúc Lâm Bản Giốc.
+• Tham quan Khu di tích Pác Bó – Suối Lê-nin xanh màu ngọc bích.`,
+      itinerary:
+        'Ngày 1: Hà Nội — Vườn Quốc gia Ba Bể — Du thuyền Hồ Ba Bể | Sáng (06:30 - 11:30): Xe đón đoàn tại Hà Nội đi Bắc Kạn. Trưa (12:00 - 13:30): Ăn trưa đặc sản cá nướng Hồ Ba Bể. Chiều (14:00 - 17:30): Lên thuyền khám phá Hồ Ba Bể (Ao Tiên, Đảo Bà Góa, Thác Đầu Đẳng). Tối (18:30 - 21:00): Ăn tối và nghỉ đêm tại bản Pác Ngòi ven hồ.\nNgày 2: Ba Bể — Đèo Mã Phục — Thác Bản Giốc — Động Ngườm Ngao | Sáng (07:00 - 11:30): Khởi hành đi Cao Bằng qua Đèo Mã Phục, ăn trưa tại Trùng Khánh. Chiều (13:30 - 17:30): Tham quan Thác Bản Giốc hùng vĩ, đi bè ngắm chân thác, khám phá Động Ngườm Ngao và Chùa Phật Tích Trúc Lâm. Tối (18:30 - 21:00): Về TP. Cao Bằng ăn tối vịt quay 7 vị & phở chua.\nNgày 3: Khu di tích Pác Bó — Suối Lê-nin — Trở về Hà Nội | Sáng (07:30 - 11:30): Tham quan Hang Pác Bó, Suối Lê-nin và Núi Các Mác. Trưa (12:00 - 13:30): Ăn trưa tại TP. Cao Bằng và mua hạt dẻ Trùng Khánh. Chiều (13:30 - 19:30): Xe đưa đoàn trở về Hà Nội, kết thúc hành trình.',
+      basePrice: '3250000.00',
+      durationDays: 3,
+      maxAdvanceBookingDays: 60,
+      departureLocation: 'Hà Nội',
+      destination: 'Cao Bằng - Bắc Kạn',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-van-hoa-di-san',
+      title: 'Hà Nội — Làng Cổ Đường Lâm — Hoàng Thành Thăng Long 2N1Đ',
+      slug: 'ha-noi-duong-lam-thang-long-2n1d',
+      description: `Khám phá chiều sâu nghìn năm văn hiến trong 2 ngày 1 đêm: từ Hoàng Thành Thăng Long di sản UNESCO, Văn Miếu Quốc Tử Giám, Hồ Hoàn Kiếm đến Làng cổ Đường Lâm với những ngôi nhà đá ong hơn 300 năm tuổi.
+
+Điểm nhấn nổi bật:
+• Tham quan trọn vẹn trung tâm di sản Hà Nội: Hoàng Thành Thăng Long, Văn Miếu, Lăng Bác, Chùa Một Cột và xem Múa rối nước Thăng Long.
+• Đạp xe khám phá Làng cổ Đường Lâm, thưởng thức cơm quê gà Mía, kẹo dồi, chè lam truyền thống.
+• Nghỉ khách sạn 4 sao ngay khu vực Phố cổ Hà Nội thuận tiện dạo bộ Hồ Gươm buổi tối.`,
+      itinerary:
+        'Ngày 1: City Tour Di sản Hà Nội — Hoàng Thành — Múa rối nước | Sáng (08:00 - 11:30): Tham quan Lăng Chủ tịch Hồ Chí Minh, Chùa Một Cột và Văn Miếu – Quốc Tử Giám. Trưa (12:00 - 13:30): Thưởng thức chả cá Lã Vọng / bún chả Hà Nội. Chiều (14:30 - 17:30): Khám phá Hoàng Thành Thăng Long, Đền Ngọc Sơn và dạo 36 phố phường bằng xích lô. Tối (18:30 - 21:00): Xem biểu diễn Múa rối nước Thăng Long và thưởng thức ẩm thực phố cổ.\nNgày 2: Làng cổ Đường Lâm — Chùa Mía — Kết thúc hành trình | Sáng (07:30 - 11:30): Khởi hành đi Sơn Tây tham quan Làng cổ Đường Lâm, cổng làng Mông Phụ, đình Mông Phụ và Chùa Mía. Trưa (12:00 - 13:30): Dùng bữa trưa đặc sản gà Mía, thịt quay đòn tại nhà cổ. Chiều (14:00 - 16:30): Mua chè lam, tương bần làm quà rồi quay về trung tâm Hà Nội, kết thúc chương trình.',
+      basePrice: '2150000.00',
+      durationDays: 2,
+      maxAdvanceBookingDays: 60,
+      departureLocation: 'Hà Nội',
+      destination: 'Hà Nội - Đường Lâm',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-nghi-duong-cao-nguyen',
+      title: 'Buôn Ma Thuột — Hồ Lắk — Thác Dray Nur 3N2Đ',
+      slug: 'buon-ma-thuot-ho-lak-dray-nur-3n2d',
+      description: `Hành trình 3 ngày 2 đêm về "Thủ phủ Cà phê" Buôn Ma Thuột — đắm mình trong không gian văn hóa Cồng chiêng Tây Nguyên, khám phá Bảo tàng Thế giới Cà phê, chèo thuyền độc mộc trên Hồ Lắk và chiêm ngưỡng Thác Dray Nur hùng vĩ.
+
+Điểm nhấn nổi bật:
+• Check-in Bảo tàng Thế giới Cà phê với kiến trúc nhà dài cách điệu độc đáo và thưởng thức cà phê đặc sản Buôn Ma Thuột.
+• Chinh phục ngọn thác lớn nhất Tây Nguyên — Thác Dray Nur và tham quan Buôn Đôn, cầu treo sông Sêrêpốk.
+• Tham quan Hồ Lắk thơ mộng, trải nghiệm thuyền độc mộc và giao lưu văn hóa cồng chiêng, rượu cần cùng người Ê Đê – M'Nông.`,
+      itinerary:
+        'Ngày 1: Đón sân bay Buôn Ma Thuột — Bảo tàng Cà phê — Làng cà phê Trung Nguyên | Sáng (08:30 - 11:30): Đón đoàn tại sân bay Buôn Ma Thuột, tham quan Bảo tàng Thế giới Cà phê và thưởng thức cà phê nguyên bản. Trưa (12:00 - 13:30): Ăn trưa bún đỏ / bánh ướt thịt nướng, nhận phòng khách sạn 4 sao. Chiều (14:30 - 17:30): Tham quan Làng cà phê Trung Nguyên, Chùa Sắc Tứ Khải Đoan và Buôn Ako Dhong. Tối (18:30 - 21:00): Ăn tối đặc sản gà nướng Bản Đôn & cơm lam.\nNgày 2: Thác Dray Nur — Khu du lịch Hồ Lắk — Giao lưu Cồng chiêng | Sáng (07:30 - 11:30): Buffet sáng, khởi hành chiêm ngưỡng Thác Dray Nur hùng vĩ. Trưa (12:00 - 13:30): Di chuyển về Hồ Lắk ăn trưa đặc sản cá thác lác & canh cà đắng. Chiều (14:30 - 17:30): Đi thuyền độc mộc trên Hồ Lắk, tham quan Biệt điện Bảo Đại và buôn Jun. Tối (18:30 - 21:00): Đêm giao lưu văn hóa Cồng chiêng Tây Nguyên & uống rượu cần.\nNgày 3: Buôn Đôn — Cầu treo Sêrêpốk — Tiễn sân bay | Sáng (07:30 - 11:00): Tham quan Buôn Đôn, nhà sàn cổ và cầu treo sông Sêrêpốk, mua cà phê & mật ong hoa cà phê làm quà. Trưa (11:30 - 14:00): Ăn trưa và ra sân bay Buôn Ma Thuột, kết thúc hành trình.',
+      basePrice: '3350000.00',
+      durationDays: 3,
+      maxAdvanceBookingDays: 60,
+      departureLocation: 'TP. Hồ Chí Minh',
+      destination: 'Buôn Ma Thuột (Đắk Lắk)',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-mien-tay-song-nuoc',
+      title: 'Cà Mau — Đất Mũi — Rừng U Minh Hạ — Bạc Liêu 3N2Đ',
+      slug: 'ca-mau-dat-mui-u-minh-ha-3n2d',
+      description: `Hành trình 3 ngày 2 đêm chạm tới điểm cực Nam thiêng liêng của Tổ quốc — Mũi Cà Mau, xuyên rừng đước ngập mặn bằng cano, thăm Nhà Công Tử Bạc Liêu và Cánh đồng Điện Gió ven biển.
+
+Điểm nhấn nổi bật:
+• Check-in Cột mốc tọa độ Quốc gia GPS 0001, Biểu tượng con tàu Mũi Cà Mau và điểm cuối đường Hồ Chí Minh Km 2436.
+• Tham quan Nhà Công Tử Bạc Liêu, Quán Âm Phật Đài (Mẹ Nam Hải) và Cánh đồng Điện Gió Bạc Liêu.
+• Thưởng thức đặc sản cua Cà Mau chắc thịt, lẩu mắm U Minh và tôm tít nướng.`,
+      itinerary:
+        'Ngày 1: TP.HCM — Sóc Trăng — Bạc Liêu — TP. Cà Mau | Sáng (06:00 - 11:30): Xe đón đoàn khởi hành đi miền Tây, ghé Chùa Dơi / Chùa Som Rong tại Sóc Trăng. Trưa (12:00 - 13:30): Ăn trưa bún nước lèo đặc sản. Chiều (14:00 - 17:30): Tham quan Nhà Công Tử Bạc Liêu, Cánh đồng Điện Gió Bạc Liêu rồi di chuyển về TP. Cà Mau nhận phòng. Tối (18:30 - 21:00): Ăn tối đặc sản cua Cà Mau.\nNgày 2: Khám phá Đất Mũi Cà Mau — Xuyên rừng đước ngập mặn | Sáng (07:30 - 11:30): Ăn sáng, khởi hành đi Đất Mũi tham quan Cột mốc GPS 0001, Đền thờ Lạc Long Quân và trải nghiệm cano xuyên rừng đước Năm Căn. Trưa (11:30 - 13:30): Dùng bữa trưa đặc sản cá thòi lòi nướng muối ớt, vọp nướng mỡ hành tại Đất Mũi. Chiều (14:30 - 17:30): Quay về TP. Cà Mau ghé mua tôm khô Rạch Gốc. Tối (18:30 - 21:00): Thưởng thức lẩu mắm U Minh và tự do dạo phố.\nNgày 3: Cà Mau — Cần Thơ — Trở về TP.HCM | Sáng (07:30 - 11:30): Trả phòng, khởi hành về qua Cần Thơ ghé viếng Thiền Viện Trúc Lâm Phương Nam. Trưa (12:00 - 13:30): Ăn trưa tại Cần Thơ. Chiều (14:00 - 18:30): Xe đưa đoàn về lại TP.HCM, kết thúc hành trình cực Nam.',
+      basePrice: '2950000.00',
+      durationDays: 3,
+      maxAdvanceBookingDays: 45,
+      departureLocation: 'TP. Hồ Chí Minh',
+      destination: 'Cà Mau - Bạc Liêu',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-du-thuyen-vinh',
+      title: 'Vịnh Lan Hạ — Cát Bà — Làng Chài Việt Hải 2N1Đ',
+      slug: 'vinh-lan-ha-cat-ba-viet-hai-2n1d',
+      description: `Hải trình 2 ngày 1 đêm khám phá Vịnh Lan Hạ — "Thiên đường bị lãng quên" yên tĩnh hơn Vịnh Hạ Long với hàng trăm bãi tắm hoang sơ, chèo kayak xuyên Hang Sáng – Hang Tối và đạp xe giữa thung lũng xanh Làng cổ Việt Hải.
+
+Điểm nhấn nổi bật:
+• Nghỉ đêm trên du thuyền 5 sao tuyến Vịnh Lan Hạ ít đông đúc, phòng ban công riêng hướng biển.
+• Chèo Kayak khu vực Ao Ếch / Hang Sáng – Hang Tối và tắm biển tại bãi Ba Trái Đào nước trong vắt.
+• Đạp xe tham quan Làng chài cổ Việt Hải nằm sâu trong Vườn Quốc gia Cát Bà.`,
+      itinerary:
+        'Ngày 1: Hà Nội — Bến Gót (Hải Phòng) — Du thuyền Vịnh Lan Hạ — Ba Trái Đào | Sáng (08:30 - 11:30): Xe limousine đón đoàn tại Hà Nội đi bến Gót (Hải Phòng). Trưa (12:00 - 14:00): Lên du thuyền 5 sao, dùng bữa trưa hải sản khi tàu tiến vào Vịnh Lan Hạ. Chiều (14:30 - 17:30): Tắm biển tại Bãi Ba Trái Đào và chèo kayak khám phá khu vực Ao Ếch. Tối (18:00 - 21:30): Tiệc hoàng hôn Sunset Party, dùng bữa tối fine-dining và câu mực đêm.\nNgày 2: Làng cổ Việt Hải (Cát Bà) — Hang Sáng Tối — Trở về Hà Nội | Sáng (06:30 - 10:30): Tập Thái Cực Quyền, ăn sáng rồi đi xe điện/xe đạp khám phá Làng cổ Việt Hải xanh mát trong lòng đảo Cát Bà. Trưa (10:30 - 12:00): Trả phòng cabin, thưởng thức bữa trưa buffet sớm khi tàu cập bến. Chiều (12:30 - 15:30): Xe limousine đưa đoàn về Hà Nội, kết thúc hành trình.',
+      basePrice: '3890000.00',
+      durationDays: 2,
+      maxAdvanceBookingDays: 90,
+      departureLocation: 'Hà Nội',
+      destination: 'Vịnh Lan Hạ - Cát Bà',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-dong-nam-a',
+      title: 'Đảo Thiên Đường Bali — Nusa Penida & Ubud 4N3Đ',
+      slug: 'bali-nusa-penida-ubud-4n3d',
+      description: `Kỳ nghỉ nhiệt đới 4 ngày 3 đêm tại Đảo Thần Bali (Indonesia) — check-in Cổng Trời Handara, xích đu Bali Swing giữa rừng cọ Ubud, đi tàu ra đảo Nusa Penida ngắm sống lưng khủng long Kelingking Beach và đón hoàng hôn bên Đền Tanah Lot.
+
+Điểm nhấn nổi bật:
+• Khám phá trọn vẹn đảo Nusa Penida: Kelingking Beach (Sống lưng khủng long), Angel's Billabong và Broken Beach.
+• Check-in Ruộng bậc thang Tegalalang, xích đu Bali Swing, Đền suối thiêng Tirta Empul và Đền Tanah Lot giữa biển.
+• Thưởng thức bữa tối hải sản nướng dưới ánh nến trên bãi biển Jimbaran lãng mạn.`,
+      itinerary:
+        "Ngày 1: TP.HCM — Sân bay Denpasar (Bali) — Biển Jimbaran | Sáng (08:00 - 13:00): Bay thẳng đến Bali, xe đón đoàn về trung tâm Kuta/Seminyak nhận phòng resort 4 sao. Chiều (15:00 - 18:00): Tham quan Đền Uluwatu trên vách đá cao 70m và xem múa lửa Kecak lúc hoàng hôn. Tối (18:30 - 21:00): Thưởng thức tiệc hải sản nướng trên bãi biển Jimbaran.\nNgày 2: Cano Đảo Nusa Penida — Sống lưng Khủng Long Kelingking | Sáng (07:00 - 11:30): Lên tàu cao tốc ra đảo Nusa Penida, check-in Kelingking Beach, Broken Beach và hồ tự nhiên Angel's Billabong. Trưa (12:00 - 13:30): Ăn trưa tại nhà hàng trên đảo. Chiều (14:30 - 17:30): Tắm biển Crystal Bay rồi lên tàu về lại đất liền Bali. Tối (18:30 - 21:00): Ăn tối đặc sản vịt giòn Bebek Bengil.\nNgày 3: Cao nguyên Ubud — Ruộng bậc thang Tegalalang — Bali Swing — Tanah Lot | Sáng (08:00 - 11:30): Tham quan Đền suối thiêng Tirta Empul và trải nghiệm xích đu Bali Swing tại ruộng bậc thang Tegalalang. Trưa (12:00 - 13:30): Ăn trưa ngắm thung lũng xanh Ubud. Chiều (14:30 - 18:00): Đón hoàng hôn tuyệt đẹp tại Đền Tanah Lot. Tối (19:00 - 21:00): Tự do dạo chợ đêm Kuta.\nNgày 4: Mua sắm đặc sản — Sân bay Denpasar — Về Việt Nam | Sáng (08:00 - 11:30): Buffet sáng, tự do thư giãn hồ bơi resort, mua cà phê chồn Luwak rồi ra sân bay đáp chuyến bay về TP.HCM.",
+      basePrice: '12990000.00',
+      durationDays: 4,
+      maxAdvanceBookingDays: 90,
+      departureLocation: 'TP. Hồ Chí Minh',
+      destination: 'Bali (Indonesia)',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-dong-bac-a',
+      title: 'Đài Loan Đài Bắc — Phố Cổ Cửu Phần — Hồ Nhật Nguyệt 5N4Đ',
+      slug: 'dai-loan-dai-bac-cuu-phan-5n4d',
+      description: `Hành trình 5 ngày 4 đêm khám phá đảo ngọc Đài Loan từ Nam lên Bắc qua Cao Hùng – Đài Trung – Đài Bắc: thả đèn trời cầu nguyện tại Phố cổ Thập Phần, dạo Làng cổ Cửu Phần, du thuyền Hồ Nhật Nguyệt và thưởng thức trà sữa trân châu chính gốc.
+
+Điểm nhấn nổi bật:
+• Du thuyền trên Hồ Nhật Nguyệt thơ mộng, viếng Phật Quang Sơn Tự và check-in Tòa tháp Taipei 101.
+• Tự tay viết điều ước thả đèn trời tại Phố cổ Thập Phần (Shifen) và khám phá Phố cổ Cửu Phần (Jiufen).
+• Khám phá thiên đường ẩm thực chợ đêm Tây Môn Đinh (Ximending), chợ đêm Phùng Giáp và làm bánh dứa Đài Loan.`,
+      itinerary:
+        'Ngày 1: TP.HCM — Cao Hùng — Phật Quang Sơn Tự — Chợ đêm Lục Hợp | Sáng (07:30 - 12:30): Bay đến Cao Hùng, dùng bữa trưa và tham quan Phật Quang Sơn Tự uy nghiêm. Chiều (14:30 - 17:30): Check-in Trạm tàu điện ngầm Mỹ Lệ (Formosa Boulevard) và Đầm Liên Trì. Tối (18:30 - 21:30): Tự do thưởng thức ẩm thực Chợ đêm Lục Hợp.\nNgày 2: Cao Hùng — Du thuyền Hồ Nhật Nguyệt — Miếu Văn Võ — Đài Trung | Sáng (07:30 - 11:30): Di chuyển đi Nam Đầu, lên du thuyền ngắm cảnh Hồ Nhật Nguyệt và viếng Miếu Văn Võ. Trưa (12:00 - 13:30): Ăn trưa đặc sản cá Tổng Thống. Chiều (14:30 - 17:30): Tham quan đồi trà Ô Long Alishan và về Đài Trung nhận phòng. Tối (18:30 - 21:30): Dạo Chợ đêm Phùng Giáp lớn nhất Đài Trung.\nNgày 3: Đài Trung — Đài Bắc — Lớp học làm bánh dứa — Tây Môn Đinh | Sáng (07:30 - 11:30): Khởi hành về thủ đô Đài Bắc, tham gia lớp tự tay làm bánh dứa truyền thống. Trưa (12:00 - 13:30): Ăn trưa mì bò Đài Loan. Chiều (14:30 - 18:00): Tham quan Đài tưởng niệm Tưởng Giới Thạch và chụp ảnh Tháp Taipei 101. Tối (18:30 - 21:30): Thỏa sức mua sắm & uống trà sữa tại phố đi bộ Tây Môn Đinh.\nNgày 4: Công viên Địa chất Dã Liễu — Thả đèn Thập Phần — Phố cổ Cửu Phần | Sáng (07:30 - 11:30): Tham quan Công viên Địa chất Dã Liễu (Yehliu) với tảng đá Đầu Nữ Hoàng. Trưa (12:00 - 13:30): Ăn trưa hải sản. Chiều (14:00 - 18:00): Thả đèn trời tại Phố cổ Thập Phần và ngắm hoàng hôn tại Phố cổ Cửu Phần. Tối (19:00 - 21:00): Ăn tối lẩu Mala Đài Loan.\nNgày 5: Đài Bắc — Sân bay Đào Viên — Về Việt Nam | Sáng (07:30 - 11:00): Trả phòng, tự do mua sắm miễn thuế rồi ra sân bay Đào Viên bay về Việt Nam.',
+      basePrice: '13490000.00',
+      durationDays: 5,
+      maxAdvanceBookingDays: 90,
+      departureLocation: 'TP. Hồ Chí Minh',
+      destination: 'Đài Bắc - Đài Trung - Cao Hùng',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-tam-linh-le-hoi',
+      title: 'Yên Tử — Chùa Ba Vàng — Thiền Viện Trúc Lâm 2N1Đ',
+      slug: 'yen-tu-chua-ba-vang-2n1d',
+      description: `Hành trình hành hương thanh tịnh 2 ngày 1 đêm về Đất Tổ Thiền phái Trúc Lâm Yên Tử — đi cáp treo xuyên mây lên Chùa Đồng ở độ cao 1.068m, nghỉ dưỡng tại Làng Nương Yên Tử và chiêm bái Chùa Ba Vàng uy nghiêm.
+
+Điểm nhấn nổi bật:
+• Chinh phục đỉnh thiêng Chùa Đồng Yên Tử bằng hệ thống cáp treo hiện đại qua Chùa Hoa Yên, Tượng Phật Hoàng Trần Nhân Tông.
+• Nghỉ dưỡng 1 đêm tại Làng Nương Yên Tử kiến trúc cung đình cổ, tham gia đêm hội làng và ngâm chân thảo dược.
+• Chiêm bái Chùa Ba Vàng — ngôi chùa có tòa chính điện trên núi lớn nhất Việt Nam.`,
+      itinerary:
+        'Ngày 1: Hà Nội — Chùa Ba Vàng — Làng Nương Yên Tử | Sáng (07:30 - 11:30): Xe đón đoàn tại Hà Nội đi Uông Bí (Quảng Ninh), chiêm bái Chùa Ba Vàng. Trưa (12:00 - 13:30): Dùng bữa trưa thực đơn chay/mặn thanh đạm. Chiều (14:30 - 17:30): Nhận phòng tại Làng Nương Yên Tử, tham quan Thiền Viện Trúc Lâm Yên Tử và tự do trải nghiệm ngâm chân thảo dược. Tối (18:30 - 21:00): Ăn tối cơm quê và tham gia đêm hội làng truyền thống.\nNgày 2: Cáp treo Yên Tử — Chùa Hoa Yên — Đỉnh Chùa Đồng — Về Hà Nội | Sáng (07:00 - 11:30): Ăn sáng, đi cáp treo lên Chùa Hoa Yên, tiếp tục chặng 2 lên chiêm bái Tượng Phật Hoàng và Đỉnh Chùa Đồng 1.068m săn mây. Trưa (12:00 - 13:30): Xuống núi ăn trưa đặc sản măng trúc Yên Tử & rượu mơ. Chiều (14:00 - 17:30): Lên xe trở về Hà Nội, kết thúc hành trình hành hương.',
+      basePrice: '2090000.00',
+      durationDays: 2,
+      maxAdvanceBookingDays: 45,
+      departureLocation: 'Hà Nội',
+      destination: 'Yên Tử (Quảng Ninh)',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-trekking-trai-nghiem',
+      title: 'Trekking Tà Năng — Phan Dũng — Cung Đường Đẹp Nhất Việt Nam 2N1Đ',
+      slug: 'trekking-ta-nang-phan-dung-2n1d',
+      description: `Thử thách bản thân trên cung đường trekking đẹp nhất Việt Nam (32km xuyên 3 tỉnh Lâm Đồng – Ninh Thuận – Bình Thuận): băng qua rừng thông cao nguyên xanh mướt, chinh phục những triền đồi cỏ trải dài bất tận và cắm trại săn mây ngắm sao đêm trên Đồi Lính.
+
+Điểm nhấn nổi bật:
+• Trọn gói Porter khuân đồ chung, lều trại 2 lớp chống mưa, túi ngủ, gậy trekking, đồ sơ cứu y tế và HDV chuyên tuyến tỉ lệ 1:5.
+• Check-in Cột mốc 3 tỉnh, Đồi Lính ngắm hoàng hôn & bình minh săn mây rực rỡ trên độ cao 1.100m.
+• Tiệc BBQ thịt nướng, gà nướng, cháo nóng giữa núi rừng cùng cà phê pha phin sáng sớm.`,
+      itinerary:
+        'Ngày 1: Tà Năng (Đức Trọng) — Cột mốc 3 tỉnh — Cắm trại Đồi Lính (15km) | Sáng (06:30 - 11:30): Tập trung tại điểm xuất phát xã Tà Năng, ăn sáng, nhận gậy trekking và bắt đầu hành trình băng qua rừng thông & đồi cỏ. Trưa (12:00 - 13:30): Nghỉ trưa ăn cơm nắm/bánh mì tiếp năng lượng giữa rừng. Chiều (13:30 - 17:00): Chinh phục Cột mốc 3 tỉnh và hạ trại tại Đồi Lính đón hoàng hôn tuyệt đẹp. Tối (18:00 - 21:30): Tiệc BBQ nướng than hoa, quây quần lửa trại ngắm bầu trời đầy sao.\nNgày 2: Săn mây Đồi Lính — Đồi Cỏ Cháy — Xã Phan Dũng — Về TP.HCM (17km) | Sáng (05:30 - 11:30): Đón bình minh săn mây, thưởng thức cà phê & bữa sáng nóng, sau đó hạ độ cao qua các đồi cỏ trải dài hướng về Phan Dũng. Trưa (12:00 - 13:30): Dừng chân bên suối ăn trưa và nghỉ ngơi. Chiều (13:30 - 16:30): Hoàn thành cung đường bằng xe ôm địa hình ra xã Phan Dũng, tắm rửa, ăn tiệc mừng hoàn thành rồi lên xe giường nằm về lại TP.HCM.',
+      basePrice: '3490000.00',
+      durationDays: 2,
+      maxAdvanceBookingDays: 60,
+      departureLocation: 'TP. Hồ Chí Minh',
+      destination: 'Tà Năng - Phan Dũng',
+      status: TourStatus.PUBLISHED,
+    },
   ];
 
   const dayMs = 24 * 60 * 60 * 1000;
