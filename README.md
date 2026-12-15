@@ -156,49 +156,117 @@ nodejs-naitei16_tour-booking-system/
 
 ---
 
-## 6. Hướng dẫn cài đặt & chạy dự án
+## 6. Hướng dẫn cài đặt & cách chạy dự án
 
-### Cách 1: Chạy Local (Backend + Frontend)
+### Yêu cầu môi trường
+- **Node.js:** phiên bản `>= 20` (khuyến nghị **Node 22 LTS**) và `npm`
+- **Database & Cache:** **MySQL 8.0 / MariaDB** và **Redis 7** (chạy qua **Docker Desktop** hoặc cài trực tiếp trên máy)
 
-1. **Clone repo:**
-   ```bash
-   git clone https://github.com/awesome-academy/nodejs-naitei16_tour-booking-system.git
-   cd nodejs-naitei16_tour-booking-system
-   ```
-2. **Bật MySQL & Redis (qua Docker hoặc service local):**
-   ```bash
-   docker compose up -d mysql redis
-   ```
-3. **Cài đặt & khởi chạy Backend (Terminal 1 — port `3000`):**
-   ```bash
-   cd backend
-   cp .env.example .env
-   npm install
-   npm run migration:run
-   npm run seed
-   npm run start:dev
-   ```
-   - **Swagger UI:** `http://localhost:3000/api/docs`
-   - **Health Check:** `http://localhost:3000/api/v1/health`
-4. **Cài đặt & khởi chạy Frontend (Terminal 2 — port `5173`):**
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   ```
-   - **Web App:** `http://localhost:5173` (Vite tự proxy `/api` và `/uploads` sang `http://localhost:3000`).
+---
+
+### Cách 1: Chạy Local đầy đủ (Backend + Frontend)
+
+#### Bước 1: Clone repository
+```bash
+git clone https://github.com/awesome-academy/nodejs-naitei16_tour-booking-system.git
+cd nodejs-naitei16_tour-booking-system
+```
+
+#### Bước 2: Khởi động MySQL & Redis
+- **Nếu dùng Docker (khuyên dùng):**
+  ```bash
+  docker compose up -d mysql redis
+  ```
+- **Nếu dùng MySQL/MariaDB & Redis cài trực tiếp trên máy (XAMPP, Laragon, WSL...):**
+  - Bật service MySQL/MariaDB và Redis.
+  - Tạo sẵn database rỗng tên `tour_booking`:
+    ```sql
+    CREATE DATABASE IF NOT EXISTS tour_booking CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    ```
+
+#### Bước 3: Cấu hình biến môi trường `backend/.env`
+- **macOS / Linux / Git Bash:**
+  ```bash
+  cp backend/.env.example backend/.env
+  ```
+- **Windows PowerShell:**
+  ```powershell
+  Copy-Item backend\.env.example backend\.env
+  ```
+Mở file `backend/.env` và kiểm tra các thông số khớp với máy của bạn:
+```env
+PORT=3000
+API_PREFIX=api/v1
+
+DB_HOST=127.0.0.1
+DB_PORT=3306          # Đổi thành 3307 nếu dùng MariaDB/XAMPP port khác
+DB_USERNAME=root
+DB_PASSWORD=rootpassword
+DB_DATABASE=tour_booking
+
+REDIS_HOST=127.0.0.1
+REDIS_PORT=6379
+
+# (Tùy chọn) Cấu hình Gmail App Password để gửi email kích hoạt & mã OTP quên mật khẩu thật
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USER=your_email@gmail.com
+MAIL_PASS=your_gmail_app_password
+MAIL_FROM="Tour Booking System <your_email@gmail.com>"
+```
+*(Nếu chưa cấu hình SMTP thật, hệ thống vẫn chạy bình thường — email sẽ được log/fallback an toàn không làm crash app.)*
+
+#### Bước 4: Khởi chạy Backend — Terminal 1 (Port `3000`)
+```bash
+cd backend
+npm install
+npm run migration:run   # Tạo đủ 12 bảng CSDL & ràng buộc khóa ngoại
+npm run seed            # Nạp sẵn Admin, User, 3 Danh mục, 3 Tour chi tiết, 6 Đợt khởi hành & 2 Voucher
+npm run start:dev       # Chạy server chế độ development (watch mode)
+```
+Khi thấy log `Application is running on: http://localhost:3000/api/v1` là Backend đã sẵn sàng:
+- **API Base URL:** `http://localhost:3000/api/v1`
+- **Swagger UI (tài liệu & test API trực tiếp):** `http://localhost:3000/api/docs`
+- **Health Check (MySQL + Redis):** `http://localhost:3000/api/v1/health`
+
+#### Bước 5: Khởi chạy Frontend — Terminal 2 (Port `5173`)
+Mở **một terminal mới** tại thư mục gốc repo:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Truy cập ứng dụng tại **`http://localhost:5173`** *(Vite đã cấu hình proxy tự động chuyển `/api` và `/uploads` về Backend `http://localhost:3000`)*.
+
+---
 
 ### Cách 2: Chạy Backend trọn gói bằng Docker Compose
 ```bash
 docker compose up --build -d
 ```
-*(Container API tự động build từ `./backend`, chạy `migration:run` trước khi start `dist/main` và có sẵn Docker Healthcheck.)*
+- Container `api` tự động build từ `./backend`, tự chạy `npm run migration:run` trước khi khởi động `dist/main`, kết nối tới `mysql` & `redis` kèm Docker Healthcheck.
+- Nạp dữ liệu mẫu vào container (chạy 1 lần):
+  ```bash
+  docker compose exec api npm run seed
+  ```
+- Xem log realtime: `docker compose logs -f api`
+- Dừng toàn bộ container: `docker compose down`
 
-### Tài khoản & Voucher mẫu (sau `npm run seed`)
-- **Admin:** `admin@tourbooking.local` / `Password123!`
-- **User:** `user@tourbooking.local` / `Password123!`
-- **Vouchers:** `WELCOME10` (giảm 10%, tối đa 500.000đ, đơn từ 2tr), `GIAM300K` (giảm 300.000đ, đơn từ 3tr)
-- **Tours mẫu:** Phú Quốc 3N2Đ (`maxAdvanceBookingDays = 60`), Sapa Fansipan 3N2Đ (`30`), Đà Nẵng – Hội An – Huế 4N3Đ (`90`)
+---
+
+### Tài khoản & Dữ liệu mẫu (sau khi chạy `npm run seed`)
+| Loại | Thông tin đăng nhập / Mã |
+| :--- | :--- |
+| **Quản trị viên (Admin)** | `admin@tourbooking.local` / `Password123!` |
+| **Khách hàng (User)** | `user@tourbooking.local` / `Password123!` |
+| **Voucher giảm %** | `WELCOME10` (giảm 10%, tối đa 500.000đ, đơn từ 2.000.000đ) |
+| **Voucher giảm thẳng** | `GIAM300K` (giảm 300.000đ, đơn từ 3.000.000đ) |
+| **Tour mẫu có sẵn** | Phú Quốc 3N2Đ (`maxAdvanceBookingDays = 60`), Sapa – Fansipan 3N2Đ (`30`), Di sản Đà Nẵng – Hội An – Huế 4N3Đ (`90`) |
+
+### Xử lý nhanh lỗi thường gặp
+- **`Unable to connect to the database (ECONNREFUSED)`:** MySQL/MariaDB chưa bật hoặc `DB_PORT` trong `backend/.env` chưa khớp với port MySQL đang chạy trên máy.
+- **`Redis connection error`:** Chưa bật Redis (`docker compose up -d redis` hoặc bật `redis-server` trong WSL/local).
+- **Frontend không tải được tour / lỗi mạng:** Đảm bảo Terminal 1 (`backend`) đang chạy ở port `3000` trước khi thao tác trên `http://localhost:5173`.
 
 ---
 
