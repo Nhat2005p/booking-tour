@@ -95,3 +95,27 @@ export class MockWebhookDto {
   @MaxLength(120)
   transactionRef: string;
 }
+
+export class SimulateGatewayPaymentDto {
+  @ApiProperty({ enum: [PaymentType.DEPOSIT, PaymentType.FINAL_PAYMENT, PaymentType.FULL_PAYMENT] })
+  @IsEnum(PaymentType)
+  paymentType: PaymentType;
+
+  @ApiProperty({ example: 1500000 })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  amount: number;
+
+  @ApiPropertyOptional({ example: 'VNPAY', enum: ['VNPAY', 'MOMO'] })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  provider?: string;
+
+  @ApiPropertyOptional({ example: 'idem-gw-001' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  idempotencyKey?: string;
+}

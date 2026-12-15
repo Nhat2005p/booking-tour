@@ -540,6 +540,66 @@ export class PaymentsService {
     });
 
     await this.notifyPaymentSuccess(result.booking, result.user);
+    this.notificationsGateway?.notifyUser(Number(result.booking.userId), {
+      type: 'PAYMENT_VERIFIED',
+      title: 'Thanh toán qua cổng thành công',
+      message: `Giao dịch ${result.payment.paymentCode} (${Number(result.payment.amount).toLocaleString('vi-VN')}đ) cho đơn ${result.booking.bookingCode} đã được xác nhận tự động.`,
+      bookingId: Number(result.booking.id),
+      bookingCode: result.booking.bookingCode,
+    });
+    this.notificationsGateway?.notifyAdmins({
+      type: 'PAYMENT_VERIFIED',
+      title: 'Thanh toán cổng tự động (Webhook)',
+      message: `Đơn ${result.booking.bookingCode} vừa thanh toán ${Number(result.payment.amount).toLocaleString('vi-VN')}đ qua cổng thanh toán (Mã GD: ${result.payment.transactionRef}).`,
+      bookingId: Number(result.booking.id),
+      bookingCode: result.booking.bookingCode,
+    });
     return { payment: result.payment, booking: result.booking };
+  }
+
+  async simulateGatewayPayment(
+    userId: number,
+    bookingId: number,
+    payload: {
+      paymentType: PaymentType;
+      amount: number;
+      provider?: string;
+      idempotencyKey?: string;
+    },
+  ) {
+    const booking = await this.bookingRepository.findOne({ where: { id: bookingId } });
+    if (!booking) {
+      throw new NotFoundException({
+        errorCode: 'BOOKING_NOT_FOUND',
+        message: 'Không tìm thấy đơn đặt tour',
+      });
+    }
+    if (Number(booking.userId) !== Number(userId)) {
+      throw new ForbiddenException({
+        errorCode: 'FORBIDDEN_BOOKING_ACCESS',
+        message: 'Bạn không có quyền thanh toán cho đơn đặt tour này',
+      });
+    }
+
+    const providerPrefix = (payload.provider || 'VNPAY').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const webhookDto: MockWebhookDto = {
+      bookingCode: booking.bookingCode,
+      paymentType: payload.paymentType,
+      amount: payload.amount,
+      idempotencyKey:
+        payload.idempotencyKey || `GW-${booking.bookingCode}-${payload.paymentType}-${Date.now()}`,
+      transactionRef: `${providerPrefix}-${Date.now().toString(36).toUpperCase()}`,
+    };
+
+    const secret = this.configService.get<string>(
+      'PAYMENT_WEBHOOK_SECRET',
+      'change_me_hmac_webhook_secret',
+    );
+    const signature = crypto
+      .createHmac('sha256', secret)
+      .update(JSON.stringify(webhookDto))
+      .digest('hex');
+
+    return this.handleMockWebhook(signature, webhookDto);
   }
 }

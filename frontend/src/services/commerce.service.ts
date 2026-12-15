@@ -198,6 +198,21 @@ export const paymentsService = {
     return data;
   },
 
+  async payViaMockGateway(
+    bookingId: number,
+    payload: {
+      paymentType: Exclude<PaymentType, 'REFUND'>;
+      amount: number;
+      provider?: 'VNPAY' | 'MOMO';
+    },
+  ): Promise<{ payment: Payment; booking: Booking }> {
+    const { data } = await apiClient.post<{ payment: Payment; booking: Booking }>(
+      `/bookings/${bookingId}/payments/mock-gateway`,
+      payload,
+    );
+    return data;
+  },
+
   async listForBooking(bookingId: number): Promise<Payment[]> {
     const { data } = await apiClient.get<Payment[]>(`/bookings/${bookingId}/payments`);
     return data;

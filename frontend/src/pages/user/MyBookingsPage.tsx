@@ -1,11 +1,15 @@
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   CreditCard,
   Download,
   Info,
+  QrCode,
   Receipt,
+  ShieldCheck,
   Star,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -70,8 +74,16 @@ export const MyBookingsPage: React.FC = () => {
   const [payModalBooking, setPayModalBooking] = useState<Booking | null>(null);
   const [paymentType, setPaymentType] = useState<Exclude<PaymentType, 'REFUND'>>('DEPOSIT');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('BANK_TRANSFER');
+  const [gatewayProvider, setGatewayProvider] = useState<'VNPAY' | 'MOMO'>('VNPAY');
+  const [copiedField, setCopiedField] = useState<string | null>(null);
   const [transactionRef, setTransactionRef] = useState('');
   const [paymentNote, setPaymentNote] = useState('');
+
+  const handleCopyText = (key: string, value: string) => {
+    void navigator.clipboard.writeText(value);
+    setCopiedField(key);
+    setTimeout(() => setCopiedField(null), 1800);
+  };
   const [submitting, setSubmitting] = useState(false);
 
   // Cancel modal state
@@ -149,18 +161,31 @@ export const MyBookingsPage: React.FC = () => {
     setFeedback(null);
     try {
       const amount = computedPayAmount(payModalBooking, paymentType);
-      await paymentsService.createForBooking(Number(payModalBooking.id), {
-        paymentType,
-        paymentMethod,
-        amount,
-        transactionRef: transactionRef.trim() || undefined,
-        note: paymentNote.trim() || undefined,
-      });
-      setPayModalBooking(null);
-      setFeedback({
-        type: 'success',
-        text: 'Đã gửi yêu cầu thanh toán thành công! Giao dịch đang chờ Quản trị viên xác nhận.',
-      });
+      if (paymentMethod === 'MOCK_GATEWAY') {
+        const res = await paymentsService.payViaMockGateway(Number(payModalBooking.id), {
+          paymentType,
+          amount,
+          provider: gatewayProvider,
+        });
+        setPayModalBooking(null);
+        setFeedback({
+          type: 'success',
+          text: `Thanh toán qua cổng ${gatewayProvider} thành công (Mã GD: ${res.payment.transactionRef})! Đơn ${res.booking.bookingCode} đã tự động xác nhận qua Webhook HMAC-SHA256.`,
+        });
+      } else {
+        await paymentsService.createForBooking(Number(payModalBooking.id), {
+          paymentType,
+          paymentMethod,
+          amount,
+          transactionRef: transactionRef.trim() || undefined,
+          note: paymentNote.trim() || undefined,
+        });
+        setPayModalBooking(null);
+        setFeedback({
+          type: 'success',
+          text: 'Đã gửi yêu cầu thanh toán thành công! Giao dịch đang chờ Quản trị viên xác nhận.',
+        });
+      }
       await loadBookings();
     } catch (err) {
       setFeedback({ type: 'error', text: getErrorMessage(err) });
@@ -652,35 +677,135 @@ export const MyBookingsPage: React.FC = () => {
                 onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
                 className="input-base"
               >
-                <option value="BANK_TRANSFER">Chuyển khoản ngân hàng</option>
-                <option value="MOCK_GATEWAY">Cổng thanh toán</option>
+                <option value="BANK_TRANSFER">Chuyển khoản ngân hàng (VietQR)</option>
+                <option value="MOCK_GATEWAY">Cổng thanh toán VNPay / MoMo (Tự động duyệt)</option>
                 <option value="CASH">Tiền mặt tại văn phòng</option>
               </select>
             </div>
 
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">
-                Mã tham chiếu giao dịch (không bắt buộc)
-              </label>
-              <input
-                type="text"
-                value={transactionRef}
-                onChange={(e) => setTransactionRef(e.target.value)}
-                placeholder="VD: VCB-8841207"
-                className="input-base"
-              />
-            </div>
+            {paymentMethod === 'BANK_TRANSFER' && (
+              <div className="rounded-md border border-border bg-ivory p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-navy-900">
+                  <QrCode className="h-4 w-4 text-teal-800" />
+                  Quét mã VietQR chuyển khoản nhanh
+                </div>
+                <div className="mt-3 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+                  <img
+                    src={`https://img.vietqr.io/image/MB-0901234567-compact2.png?amount=${Math.round(
+                      computedPayAmount(payModalBooking, paymentType),
+                    )}&addInfo=${encodeURIComponent(`TT ${payModalBooking.bookingCode}`)}&accountName=${encodeURIComponent('TOUR BOOKING SYSTEM')}`}
+                    alt="Mã VietQR chuyển khoản"
+                    className="h-44 w-44 rounded-md border border-border bg-white object-contain p-1"
+                  />
+                  <div className="flex-1 space-y-2 text-xs">
+                    <div>
+                      <p className="text-muted">Ngân hàng</p>
+                      <p className="font-semibold text-navy-900">MB Bank (Quân Đội)</p>
+                    </div>
+                    <div>
+                      <p className="text-muted">Chủ tài khoản</p>
+                      <p className="font-semibold text-navy-900">TOUR BOOKING SYSTEM</p>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 rounded border border-border bg-white px-2.5 py-1.5">
+                      <div>
+                        <p className="text-[11px] text-muted">Số tài khoản</p>
+                        <p className="tabular font-semibold text-navy-900">0901234567</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText('stk', '0901234567')}
+                        className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-teal-800 hover:bg-ivory"
+                      >
+                        {copiedField === 'stk' ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        {copiedField === 'stk' ? 'Đã chép' : 'Chép'}
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 rounded border border-border bg-white px-2.5 py-1.5">
+                      <div className="min-w-0">
+                        <p className="text-[11px] text-muted">Nội dung chuyển khoản</p>
+                        <p className="tabular truncate font-semibold text-navy-900">
+                          TT {payModalBooking.bookingCode}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText('nd', `TT ${payModalBooking.bookingCode}`)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-teal-800 hover:bg-ivory"
+                      >
+                        {copiedField === 'nd' ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        {copiedField === 'nd' ? 'Đã chép' : 'Chép'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Ghi chú</label>
-              <input
-                type="text"
-                value={paymentNote}
-                onChange={(e) => setPaymentNote(e.target.value)}
-                placeholder="Nội dung chuyển khoản..."
-                className="input-base"
-              />
-            </div>
+            {paymentMethod === 'MOCK_GATEWAY' && (
+              <div className="space-y-3 rounded-md border border-teal-500 bg-teal-100/50 p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-teal-800">
+                  <ShieldCheck className="h-4 w-4" />
+                  Cổng thanh toán tức thì (Xác thực HMAC-SHA256 & Idempotency Key)
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(['VNPAY', 'MOMO'] as const).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setGatewayProvider(p)}
+                      className={`rounded-md border px-3 py-2 text-xs font-semibold transition-colors ${
+                        gatewayProvider === p
+                          ? 'border-navy-900 bg-navy-900 text-ivory'
+                          : 'border-border bg-white text-navy-900 hover:bg-ivory'
+                      }`}
+                    >
+                      {p === 'VNPAY' ? 'VNPay QR / ATM' : 'Ví điện tử MoMo'}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs leading-relaxed text-navy-900">
+                  Bấm xác nhận để giả lập thanh toán thành công qua <strong>{gatewayProvider}</strong>.
+                  Hệ thống sẽ tự ký chữ ký <code>HMAC-SHA256</code> và xử lý qua Webhook để cập nhật
+                  trạng thái đơn ngay lập tức (không cần Admin duyệt tay).
+                </p>
+              </div>
+            )}
+
+            {paymentMethod !== 'MOCK_GATEWAY' && (
+              <>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                    Mã tham chiếu giao dịch (không bắt buộc)
+                  </label>
+                  <input
+                    type="text"
+                    value={transactionRef}
+                    onChange={(e) => setTransactionRef(e.target.value)}
+                    placeholder="VD: VCB-8841207"
+                    className="input-base"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">Ghi chú</label>
+                  <input
+                    type="text"
+                    value={paymentNote}
+                    onChange={(e) => setPaymentNote(e.target.value)}
+                    placeholder="Nội dung chuyển khoản..."
+                    className="input-base"
+                  />
+                </div>
+              </>
+            )}
 
             <div className="flex justify-end gap-2.5 pt-2">
               <button
@@ -691,7 +816,11 @@ export const MyBookingsPage: React.FC = () => {
                 Đóng
               </button>
               <button type="submit" disabled={submitting} className="btn-cta">
-                {submitting ? 'Đang gửi...' : 'Gửi xác nhận thanh toán'}
+                {submitting
+                  ? 'Đang xử lý...'
+                  : paymentMethod === 'MOCK_GATEWAY'
+                    ? `Thanh toán ngay qua ${gatewayProvider}`
+                    : 'Gửi xác nhận thanh toán'}
               </button>
             </div>
           </form>

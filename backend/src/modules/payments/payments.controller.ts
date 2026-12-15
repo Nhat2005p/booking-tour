@@ -24,7 +24,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser, Public } from '../../common/decorators/auth.decorators';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto';
-import { CreatePaymentDto, MockWebhookDto } from './dto/payments.dto';
+import { CreatePaymentDto, MockWebhookDto, SimulateGatewayPaymentDto } from './dto/payments.dto';
 import { PaymentsService } from './payments.service';
 
 @ApiTags('Payments')
@@ -70,6 +70,29 @@ export class PaymentsController {
   @ApiNotFoundResponse({ description: 'Không tìm thấy đơn đặt tour', type: ErrorResponseDto })
   findByBooking(@CurrentUser('id') userId: number, @Param('id', ParseIntPipe) bookingId: number) {
     return this.paymentsService.findByBookingForUser(userId, bookingId);
+  }
+
+  @Post('bookings/:id/payments/mock-gateway')
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Thanh toán tức thì qua Cổng thanh toán giả lập (VNPay/MoMo) — tự ký & xác thực Webhook HMAC-SHA256',
+  })
+  @ApiParam({ name: 'id', example: 1, description: 'ID đơn đặt tour' })
+  @ApiOkResponse({
+    description: 'Thanh toán thành công, tự động cập nhật trạng thái đơn DEPOSITED / PAID',
+  })
+  @ApiForbiddenResponse({
+    description: 'Không phải chủ sở hữu đơn đặt tour',
+    type: ErrorResponseDto,
+  })
+  simulateGatewayPayment(
+    @CurrentUser('id') userId: number,
+    @Param('id', ParseIntPipe) bookingId: number,
+    @Body() dto: SimulateGatewayPaymentDto,
+  ) {
+    return this.paymentsService.simulateGatewayPayment(userId, bookingId, dto);
   }
 
   @Public()
