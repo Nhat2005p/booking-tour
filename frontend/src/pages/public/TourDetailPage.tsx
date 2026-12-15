@@ -196,12 +196,27 @@ export const TourDetailPage: React.FC = () => {
 
   const itineraryDays = useMemo(() => {
     if (!tour?.itinerary) return [];
-    const lines = tour.itinerary
+    const normalized = tour.itinerary
+      .replace(/\r\n/g, '\n')
+      // Split inline "Ngày 2:" / "Day 2:" even if typed on the same line
+      .replace(/(?<!^|\n)\s+(?=(?:Ngày|Day)\s+\d+\s*[:–-])/gi, '\n');
+    const lines = normalized
       .split(/\n+/)
       .map((l) => l.trim())
       .filter(Boolean);
     return lines.length > 0 ? lines : [tour.itinerary];
   }, [tour?.itinerary]);
+
+  // Open all days by default so user sees full day-by-day schedule clearly
+  useEffect(() => {
+    if (itineraryDays.length > 0) {
+      const initial: Record<number, boolean> = {};
+      itineraryDays.forEach((_, idx) => {
+        initial[idx] = true;
+      });
+      setOpenDays(initial);
+    }
+  }, [itineraryDays]);
 
   const handleApplyVoucher = async () => {
     setVoucherErr('');
@@ -605,7 +620,7 @@ export const TourDetailPage: React.FC = () => {
                 </button>
               )}
             </div>
-            <div className="mt-4 divide-y divide-border rounded-md border border-border">
+            <div className="mt-4 space-y-3">
               {itineraryDays.map((line, index) => {
                 const isOpen = !!openDays[index];
                 const [titlePart, ...detailParts] = line.split('|');
@@ -624,21 +639,45 @@ export const TourDetailPage: React.FC = () => {
                     ? colonRest.join(':').trim()
                     : line;
 
+                // Exact calendar date for this day based on selected schedule
+                let exactDateLabel = '';
+                if (selectedSchedule?.startDate) {
+                  const baseDate = new Date(selectedSchedule.startDate);
+                  if (!Number.isNaN(baseDate.getTime())) {
+                    const dayDate = new Date(baseDate.getTime() + index * 24 * 60 * 60 * 1000);
+                    exactDateLabel = formatDate(dayDate.toISOString());
+                  }
+                }
+
                 const timeBlocks = dayBody
-                  .split(/(?=\b(?:Sáng|Trưa|Chiều|Tối):)/g)
+                  .split(/(?=\b(?:Sáng|Trưa|Chiều|Tối)(?:\s*\([^)]*\))?\s*:)/g)
                   .map((s) => s.trim())
                   .filter(Boolean);
 
                 return (
-                  <div key={index} className="bg-white">
+                  <div
+                    key={index}
+                    className="overflow-hidden rounded-md border border-border bg-white"
+                  >
                     <button
                       type="button"
                       onClick={() => setOpenDays((prev) => ({ ...prev, [index]: !prev[index] }))}
                       className="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left hover:bg-ivory/60"
                     >
-                      <span className="font-heading text-sm font-semibold text-navy-900">
-                        {dayTitle}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span className="inline-flex h-6 items-center rounded bg-navy-900 px-2 text-xs font-semibold text-ivory">
+                          Ngày {index + 1}
+                        </span>
+                        {exactDateLabel && (
+                          <span className="tabular inline-flex items-center gap-1 rounded bg-teal-100 px-2 py-0.5 text-xs font-medium text-teal-800">
+                            <Calendar className="h-3 w-3" />
+                            {exactDateLabel}
+                          </span>
+                        )}
+                        <span className="font-heading text-sm font-semibold text-navy-900">
+                          {dayTitle.replace(/^Ngày\s+\d+\s*[:–-]?\s*/i, '') || dayTitle}
+                        </span>
+                      </div>
                       {isOpen ? (
                         <ChevronUp className="h-4 w-4 shrink-0 text-navy-900" />
                       ) : (
@@ -646,17 +685,27 @@ export const TourDetailPage: React.FC = () => {
                       )}
                     </button>
                     {isOpen && (
-                      <div className="space-y-2 border-t border-border bg-ivory px-4 py-3.5 text-sm leading-relaxed text-body">
+                      <div className="border-t border-border bg-ivory px-4 py-4 text-sm leading-relaxed text-body">
                         {timeBlocks.length > 1 ? (
-                          timeBlocks.map((block, bIdx) => {
-                            const [label, ...content] = block.split(':');
-                            return (
-                              <p key={bIdx}>
-                                <strong className="text-navy-900">{label}:</strong>{' '}
-                                {content.join(':').trim()}
-                              </p>
-                            );
-                          })
+                          <div className="space-y-3 border-l-2 border-navy-900/20 pl-4">
+                            {timeBlocks.map((block, bIdx) => {
+                              const colonIdx = block.indexOf(':');
+                              const label = colonIdx > -1 ? block.slice(0, colonIdx).trim() : '';
+                              const content =
+                                colonIdx > -1 ? block.slice(colonIdx + 1).trim() : block;
+                              return (
+                                <div key={bIdx} className="relative">
+                                  <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-teal-600 ring-4 ring-ivory" />
+                                  {label && (
+                                    <span className="mb-0.5 inline-block rounded bg-white px-2 py-0.5 text-xs font-semibold text-navy-900 shadow-sm ring-1 ring-border">
+                                      {label}
+                                    </span>
+                                  )}
+                                  <p className="mt-1 text-sm text-body">{content}</p>
+                                </div>
+                              );
+                            })}
+                          </div>
                         ) : (
                           <p className="whitespace-pre-line">{dayBody}</p>
                         )}
