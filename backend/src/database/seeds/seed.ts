@@ -84,6 +84,30 @@ async function seed() {
       description:
         'Hải trình nghỉ dưỡng du thuyền 5 sao trên Vịnh Hạ Long, Vịnh Lan Hạ và di sản Ninh Bình.',
     },
+    {
+      name: 'Tour Nước Ngoài — Đông Nam Á',
+      slug: 'tour-dong-nam-a',
+      description:
+        'Khám phá thiên đường mua sắm và ẩm thực Đông Nam Á: Thái Lan, Singapore, Malaysia, Bali.',
+    },
+    {
+      name: 'Tour Nước Ngoài — Đông Bắc Á',
+      slug: 'tour-dong-bac-a',
+      description:
+        'Hành trình hiện đại kết hợp văn hóa truyền thống tại Nhật Bản, Hàn Quốc và Đài Loan.',
+    },
+    {
+      name: 'Tour Tâm Linh & Lễ Hội',
+      slug: 'tour-tam-linh-le-hoi',
+      description:
+        'Hành hương chiêm bái các danh lam thắng cảnh tâm linh nổi tiếng: Côn Đảo, Bái Đính – Tràng An, Yên Tử.',
+    },
+    {
+      name: 'Tour Trekking & Trải Nghiệm',
+      slug: 'tour-trekking-trai-nghiem',
+      description:
+        'Khám phá hang động kỳ vĩ Quảng Bình, trekking rừng nguyên sinh và trải nghiệm thiên nhiên mạo hiểm.',
+    },
   ];
 
   const categoriesBySlug = new Map<string, Category>();
@@ -276,6 +300,177 @@ Lịch trình thiết kế khoa học cho cả gia đình nhiều thế hệ, nh
       maxAdvanceBookingDays: 90,
       departureLocation: 'Hà Nội',
       destination: 'Vịnh Hạ Long',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-dong-nam-a',
+      title: 'Thái Lan Bangkok — Pattaya — Đảo San Hô 5N4Đ',
+      slug: 'thai-lan-bangkok-pattaya-5n4d',
+      description: `Hành trình quốc tế bán chạy nhất 5 ngày 4 đêm khám phá Xứ sở Chùa Vàng Thái Lan — kết hợp giữa thành phố biển sôi động Pattaya và thủ đô Bangkok rực rỡ sắc màu.
+
+Điểm nhấn nổi bật:
+• Cano cao tốc ra Đảo San Hô (Coral Island), thưởng thức Alcazar/Colosseum Show hoành tráng và tham quan Trân Bảo Phật Sơn (Khao Chee Chan).
+• Dạo thuyền trên sông Chao Phraya huyền thoại, viếng Chùa Thuyền Wat Yannawa, Chùa Phật Vàng và thưởng thức buffet 86 tầng tại Baiyoke Sky.
+• Tự do mua sắm thỏa thích tại IconSiam, Central World, Big C; trọn gói vé máy bay khứ hồi + khách sạn 4 sao tiêu chuẩn quốc tế.`,
+      itinerary:
+        'Ngày 1: TP.HCM — Bangkok — Pattaya | Sáng (08:30 - 11:30): Tập trung tại sân bay Tân Sơn Nhất làm thủ tục bay đi Bangkok. Trưa (12:00 - 13:30): Đến Bangkok, dùng bữa trưa tại sân bay và di chuyển về thành phố biển Pattaya. Chiều (14:30 - 17:30): Tham quan Chợ nổi 4 miền Pattaya và nhận phòng khách sạn 4 sao. Tối (18:30 - 21:30): Ăn tối BBQ hải sản, tự do dạo phố đi bộ Walking Street.\nNgày 2: Đảo San Hô Coral — Trân Bảo Phật Sơn — Alcazar Show | Sáng (07:30 - 11:30): Buffet sáng, lên cano cao tốc ra Đảo San Hô tắm biển và trải nghiệm dù kéo/lặn biển (tự túc). Trưa (11:30 - 13:30): Ăn trưa tại nhà hàng trung tâm. Chiều (14:30 - 17:30): Tham quan Trân Bảo Phật Sơn, Làng văn hóa Nong Nooch xem biểu diễn voi & múa truyền thống. Tối (18:30 - 21:00): Thưởng thức Alcazar Show đặc sắc và massage Thái cổ truyền.\nNgày 3: Pattaya — Bangkok — Buffet Baiyoke Sky 86 Tầng | Sáng (07:30 - 11:30): Trả phòng về Bangkok, ghé trung tâm đá quý và trại rắn Hoàng Gia. Trưa (12:00 - 14:00): Dùng buffet quốc tế tại tòa nhà Baiyoke Sky 86 tầng ngắm toàn cảnh Bangkok. Chiều (14:30 - 17:30): Viếng Phật Bốn Mặt linh thiêng và mua sắm tại Central World / Big C. Tối (18:30 - 21:30): Tự do khám phá ẩm thực đường phố Chinatown Yaowarat.\nNgày 4: Dạo thuyền Chao Phraya — Wat Arun — IconSiam | Sáng (07:30 - 11:30): Buffet sáng, dạo thuyền trên sông Chao Phraya, tham quan Chùa Thuyền Wat Yannawa và Chùa Bình Minh Wat Arun. Trưa (12:00 - 13:30): Ăn trưa lẩu Suki Thái. Chiều (14:30 - 18:00): Tự do mua sắm & xem nhạc nước tại siêu trung tâm thương mại IconSiam. Tối (18:30 - 21:00): Nghỉ đêm tại Bangkok.\nNgày 5: Chùa Phật Vàng — Tiễn sân bay về Việt Nam | Sáng (07:30 - 11:00): Buffet sáng, trả phòng và viếng Chùa Phật Vàng Wat Traimit. Trưa (11:30 - 15:00): Di chuyển ra sân bay Suvarnabhumi đáp chuyến bay về Việt Nam, kết thúc hành trình.',
+      basePrice: '7490000.00',
+      durationDays: 5,
+      maxAdvanceBookingDays: 90,
+      departureLocation: 'TP. Hồ Chí Minh',
+      destination: 'Bangkok - Pattaya (Thái Lan)',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-dong-nam-a',
+      title: 'Liên Tuyến Singapore — Malaysia 5N4Đ',
+      slug: 'singapore-malaysia-5n4d',
+      description: `Khám phá 2 quốc gia hiện đại bậc nhất Đông Nam Á chỉ trong 1 hành trình 5 ngày 4 đêm: từ Đảo quốc Sư Tử Singapore xanh – sạch – đẹp đến thủ đô Kuala Lumpur rực rỡ với Tháp Đôi Petronas và Cao nguyên Genting mây phủ.
+
+Điểm nhấn nổi bật:
+• Check-in công viên Merlion Park, Gardens by the Bay, thác nước trong nhà Jewel Changi và Đảo Sentosa.
+• Tham quan Phố cổ Malacca di sản UNESCO, Động Batu sắc màu, Cao nguyên Genting bằng cáp treo và Tháp Đôi Petronas.
+• Trọn gói vé máy bay khứ hồi, khách sạn 4 sao, xe đưa đón liên tuyến và HDV suốt hành trình từ Việt Nam.`,
+      itinerary:
+        'Ngày 1: TP.HCM — Singapore — Jewel Changi — Gardens by the Bay | Sáng (08:00 - 11:30): Bay thẳng đến sân bay Changi, check-in thác nước Rain Vortex tại Jewel Changi. Trưa (12:00 - 13:30): Ăn trưa cơm gà Hải Nam. Chiều (14:30 - 18:00): Tham quan Công viên Sư Tử Biển Merlion Park, Nhà hát Esplanade và Gardens by the Bay. Tối (19:00 - 21:30): Xem trình diễn ánh sáng Spectra Light Show bên vịnh Marina.\nNgày 2: Đảo Sentosa — Malacca (Malaysia) | Sáng (07:30 - 11:30): Buffet sáng, khám phá Đảo Sentosa, chụp ảnh biểu tượng Universal Studios. Trưa (12:00 - 13:30): Ăn trưa buffet BBQ Hàn Quốc. Chiều (14:00 - 18:30): Xuất cảnh sang Malaysia, di chuyển đến Phố cổ Malacca tham quan Quảng trường Hà Lan và Pháo đài A Famosa. Tối (19:00 - 21:00): Ăn tối đặc sản Nyonya và nghỉ đêm tại Malacca.\nNgày 3: Malacca — Putrajaya — Động Batu — Cao nguyên Genting | Sáng (07:30 - 11:30): Khởi hành đi Kuala Lumpur, dừng chân chụp ảnh Thành phố mới Putrajaya và Thánh đường Hồi giáo màu hồng. Trưa (12:00 - 13:30): Ăn trưa đặc sản Bak Kut Teh. Chiều (14:30 - 18:00): Tham quan Động Batu 272 bậc thang cầu vồng và đi cáp treo lên Cao nguyên Genting. Tối (18:30 - 21:00): Ăn tối và về Kuala Lumpur nghỉ đêm.\nNgày 4: Kuala Lumpur — Tháp Đôi Petronas — Mua sắm | Sáng (07:30 - 11:30): Tham quan Hoàng Cung Malaysia, Quảng trường Độc Lập và Chùa Thiên Hậu. Trưa (12:00 - 13:30): Ăn trưa nhà hàng địa phương. Chiều (14:30 - 18:00): Chụp ảnh Tháp Đôi Petronas và tự do mua sắm tại Suria KLCC / Bukit Bintang. Tối (18:30 - 21:00): Tự do khám phá phố ẩm thực Jalan Alor.\nNgày 5: Kuala Lumpur — Trở về Việt Nam | Sáng (07:30 - 11:00): Buffet sáng, trả phòng, mua sắm đặc sản socola & trà kéo Teh Tarik. Trưa (11:30 - 15:30): Ra sân bay KLIA làm thủ tục bay về TP.HCM, kết thúc hành trình.',
+      basePrice: '11990000.00',
+      durationDays: 5,
+      maxAdvanceBookingDays: 90,
+      departureLocation: 'TP. Hồ Chí Minh',
+      destination: 'Singapore - Malaysia',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-dong-bac-a',
+      title: 'Hàn Quốc Seoul — Đảo Nami — Everland 5N4Đ',
+      slug: 'han-quoc-seoul-nami-everland-5n4d',
+      description: `Hành trình 5 ngày 4 đêm đến Xứ sở Kim Chi Hàn Quốc — đắm mình trong khung cảnh lãng mạn của Đảo Nami, mặc Hanbok dạo Cung điện Gyeongbokgung, vui chơi thả ga tại công viên giải trí Everland và thưởng thức thịt nướng BBQ Hàn Quốc chuẩn vị.
+
+Điểm nhấn nổi bật:
+• Tham quan Đảo Nami thơ mộng, Tháp Namsan Seoul (khóa tình yêu) và Làng cổ Bukchon Hanok.
+• Trải nghiệm mặc trang phục Hanbok truyền thống, tự tay làm Kimchi và thưởng thức gà tần sâm, thịt nướng BBQ.
+• Vui chơi trọn gói tại Công viên giải trí Everland và thỏa sức mua sắm mỹ phẩm nội địa tại phố Myeongdong.`,
+      itinerary:
+        'Ngày 1: Hà Nội / TP.HCM — Sân bay Incheon (Nghỉ đêm trên máy bay) | Tối (21:00 - 23:30): Tập trung tại sân bay quốc tế làm thủ tục đáp chuyến bay đêm thẳng tới Seoul (Incheon), nghỉ đêm trên máy bay.\nNgày 2: Incheon — Đảo Nami — Tháp Namsan Seoul | Sáng (07:00 - 11:30): Hạ cánh Incheon, ăn sáng mì Udon và khởi hành tham quan Đảo Nami lãng mạn với hàng cây thủy sam thẳng tắp. Trưa (12:00 - 13:30): Thưởng thức đặc sản gà nướng Dakgalbi nổi tiếng Chuncheon. Chiều (14:30 - 17:30): Quay về Seoul tham quan Tháp Namsan và hàng rào ổ khóa tình yêu. Tối (18:30 - 21:00): Ăn tối lẩu Shabu Shabu và nhận phòng khách sạn 4 sao.\nNgày 3: Công viên Everland — Lớp học làm Kimchi & Mặc Hanbok | Sáng (07:30 - 11:30): Buffet sáng, trải nghiệm tự tay làm Kimchi và chụp ảnh cùng trang phục Hanbok truyền thống. Trưa (12:00 - 13:30): Ăn trưa thịt heo nướng BBQ Hàn Quốc. Chiều (14:00 - 18:00): Vui chơi không giới hạn tại Công viên giải trí Everland (Vườn thú Safari World, tàu lượn T-Express). Tối (19:00 - 21:30): Tự do dạo chợ đêm Myeongdong.\nNgày 4: Cung điện Gyeongbokgung — Làng cổ Bukchon — Suối Cheonggyecheon | Sáng (07:30 - 11:30): Tham quan Cung điện Hoàng gia Gyeongbokgung, Bảo tàng Dân gian Quốc gia và Nhà Xanh (bên ngoài). Trưa (12:00 - 13:30): Thưởng thức canh gà tần sâm bổ dưỡng. Chiều (14:30 - 18:00): Dạo Làng cổ Bukchon Hanok, suối nhân tạo Cheonggyecheon và mua sắm nhân sâm, mỹ phẩm nội địa. Tối (18:30 - 21:00): Ăn tối cá nướng Hàn Quốc.\nNgày 5: Thư viện Starfield — Sân bay Incheon — Về Việt Nam | Sáng (07:30 - 11:30): Trả phòng, check-in Thư viện khổng lồ Starfield COEX và siêu thị miễn thuế. Chiều (12:30 - 18:30): Ra sân bay Incheon bay về Việt Nam, kết thúc chuyến đi.',
+      basePrice: '14900000.00',
+      durationDays: 5,
+      maxAdvanceBookingDays: 90,
+      departureLocation: 'Hà Nội',
+      destination: 'Seoul - Nami (Hàn Quốc)',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-dong-bac-a',
+      title: 'Nhật Bản Cung Đường Vàng Tokyo — Phú Sĩ — Kyoto — Osaka 6N5Đ',
+      slug: 'nhat-ban-tokyo-phu-si-kyoto-osaka-6n5d',
+      description: `Hành trình đẳng cấp 6 ngày 5 đêm dọc theo "Cung Đường Vàng" biểu tượng của Nhật Bản: chiêm ngưỡng Núi Phú Sĩ hùng vĩ, trải nghiệm tàu siêu tốc Shinkansen 300km/h, tắm khoáng nóng Onsen truyền thống và khám phá cố đô Kyoto cùng thiên đường ẩm thực Osaka.
+
+Điểm nhấn nổi bật:
+• Khám phá trọn vẹn 4 thành phố biểu tượng: Tokyo (Chùa Asakusa, Shibuya), Núi Phú Sĩ & Làng cổ Oshino Hakkai, Cố đô Kyoto (Chùa Vàng Kinkakuji, Rừng tre Arashiyama) và Lâu đài Osaka.
+• Trải nghiệm 1 chặng tàu siêu tốc Shinkansen, 1 đêm mặc Yukata tắm khoáng nóng Onsen và thưởng thức bò Kobe / sushi băng chuyền.
+• Bao gồm hỗ trợ thủ tục visa trọn gói, vé máy bay khứ hồi và khách sạn 3–4 sao chuẩn Nhật Bản.`,
+      itinerary:
+        'Ngày 1: Việt Nam — Tokyo (Nghỉ đêm trên máy bay) | Tối (21:30 - 23:55): HDV đón đoàn tại sân bay quốc tế làm thủ tục đáp chuyến bay đến Tokyo (Narita/Haneda).\nNgày 2: Tokyo — Chùa Asakusa — Tokyo Skytree — Shibuya | Sáng (07:30 - 11:30): Hạ cánh Tokyo, tham quan Chùa cổ Asakusa Kannon, phố mua sắm Nakamise và chụp ảnh tháp Tokyo Skytree. Trưa (12:00 - 13:30): Ăn trưa set menu Nhật Bản. Chiều (14:30 - 18:00): Check-in ngã tư Shibuya sầm uất và tượng chú chó Hachiko. Tối (18:30 - 21:00): Ăn tối lẩu Sukiyaki và nhận phòng khách sạn Tokyo.\nNgày 3: Núi Phú Sĩ — Làng cổ Oshino Hakkai — Tắm Onsen | Sáng (07:30 - 11:30): Khởi hành đi biểu tượng Núi Phú Sĩ (lên Trạm 5 nếu thời tiết thuận lợi). Trưa (12:00 - 13:30): Ăn trưa đặc sản vùng Yamanashi. Chiều (14:30 - 17:30): Tham quan Làng cổ Oshino Hakkai với hồ nước tuyết tan trong vắt và mua sắm Gotemba Outlets. Tối (18:30 - 21:00): Ăn tối buffet chân cua tuyết và trải nghiệm tắm khoáng nóng Onsen.\nNgày 4: Tàu siêu tốc Shinkansen — Cố đô Kyoto — Chùa Vàng | Sáng (07:30 - 11:30): Trải nghiệm chặng tàu siêu tốc Shinkansen đến cố đô Kyoto. Trưa (12:00 - 13:30): Ăn trưa tại Kyoto. Chiều (14:00 - 17:30): Tham quan Chùa Vàng Kinkakuji, Rừng tre Arashiyama và Đền ngàn cổng đỏ Fushimi Inari. Tối (18:30 - 21:00): Di chuyển về Osaka nhận phòng khách sạn.\nNgày 5: Lâu đài Osaka — Khu phố Dotonbori — Thưởng thức Bò Kobe | Sáng (07:30 - 11:30): Chụp ảnh bên ngoài Lâu đài Osaka cổ kính và tham quan công viên lâu đài. Trưa (12:00 - 13:30): Thưởng thức đặc sản thịt Bò Kobe nướng Teppanyaki. Chiều (14:30 - 18:30): Tự do mua sắm tại phố đi bộ Shinsaibashi & Dotonbori. Tối (19:00 - 21:00): Nghỉ đêm tại Osaka.\nNgày 6: Osaka — Sân bay Kansai — Về Việt Nam | Sáng (07:00 - 11:00): Ăn sáng, trả phòng và di chuyển ra sân bay quốc tế Kansai bay về Việt Nam, kết thúc hành trình Cung Đường Vàng.',
+      basePrice: '29900000.00',
+      durationDays: 6,
+      maxAdvanceBookingDays: 120,
+      departureLocation: 'TP. Hồ Chí Minh',
+      destination: 'Tokyo - Phú Sĩ - Kyoto - Osaka (Nhật Bản)',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-tam-linh-le-hoi',
+      title: 'Côn Đảo Huyền Thoại — Viếng Mộ Cô Sáu & Biển Đầm Trầu 3N2Đ',
+      slug: 'con-dao-vieng-mo-co-sau-3n2d',
+      description: `Hành trình tâm linh kết hợp nghỉ dưỡng biển thanh bình 3 ngày 2 đêm tại Côn Đảo — nơi giao hòa giữa giá trị lịch sử thiêng liêng của Nghĩa trang Hàng Dương và vẻ đẹp nguyên sơ của Bãi Đầm Trầu, Mũi Cá Mập.
+
+Điểm nhấn nổi bật:
+• Lễ viếng trang nghiêm tại Nghĩa trang Hàng Dương (Mộ Chị Võ Thị Sáu, Tổng Bí thư Lê Hồng Phong) vào khung giờ linh thiêng buổi tối.
+• Tham quan hệ thống di tích lịch sử Nhà tù Côn Đảo (Trại Phú Hải, Chuồng Cọp kiểu Pháp), Dinh Chúa Đảo, Miếu Bà Phi Yến và Chùa Núi Một.
+• Thư giãn tắm biển tại Bãi Đầm Trầu (ngắm máy bay hạ cánh sát bãi biển) và thưởng thức hải sản tươi ngon Côn Đảo.`,
+      itinerary:
+        'Ngày 1: Đón sân bay Côn Sơn — Di tích Nhà tù — Lễ viếng Nghĩa trang Hàng Dương | Sáng (08:30 - 11:30): Xe đón đoàn tại sân bay Cỏ Ống, di chuyển qua cung đường ven biển tuyệt đẹp về trung tâm thị trấn, dùng bữa trưa. Trưa (12:00 - 14:00): Nhận phòng khách sạn 3–4 sao nghỉ ngơi. Chiều (14:30 - 17:30): Tham quan Bảo tàng Côn Đảo, Dinh Chúa Đảo, Trại Phú Hải và Chuồng Cọp kiểu Pháp. Tối (18:30 - 22:00): Ăn tối hải sản, 21:00 HDV đưa đoàn đi lễ viếng Nghĩa trang Hàng Dương và Mộ Cô Võ Thị Sáu.\nNgày 2: Chùa Núi Một — Miếu Bà Phi Yến — Bãi Đầm Trầu | Sáng (07:30 - 11:30): Buffet sáng, viếng Vân Sơn Tự (Chùa Núi Một) ngắm toàn cảnh thị trấn & vịnh Côn Sơn, tiếp tục viếng An Sơn Miếu (Miếu Bà Phi Yến) và Cảng Bến Đầm. Trưa (11:30 - 13:30): Ăn trưa đặc sản địa phương. Chiều (14:30 - 17:30): Tắm biển tại Bãi Đầm Trầu — top bãi biển đẹp nhất thế giới và chụp ảnh máy bay hạ cánh. Tối (18:30 - 21:00): Ăn tối hải sản ốc vú nàng, cua mặt trăng.\nNgày 3: Chợ Côn Đảo — Mua hạt bàng đặc sản — Tiễn sân bay | Sáng (07:30 - 10:30): Buffet sáng, tự do dạo biển hoặc đi Chợ Côn Đảo mua mứt hạt bàng, mực một nắng. Trưa (11:00 - 13:00): Trả phòng, ăn trưa và ra sân bay Cỏ Ống bay về đất liền, kết thúc hành trình.',
+      basePrice: '5490000.00',
+      durationDays: 3,
+      maxAdvanceBookingDays: 60,
+      departureLocation: 'TP. Hồ Chí Minh',
+      destination: 'Côn Đảo',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-tam-linh-le-hoi',
+      title: 'Ninh Bình Tràng An — Chùa Bái Đính — Hang Múa 2N1Đ',
+      slug: 'ninh-binh-trang-an-bai-dinh-2n1d',
+      description: `Hành trình 2 ngày 1 đêm về miền đất Cố đô Hoa Lư — chiêm bái quần thể Chùa Bái Đính lớn nhất Đông Nam Á, ngồi đò nan xuôi dòng sông Sào Khê khám phá Di sản Kép Tràng An và chinh phục 500 bậc đá đỉnh Ngọa Long tại Hang Múa.
+
+Điểm nhấn nổi bật:
+• Chiêm bái Chùa Bái Đính với hành lang 500 tượng La Hán và Bảo Tháp 13 tầng uy nghiêm.
+• Ngồi thuyền khám phá Quần thể Danh thắng Tràng An xuyên qua các hang động đá vôi kỳ ảo và phim trường Kong: Skull Island.
+• Chinh phục đỉnh Hang Múa ngắm trọn cánh đồng lúa Tam Cốc uốn lượn và thưởng thức đặc sản thịt dê núi – cơm cháy Ninh Bình.`,
+      itinerary:
+        'Ngày 1: Hà Nội — Chùa Bái Đính — Phố cổ Hoa Lư | Sáng (07:30 - 11:30): Xe limousine đón đoàn tại Hà Nội khởi hành đi Ninh Bình, tham quan và chiêm bái quần thể Chùa Bái Đính bằng xe điện. Trưa (12:00 - 13:30): Thưởng thức buffet đặc sản thịt dê núi & cơm cháy Ninh Bình. Chiều (14:30 - 17:30): Nhận phòng resort/homestay view núi đá vôi tại Tam Cốc, tự do đạp xe quanh làng quê yên bình. Tối (18:30 - 21:30): Ăn tối và dạo Phố cổ Hoa Lư lung linh đèn lồng.\nNgày 2: Du thuyền Tràng An — Chinh phục đỉnh Hang Múa — Về Hà Nội | Sáng (07:30 - 11:30): Ăn sáng, lên đò nan khám phá Di sản Thế giới Tràng An (Hang Sáng, Hang Tối, Đền Trình, Hành cung Vũ Lâm). Trưa (12:00 - 13:30): Trả phòng và dùng bữa trưa đặc sản địa phương. Chiều (14:00 - 18:30): Leo 500 bậc đá chinh phục đỉnh Ngọa Long tại Hang Múa chụp ảnh toàn cảnh Tam Cốc, 16:00 lên xe trở về Hà Nội kết thúc chuyến đi.',
+      basePrice: '2290000.00',
+      durationDays: 2,
+      maxAdvanceBookingDays: 45,
+      departureLocation: 'Hà Nội',
+      destination: 'Ninh Bình',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-trekking-trai-nghiem',
+      title: 'Quảng Bình — Động Phong Nha — Động Thiên Đường — Sông Chày Hang Tối 3N2Đ',
+      slug: 'quang-binh-phong-nha-thien-duong-3n2d',
+      description: `Khám phá "Vương quốc Hang động" Quảng Bình trong 3 ngày 2 đêm — trải nghiệm đu dây Zipline 400m qua sông Chày, tắm bùn tự nhiên trong Hang Tối, chiêm ngưỡng thạch nhũ tráng lệ tại Động Thiên Đường và trượt cát tại Đồi cát Quang Phú.
+
+Điểm nhấn nổi bật:
+• Khám phá 2 kỳ quan hang động nổi tiếng nhất Vườn Quốc gia Phong Nha – Kẻ Bàng: Động Phong Nha (đi thuyền trên sông Son) và Động Thiên Đường.
+• Trải nghiệm mạo hiểm cực đã tại Sông Chày – Hang Tối: Zipline qua sông, chèo kayak, tắm bùn khoáng tự nhiên giữa lòng hang tối.
+• Nghỉ dưỡng khách sạn 4 sao ven biển Nhật Lệ và thưởng thức bánh bột lọc, khoai deo, cháo canh cá lóc Quảng Bình.`,
+      itinerary:
+        'Ngày 1: Đồng Hới — Đồi cát Quang Phú — Biển Nhật Lệ | Sáng (08:30 - 11:30): Đón đoàn tại sân bay/ga Đồng Hới, ăn trưa đặc sản bánh bột lọc & cháo canh cá lóc. Trưa (12:00 - 14:00): Nhận phòng khách sạn 4 sao gần biển Nhật Lệ nghỉ ngơi. Chiều (15:00 - 17:30): Trải nghiệm trượt cát tại Đồi cát Quang Phú, tham quan Quảng Bình Quan và tự do tắm biển Nhật Lệ. Tối (18:30 - 21:00): Ăn tối hải sản ven biển.\nNgày 2: Động Thiên Đường — Zipline Sông Chày & Tắm bùn Hang Tối | Sáng (07:30 - 11:30): Buffet sáng, khởi hành vào Vườn Quốc gia Phong Nha – Kẻ Bàng khám phá Động Thiên Đường ("Hoàng cung trong lòng đất"). Trưa (11:30 - 13:30): Dùng bữa trưa mẹt gà nướng muối cheo đặc sản Phong Nha. Chiều (14:00 - 17:00): Tham gia tổ hợp mạo hiểm Sông Chày – Hang Tối: đu dây Zipline, chèo kayak và tắm bùn khoáng tự nhiên trong lòng hang. Tối (18:30 - 21:00): Quay về Đồng Hới ăn tối và nghỉ đêm.\nNgày 3: Du thuyền Động Phong Nha — Chợ Đồng Hới — Tiễn sân bay | Sáng (07:30 - 11:30): Buffet sáng, đi thuyền ngược dòng sông Son khám phá hang nước Động Phong Nha (Hang Bi Ký, Hang Cô Tiên). Trưa (12:00 - 13:30): Trả phòng, ăn trưa và ghé Chợ Đồng Hới mua mực khô, khoai deo làm quà. Chiều (14:00 - 15:30): Tiễn đoàn ra sân bay/ga Đồng Hới, kết thúc hành trình.',
+      basePrice: '3690000.00',
+      durationDays: 3,
+      maxAdvanceBookingDays: 60,
+      departureLocation: 'Đà Nẵng',
+      destination: 'Quảng Bình (Phong Nha - Kẻ Bàng)',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-nghi-duong-cao-nguyen',
+      title: 'Măng Đen — Hồ Đăk Ke — Thác Pa Sỹ — Kon Tum 3N2Đ',
+      slug: 'mang-den-kon-tum-3n2d',
+      description: `Trốn nóng về "Đà Lạt thứ hai" của Tây Nguyên — thị trấn Măng Đen yên bình ẩn mình dưới những cánh rừng thông nguyên sinh bạt ngàn, khí hậu mát mẻ quanh năm 18–22°C và ẩm thực gà nướng cơm lam đặc trưng đại ngàn.
+
+Điểm nhấn nổi bật:
+• Săn mây sáng sớm trên đường Trần Nhân Tông, dạo quanh Hồ Đăk Ke, chiêm ngưỡng Thác Pa Sỹ hùng vĩ và viếng Tượng Đức Mẹ Măng Đen.
+• Tham quan Nhà thờ Gỗ Kon Tum hơn 100 năm tuổi, Cầu treo Kon Klor và Nhà Rông truyền thống của đồng bào Ba Na.
+• Thưởng thức gà nướng cơm lam Măng Đen, lẩu xuyên tiêu ấm nồng và cà phê rang mộc giữa rừng thông.`,
+      itinerary:
+        "Ngày 1: Sân bay Pleiku — Biển Hồ T'Nưng — Kon Tum — Măng Đen | Sáng (08:30 - 11:30): Đón đoàn tại sân bay Pleiku, tham quan Biển Hồ T'Nưng và hàng thông trăm tuổi. Trưa (12:00 - 13:30): Ăn trưa phở khô Gia Lai, khởi hành đi Kon Tum tham quan Nhà thờ Gỗ & Cầu treo Kon Klor. Chiều (15:00 - 17:30): Lên thị trấn Măng Đen nhận phòng resort giữa rừng thông. Tối (18:30 - 21:00): Thưởng thức đặc sản gà nướng cơm lam và lẩu xuyên tiêu.\nNgày 2: Săn mây Măng Đen — Thác Pa Sỹ — Chùa Khánh Lâm — Hồ Đăk Ke | Sáng (05:30 - 11:00): Săn mây sáng sớm và uống cà phê giữa rừng thông, sau đó tham quan Thác Pa Sỹ, Vườn tượng gỗ và Chùa Khánh Lâm. Trưa (11:30 - 13:30): Ăn trưa đặc sản rau rừng & cá tầm Măng Đen. Chiều (14:30 - 17:30): Viếng Đức Mẹ Măng Đen, dạo Hồ Đăk Ke và tham quan nông trại dâu tây/cam sạch công nghệ cao. Tối (18:30 - 21:00): Tiệc BBQ lửa trại giao lưu cồng chiêng Tây Nguyên.\nNgày 3: Chợ phiên Măng Đen — Tiễn sân bay Pleiku | Sáng (07:30 - 10:30): Ăn sáng, tự do thưởng thức không khí trong lành, trả phòng và mua sâm dây, tiêu rừng làm quà. Trưa (11:30 - 14:30): Ăn trưa trên đường ra sân bay Pleiku làm thủ tục bay về, kết thúc chuyến đi.",
+      basePrice: '3150000.00',
+      durationDays: 3,
+      maxAdvanceBookingDays: 45,
+      departureLocation: 'TP. Hồ Chí Minh',
+      destination: 'Măng Đen - Kon Tum',
+      status: TourStatus.PUBLISHED,
+    },
+    {
+      categorySlug: 'tour-bien-dao',
+      title: 'Đảo Lý Sơn — Quảng Ngãi — Chùa Hang & Cổng Tò Vò 3N2Đ',
+      slug: 'dao-ly-son-quang-ngai-3n2d',
+      description: `Hành trình 3 ngày 2 đêm khám phá "Vương quốc Tỏi" Đảo Lý Sơn — hòn đảo núi lửa triệu năm với làn nước trong vắt nhìn thấy đáy tại Đảo Bé (An Bình), vách đá trầm tích kỳ vĩ tại Hang Câu và hoàng hôn rực rỡ qua Cổng Tò Vò.
+
+Điểm nhấn nổi bật:
+• Đi tàu cao tốc ra Đảo Lớn và cano sang Đảo Bé (An Bình) — tắm biển Bãi Ngang và đi thuyền thúng ngắm san hô.
+• Check-in Cổng Tò Vò, Chùa Hang, Đỉnh Thới Lới (cột cờ Tổ quốc), Hang Câu và tìm hiểu lịch sử Hải đội Hoàng Sa.
+• Thưởng thức đặc sản độc nhất vô nhị: gỏi tỏi Lý Sơn, cua huỳnh đế, nhum biển nướng mỡ hành và chả cá Lý Sơn.`,
+      itinerary:
+        'Ngày 1: Cảng Sa Kỳ — Tàu cao tốc ra Đảo Lý Sơn — Cổng Tò Vò | Sáng (07:30 - 11:30): Đón đoàn tại Quảng Ngãi / Chu Lai di chuyển ra Cảng Sa Kỳ lên tàu cao tốc ra Đảo Lớn Lý Sơn. Trưa (11:30 - 13:30): Ăn trưa hải sản tươi sống và nhận phòng khách sạn ven biển. Chiều (14:30 - 18:00): Tham quan Nhà trưng bày Hải đội Hoàng Sa, Chùa Đục và đón hoàng hôn huyền ảo tại Cổng Tò Vò. Tối (18:30 - 21:00): Ăn tối đặc sản gỏi tỏi, nhum biển nướng.\nNgày 2: Cano Đảo Bé (An Bình) — Hang Câu — Chùa Hang — Đỉnh Thới Lới | Sáng (07:30 - 11:30): Ăn sáng, lên cano sang Đảo Bé (An Bình) — tắm biển Bãi Ngang nước trong vắt và đi thuyền thúng lặn ngắm san hô. Trưa (11:30 - 13:30): Ăn trưa hải sản trên đảo. Chiều (14:30 - 17:30): Trở về Đảo Lớn tham quan Hang Câu, Chùa Hang và chinh phục Đỉnh núi lửa Thới Lới check-in Cột cờ Tổ quốc. Tối (18:30 - 21:00): Tự do dạo chợ đêm hải sản Lý Sơn.\nNgày 3: Mua tỏi Lý Sơn — Cảng Sa Kỳ — Tiễn sân bay Chu Lai | Sáng (07:00 - 10:30): Ăn sáng, mua đặc sản tỏi cô đơn Lý Sơn, rong biển, hành tím rồi lên tàu cao tốc về lại Cảng Sa Kỳ. Trưa (11:00 - 13:30): Ăn trưa đặc sản Don Quảng Ngãi, xe tiễn đoàn ra sân bay Chu Lai kết thúc hành trình.',
+      basePrice: '3290000.00',
+      durationDays: 3,
+      maxAdvanceBookingDays: 60,
+      departureLocation: 'Đà Nẵng',
+      destination: 'Đảo Lý Sơn (Quảng Ngãi)',
       status: TourStatus.PUBLISHED,
     },
   ];
