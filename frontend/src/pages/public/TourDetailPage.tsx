@@ -21,7 +21,6 @@ import { StatusBadge } from '../../components/StatusBadge';
 import { useAuth } from '../../contexts/AuthContext';
 import { getErrorMessage } from '../../lib/api';
 import {
-  FALLBACK_TOUR_IMAGES,
   formatDate,
   formatDuration,
   formatVND,
@@ -183,15 +182,11 @@ export const TourDetailPage: React.FC = () => {
 
   const galleryImages = useMemo(() => {
     if (!tour) return [];
-    const uploaded = (tour.images || []).map((img) => img.url);
-    if (uploaded.length >= 5) return uploaded;
-    const primary = getTourCoverImage(tour);
-    const merged = [primary, ...uploaded.filter((u) => u !== primary)];
-    for (const fallback of FALLBACK_TOUR_IMAGES) {
-      if (merged.length >= 5) break;
-      if (!merged.includes(fallback)) merged.push(fallback);
+    const uploaded = (tour.images || []).map((img) => img.url).filter(Boolean);
+    if (uploaded.length > 0) {
+      return uploaded;
     }
-    return merged;
+    return [getTourCoverImage(tour)];
   }, [tour]);
 
   const itineraryDays = useMemo(() => {
@@ -416,27 +411,149 @@ export const TourDetailPage: React.FC = () => {
         </button>
       </div>
 
-      {/* Bento Photo Gallery matching Stitch Screen 2 */}
-      <div className="relative mt-6 grid grid-cols-1 gap-3 overflow-hidden rounded-lg md:grid-cols-4 md:grid-rows-2 md:h-[420px]">
-        <div className="md:col-span-2 md:row-span-2 overflow-hidden bg-stone-100">
-          <img
-            src={galleryImages[0]}
-            alt={tour.title}
-            className="h-full w-full object-cover"
-          />
-        </div>
-        {galleryImages.slice(1, 5).map((url, idx) => (
-          <div key={idx} className="hidden overflow-hidden bg-stone-100 md:block">
-            <img src={url} alt={`${tour.title} ${idx + 2}`} className="h-full w-full object-cover" />
+      {/* Adaptive Photo Gallery — shows only real uploaded tour images or 1 category-matched cover */}
+      <div className="relative mt-6 overflow-hidden rounded-lg border border-border bg-stone-100">
+        {galleryImages.length === 1 && (
+          <button
+            type="button"
+            onClick={() => setGalleryOpen(true)}
+            className="group block aspect-[16/9] w-full overflow-hidden md:h-[440px] md:aspect-auto"
+          >
+            <img
+              src={galleryImages[0]}
+              alt={tour.title}
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+            />
+          </button>
+        )}
+
+        {galleryImages.length === 2 && (
+          <div className="grid grid-cols-1 gap-2 md:h-[420px] md:grid-cols-2">
+            {galleryImages.map((url, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setGalleryOpen(true)}
+                className="group h-64 overflow-hidden bg-stone-100 md:h-full"
+              >
+                <img
+                  src={url}
+                  alt={`${tour.title} ${idx + 1}`}
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+              </button>
+            ))}
           </div>
-        ))}
+        )}
+
+        {galleryImages.length === 3 && (
+          <div className="grid grid-cols-1 gap-2 md:h-[420px] md:grid-cols-3 md:grid-rows-2">
+            <button
+              type="button"
+              onClick={() => setGalleryOpen(true)}
+              className="group h-64 overflow-hidden bg-stone-100 md:col-span-2 md:row-span-2 md:h-full"
+            >
+              <img
+                src={galleryImages[0]}
+                alt={tour.title}
+                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+              />
+            </button>
+            {galleryImages.slice(1, 3).map((url, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setGalleryOpen(true)}
+                className="group hidden overflow-hidden bg-stone-100 md:block"
+              >
+                <img
+                  src={url}
+                  alt={`${tour.title} ${idx + 2}`}
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+              </button>
+            ))}
+          </div>
+        )}
+
+        {galleryImages.length === 4 && (
+          <div className="grid grid-cols-1 gap-2 md:h-[420px] md:grid-cols-4 md:grid-rows-2">
+            <button
+              type="button"
+              onClick={() => setGalleryOpen(true)}
+              className="group h-64 overflow-hidden bg-stone-100 md:col-span-2 md:row-span-2 md:h-full"
+            >
+              <img
+                src={galleryImages[0]}
+                alt={tour.title}
+                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => setGalleryOpen(true)}
+              className="group hidden overflow-hidden bg-stone-100 md:col-span-2 md:block"
+            >
+              <img
+                src={galleryImages[1]}
+                alt={`${tour.title} 2`}
+                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+              />
+            </button>
+            {galleryImages.slice(2, 4).map((url, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setGalleryOpen(true)}
+                className="group hidden overflow-hidden bg-stone-100 md:block"
+              >
+                <img
+                  src={url}
+                  alt={`${tour.title} ${idx + 3}`}
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+              </button>
+            ))}
+          </div>
+        )}
+
+        {galleryImages.length >= 5 && (
+          <div className="grid grid-cols-1 gap-2 md:h-[420px] md:grid-cols-4 md:grid-rows-2">
+            <button
+              type="button"
+              onClick={() => setGalleryOpen(true)}
+              className="group h-64 overflow-hidden bg-stone-100 md:col-span-2 md:row-span-2 md:h-full"
+            >
+              <img
+                src={galleryImages[0]}
+                alt={tour.title}
+                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+              />
+            </button>
+            {galleryImages.slice(1, 5).map((url, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setGalleryOpen(true)}
+                className="group hidden overflow-hidden bg-stone-100 md:block"
+              >
+                <img
+                  src={url}
+                  alt={`${tour.title} ${idx + 2}`}
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+              </button>
+            ))}
+          </div>
+        )}
+
         <button
           type="button"
           onClick={() => setGalleryOpen(true)}
           className="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-md border border-border bg-white px-4 py-2 text-sm font-medium text-navy-900 transition-colors hover:bg-ivory"
         >
           <ImageIcon className="h-4 w-4" />
-          Xem tất cả ảnh ({galleryImages.length})
+          {galleryImages.length > 1 ? `Xem tất cả ảnh (${galleryImages.length})` : 'Xem ảnh lớn'}
         </button>
       </div>
 
@@ -1160,7 +1277,9 @@ export const TourDetailPage: React.FC = () => {
         title={`Album ảnh — ${tour.title}`}
         maxWidthClass="max-w-4xl"
       >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div
+          className={`grid grid-cols-1 gap-4 ${galleryImages.length > 1 ? 'sm:grid-cols-2' : ''}`}
+        >
           {galleryImages.map((url, idx) => (
             <img
               key={idx}
