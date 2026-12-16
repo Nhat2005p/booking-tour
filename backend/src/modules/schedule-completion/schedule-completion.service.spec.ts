@@ -2,7 +2,10 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { BookingStatus, TourScheduleStatus } from '../../common/constants/enums';
+import { RedisService } from '../../common/redis/redis.service';
 import { Booking, TourSchedule } from '../../database/entities';
+import { NotificationsGateway } from '../notifications/notifications.gateway';
+import { TOUR_LIST_CACHE_PATTERN } from '../tours/tour-cache.constants';
 import { ScheduleCompletionService } from './schedule-completion.service';
 
 describe('ScheduleCompletionService', () => {
@@ -15,7 +18,16 @@ describe('ScheduleCompletionService', () => {
 
   const mockBookingRepo = {
     count: jest.fn().mockResolvedValue(0),
+    find: jest.fn().mockResolvedValue([]),
     update: jest.fn(),
+  };
+
+  const mockNotificationsGateway = {
+    notifyUser: jest.fn(),
+  };
+
+  const mockRedisService = {
+    delByPattern: jest.fn().mockResolvedValue(1),
   };
 
   const mockManager = {
@@ -36,7 +48,12 @@ describe('ScheduleCompletionService', () => {
     jest.clearAllMocks();
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [ScheduleCompletionService, { provide: DataSource, useValue: mockDataSource }],
+      providers: [
+        ScheduleCompletionService,
+        { provide: DataSource, useValue: mockDataSource },
+        { provide: NotificationsGateway, useValue: mockNotificationsGateway },
+        { provide: RedisService, useValue: mockRedisService },
+      ],
     }).compile();
 
     service = module.get<ScheduleCompletionService>(ScheduleCompletionService);
@@ -128,5 +145,62 @@ describe('ScheduleCompletionService', () => {
 
     expect(result.completedBookingsCount).toBe(1);
     expect(mockBookingRepo.count).toHaveBeenCalled();
+    expect(mockRedisService.delByPattern).toHaveBeenCalledWith(TOUR_LIST_CACHE_PATTERN);
+  });
+
+  it('should notify users and invalidate cache only after transaction commits', async () => {
+    const pastDate = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const schedule = {
+      id: 9,
+      tourId: 20,
+      status: TourScheduleStatus.OPEN,
+      endDate: pastDate,
+    };
+    const callOrder: string[] = [];
+
+    mockScheduleRepo.findOne.mockResolvedValue(schedule);
+    mockScheduleRepo.save.mockResolvedValue({ ...schedule, status: TourScheduleStatus.COMPLETED });
+    mockBookingRepo.find.mockResolvedValueOnce([
+      { id: 101, userId: 7, bookingCode: 'BK-2026-0101' },
+    ]);
+    mockBookingRepo.update.mockImplementationOnce(async () => {
+      callOrder.push('tx:update');
+      return { affected: 1 };
+    });
+    mockDataSource.transaction.mockImplementationOnce(
+      async (cb: (em: EntityManager) => Promise<unknown>) => {
+        const res = await cb(mockManager as unknown as EntityManager);
+        callOrder.push('tx:commit');
+        return res;
+      },
+    );
+    mockNotificationsGateway.notifyUser.mockImplementationOnce(() => {
+      callOrder.push('notifyUser');
+    });
+    mockRedisService.delByPattern.mockImplementationOnce(async () => {
+      callOrder.push('cache:invalidate');
+      return 1;
+    });
+
+    await service.completeSchedule(9);
+
+    expect(callOrder).toEqual(['tx:update', 'tx:commit', 'notifyUser', 'cache:invalidate']);
+    expect(mockNotificationsGateway.notifyUser).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({
+        type: 'SCHEDULE_COMPLETED',
+        bookingId: 101,
+        bookingCode: 'BK-2026-0101',
+        scheduleId: 9,
+      }),
+    );
+  });
+
+  it('should NOT send notifications or invalidate cache if transaction rolls back', async () => {
+    mockDataSource.transaction.mockRejectedValueOnce(new Error('DB deadlocked'));
+
+    await expect(service.completeSchedule(10)).rejects.toThrow('DB deadlocked');
+    expect(mockNotificationsGateway.notifyUser).not.toHaveBeenCalled();
+    expect(mockRedisService.delByPattern).not.toHaveBeenCalled();
   });
 });

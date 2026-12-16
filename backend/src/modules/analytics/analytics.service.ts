@@ -1,8 +1,15 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, SelectQueryBuilder } from 'typeorm';
-import { BookingStatus, PaymentStatus } from '../../common/constants/enums';
-import { Booking, Payment, TourSchedule } from '../../database/entities';
+import { Not, Repository, SelectQueryBuilder } from 'typeorm';
+import {
+  BookingStatus,
+  PaymentStatus,
+  PaymentType,
+  ReviewStatus,
+  UserRole,
+  UserStatus,
+} from '../../common/constants/enums';
+import { Booking, Payment, Review, TourSchedule, User } from '../../database/entities';
 import { OccupancyAnalyticsQueryDto, RevenueAnalyticsQueryDto } from './dto/analytics.dto';
 
 const EFFECTIVE_PAYMENT_DATE_EXPR =
@@ -17,6 +24,12 @@ export class AnalyticsService {
     private readonly bookingRepo: Repository<Booking>,
     @InjectRepository(TourSchedule)
     private readonly scheduleRepo: Repository<TourSchedule>,
+    @Optional()
+    @InjectRepository(Review)
+    private readonly reviewRepo?: Repository<Review>,
+    @Optional()
+    @InjectRepository(User)
+    private readonly userRepo?: Repository<User>,
   ) {}
 
   private roundCurrency(value: number): number {
@@ -325,6 +338,47 @@ export class AnalyticsService {
         overallOccupancyRate,
       },
       schedules,
+    };
+  }
+
+  /**
+   * Dashboard KPI overview using pure SQL COUNT queries (avoids loading bookings/payments in memory).
+   */
+  async getOverviewKpis() {
+    const [pendingPaymentsCount, pendingRefundsCount, pendingReviewsCount, activeCustomersCount] =
+      await Promise.all([
+        this.paymentRepo.count({
+          where: {
+            status: PaymentStatus.PENDING,
+            paymentType: Not(PaymentType.REFUND),
+          },
+        }),
+        this.paymentRepo.count({
+          where: {
+            status: PaymentStatus.PENDING,
+            paymentType: PaymentType.REFUND,
+          },
+        }),
+        this.reviewRepo
+          ? this.reviewRepo.count({
+              where: { status: ReviewStatus.PENDING },
+            })
+          : Promise.resolve(0),
+        this.userRepo
+          ? this.userRepo.count({
+              where: {
+                role: UserRole.USER,
+                status: UserStatus.ACTIVE,
+              },
+            })
+          : Promise.resolve(0),
+      ]);
+
+    return {
+      pendingPaymentsCount,
+      pendingRefundsCount,
+      pendingReviewsCount,
+      activeCustomersCount,
     };
   }
 }

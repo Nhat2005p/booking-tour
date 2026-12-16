@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { TourScheduleStatus } from '../../common/constants/enums';
-import { Booking, Payment, TourSchedule } from '../../database/entities';
+import { Booking, Payment, Review, TourSchedule, User } from '../../database/entities';
 import { AnalyticsService } from './analytics.service';
 
 function createMockQb(overrides: Partial<Record<string, jest.Mock>> = {}) {
@@ -25,9 +25,11 @@ function createMockQb(overrides: Partial<Record<string, jest.Mock>> = {}) {
 describe('AnalyticsService', () => {
   let service: AnalyticsService;
 
-  const mockPaymentRepo = { createQueryBuilder: jest.fn() };
+  const mockPaymentRepo = { createQueryBuilder: jest.fn(), count: jest.fn() };
   const mockBookingRepo = { createQueryBuilder: jest.fn() };
   const mockScheduleRepo = { createQueryBuilder: jest.fn() };
+  const mockReviewRepo = { count: jest.fn() };
+  const mockUserRepo = { count: jest.fn() };
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -38,6 +40,8 @@ describe('AnalyticsService', () => {
         { provide: getRepositoryToken(Payment), useValue: mockPaymentRepo },
         { provide: getRepositoryToken(Booking), useValue: mockBookingRepo },
         { provide: getRepositoryToken(TourSchedule), useValue: mockScheduleRepo },
+        { provide: getRepositoryToken(Review), useValue: mockReviewRepo },
+        { provide: getRepositoryToken(User), useValue: mockUserRepo },
       ],
     }).compile();
 
@@ -209,6 +213,26 @@ describe('AnalyticsService', () => {
         overallOccupancyRate: 0,
       });
       expect(result.schedules).toEqual([]);
+    });
+  });
+
+  describe('getOverviewKpis', () => {
+    it('should return SQL counts for pending payments, refunds, reviews and active customers', async () => {
+      mockPaymentRepo.count.mockResolvedValueOnce(4).mockResolvedValueOnce(2);
+      mockReviewRepo.count.mockResolvedValueOnce(3);
+      mockUserRepo.count.mockResolvedValueOnce(15);
+
+      const result = await service.getOverviewKpis();
+
+      expect(result).toEqual({
+        pendingPaymentsCount: 4,
+        pendingRefundsCount: 2,
+        pendingReviewsCount: 3,
+        activeCustomersCount: 15,
+      });
+      expect(mockPaymentRepo.count).toHaveBeenCalledTimes(2);
+      expect(mockReviewRepo.count).toHaveBeenCalledTimes(1);
+      expect(mockUserRepo.count).toHaveBeenCalledTimes(1);
     });
   });
 });
