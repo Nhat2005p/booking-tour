@@ -10,7 +10,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as crypto from 'crypto';
-import { DataSource, Repository } from 'typeorm';
+import { Brackets, DataSource, Repository } from 'typeorm';
 import {
   AttachableType,
   BookingStatus,
@@ -22,6 +22,7 @@ import { Attachment, Booking, Payment, TourSchedule, User } from '../../database
 import { MailService } from '../mail/mail.service';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
 import {
+  AdminQueryPaymentDto,
   ConfirmRefundDto,
   CreatePaymentDto,
   MockWebhookDto,
@@ -253,6 +254,77 @@ export class PaymentsService {
       where: { bookingId },
       order: { createdAt: 'DESC' },
     });
+  }
+
+  async findAllForAdmin(query: AdminQueryPaymentDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const sortOrder = query.sortOrder ?? 'DESC';
+
+    const qb = this.paymentRepository
+      .createQueryBuilder('payment')
+      .leftJoinAndSelect('payment.booking', 'booking')
+      .leftJoinAndSelect('booking.user', 'user');
+
+    if (query.status) {
+      qb.andWhere('payment.status = :status', { status: query.status });
+    }
+    if (query.paymentType) {
+      qb.andWhere('payment.paymentType = :paymentType', { paymentType: query.paymentType });
+    }
+    if (query.paymentMethod) {
+      qb.andWhere('payment.paymentMethod = :paymentMethod', { paymentMethod: query.paymentMethod });
+    }
+    if (query.search?.trim()) {
+      const kw = `%${query.search.trim().toLowerCase()}%`;
+      qb.andWhere(
+        new Brackets((subQb) => {
+          subQb
+            .where('LOWER(payment.paymentCode) LIKE :kw', { kw })
+            .orWhere("LOWER(COALESCE(payment.transactionRef, '')) LIKE :kw", { kw })
+            .orWhere('LOWER(booking.bookingCode) LIKE :kw', { kw })
+            .orWhere('CAST(booking.id AS CHAR) LIKE :kw', { kw })
+            .orWhere("LOWER(COALESCE(user.fullName, '')) LIKE :kw", { kw })
+            .orWhere("LOWER(COALESCE(user.email, '')) LIKE :kw", { kw });
+        }),
+      );
+    }
+
+    qb.orderBy('payment.createdAt', sortOrder)
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [items, total] = await qb.getManyAndCount();
+
+    const summaryRaw = await this.paymentRepository
+      .createQueryBuilder('p')
+      .select(
+        'SUM(CASE WHEN p.status = :pendingStatus AND p.paymentType != :refundType THEN 1 ELSE 0 END)',
+        'pendingPaymentsCount',
+      )
+      .addSelect(
+        'SUM(CASE WHEN p.status = :pendingStatus AND p.paymentType = :refundType THEN 1 ELSE 0 END)',
+        'pendingRefundsCount',
+      )
+      .setParameters({
+        pendingStatus: PaymentStatus.PENDING,
+        refundType: PaymentType.REFUND,
+      })
+      .getRawOne<{ pendingPaymentsCount?: string; pendingRefundsCount?: string }>();
+
+    return {
+      items,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+      summary: {
+        pendingPaymentsCount: Number(summaryRaw?.pendingPaymentsCount ?? 0),
+        pendingRefundsCount: Number(summaryRaw?.pendingRefundsCount ?? 0),
+      },
+    };
   }
 
   async verifyPayment(adminId: number, paymentId: number) {

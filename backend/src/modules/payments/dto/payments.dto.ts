@@ -9,7 +9,8 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { PaymentMethod, PaymentType } from '../../../common/constants/enums';
+import { PaymentMethod, PaymentStatus, PaymentType } from '../../../common/constants/enums';
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
 export class CreatePaymentDto {
   @ApiProperty({ enum: [PaymentType.DEPOSIT, PaymentType.FINAL_PAYMENT, PaymentType.FULL_PAYMENT] })
@@ -118,4 +119,31 @@ export class SimulateGatewayPaymentDto {
   @IsString()
   @MaxLength(100)
   idempotencyKey?: string;
+}
+
+export class AdminQueryPaymentDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ enum: PaymentStatus })
+  @IsOptional()
+  @IsEnum(PaymentStatus)
+  status?: PaymentStatus;
+
+  @ApiPropertyOptional({ enum: PaymentType })
+  @IsOptional()
+  @IsEnum(PaymentType)
+  paymentType?: PaymentType;
+
+  @ApiPropertyOptional({ enum: PaymentMethod })
+  @IsOptional()
+  @IsEnum(PaymentMethod)
+  paymentMethod?: PaymentMethod;
+
+  @ApiPropertyOptional({
+    example: 'BK-2026',
+    description:
+      'Tìm kiếm theo mã đơn, ID booking, mã giao dịch, mã tham chiếu, tên hoặc email khách hàng',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 }
