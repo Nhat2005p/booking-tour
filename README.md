@@ -220,8 +220,8 @@ MAIL_FROM="Tour Booking System <your_email@gmail.com>"
 ```bash
 cd backend
 npm install
-npm run migration:run   # Tạo đủ 12 bảng CSDL & ràng buộc khóa ngoại
-npm run seed            # Nạp sẵn Admin, User, 3 Danh mục, 3 Tour chi tiết, 6 Đợt khởi hành & 2 Voucher
+npm run migration:run   # Tạo đủ 13 bảng CSDL & ràng buộc khóa ngoại
+npm run seed            # Nạp sẵn Admin, User, 10 Danh mục, 30 Tour chi tiết, 60 Đợt khởi hành & 2 Voucher
 npm run start:dev       # Chạy server chế độ development (watch mode)
 ```
 Khi thấy log `Application is running on: http://localhost:3000/api/v1` là Backend đã sẵn sàng:
@@ -236,7 +236,31 @@ cd frontend
 npm install
 npm run dev
 ```
-Truy cập ứng dụng tại **`http://localhost:5173`** *(Vite đã cấu hình proxy tự động chuyển `/api` và `/uploads` về Backend `http://localhost:3000`)*.
+Truy cập ứng dụng tại **`http://localhost:5173`** *(Vite đã cấu hình proxy tự động chuyển `/api`, `/uploads` và `/socket.io` về Backend `http://localhost:3000`)*.
+
+#### Khởi động nhanh cho các lần chạy local tiếp theo (sau khi đã cài đặt lần đầu)
+> **Ghi nhớ:** Luôn đảm bảo chạy đủ **4 thành phần** — **MySQL**, **Redis**, **Backend (`3000`)** và **Frontend (`5173`)** — để tránh lỗi `ECONNREFUSED` khi gọi API.
+
+- **1. Bật MySQL & Redis:**
+  - Nếu dùng Docker:
+    ```bash
+    docker compose up -d mysql redis
+    ```
+  - Nếu dùng MySQL/MariaDB local trên Windows + Redis qua WSL (mở 1 terminal riêng giữ nguyên):
+    ```powershell
+    wsl -u root redis-server --bind 0.0.0.0 --protected-mode no
+    ```
+- **2. Bật Backend (Terminal riêng — Port `3000`):**
+  ```powershell
+  cd backend
+  npm run start:dev
+  ```
+- **3. Bật Frontend (Terminal riêng — Port `5173`):**
+  ```powershell
+  cd frontend
+  npm run dev
+  ```
+- Kiểm tra nhanh kết nối trước khi thao tác: mở `http://localhost:3000/api/v1/health` phải thấy `"database":{"status":"up"}` và `"redis":{"status":"up"}`.
 
 ---
 

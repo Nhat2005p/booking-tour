@@ -109,4 +109,3 @@ describe('NotificationsService', () => {
     expect(await service.clearAll(2)).toEqual({ deletedCount: 3 });
   });
 });
-

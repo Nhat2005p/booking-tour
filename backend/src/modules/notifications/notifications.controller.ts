@@ -38,4 +38,3 @@ export class NotificationsController {
     return this.notificationsService.clearAll(userId);
   }
 }
-

@@ -121,4 +121,3 @@ export class NotificationsService {
     return { deletedCount: result.affected ?? 0 };
   }
 }
-
