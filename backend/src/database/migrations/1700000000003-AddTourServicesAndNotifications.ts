@@ -39,4 +39,3 @@ export class AddTourServicesAndNotifications1700000000003 implements MigrationIn
     `);
   }
 }
-
