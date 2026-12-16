@@ -1,6 +1,7 @@
 import { ArrowRight, Calendar, CheckCircle2, Info, Search } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { NotificationBell } from '../../components/NotificationBell';
 import { StatusBadge } from '../../components/StatusBadge';
 import { getErrorMessage } from '../../lib/api';
 import { formatDate, formatVND } from '../../lib/format';
@@ -161,6 +162,7 @@ export const AdminDashboardPage: React.FC = () => {
               Xóa lọc
             </button>
           )}
+          <NotificationBell />
         </div>
       </div>
 
