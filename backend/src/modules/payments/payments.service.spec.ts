@@ -40,7 +40,11 @@ describe('PaymentsService (QT3 & Webhook)', () => {
     sendRefundConfirmedEmail: jest.fn(),
   };
 
-  const mockPaymentRepo = { find: jest.fn(), findOne: jest.fn() };
+  const mockPaymentRepo = {
+    find: jest.fn(),
+    findOne: jest.fn(),
+    createQueryBuilder: jest.fn(),
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -191,5 +195,41 @@ describe('PaymentsService (QT3 & Webhook)', () => {
     } as TourSchedule);
 
     await expect(service.verifyPayment(99, 2)).rejects.toThrow(BadRequestException);
+  });
+
+  it('findAllForAdmin: should filter, search, paginate, and return global pending summary', async () => {
+    const listQb = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      take: jest.fn().mockReturnThis(),
+      getManyAndCount: jest.fn().mockResolvedValue([[{ id: 10, paymentCode: 'PAY-001' }], 1]),
+    };
+    const summaryQb = {
+      select: jest.fn().mockReturnThis(),
+      addSelect: jest.fn().mockReturnThis(),
+      setParameters: jest.fn().mockReturnThis(),
+      getRawOne: jest
+        .fn()
+        .mockResolvedValue({ pendingPaymentsCount: '4', pendingRefundsCount: '2' }),
+    };
+    mockPaymentRepo.createQueryBuilder.mockReturnValueOnce(listQb).mockReturnValueOnce(summaryQb);
+
+    const res = await service.findAllForAdmin({
+      page: 1,
+      limit: 10,
+      sortOrder: 'DESC',
+      skip: 0,
+      status: PaymentStatus.PENDING,
+      paymentType: PaymentType.DEPOSIT,
+      paymentMethod: PaymentMethod.BANK_TRANSFER,
+      search: 'PAY-001',
+    });
+
+    expect(listQb.andWhere).toHaveBeenCalledTimes(4);
+    expect(res.items).toHaveLength(1);
+    expect(res.meta).toEqual({ total: 1, page: 1, limit: 10, totalPages: 1 });
+    expect(res.summary).toEqual({ pendingPaymentsCount: 4, pendingRefundsCount: 2 });
   });
 });
