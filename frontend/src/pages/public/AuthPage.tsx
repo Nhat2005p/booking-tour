@@ -56,10 +56,17 @@ export const AuthPage: React.FC = () => {
     setSubmitting(true);
     try {
       const user = await login(email, password);
+      const rawRedirect = searchParams.get("redirect");
+      const safeRedirect =
+        rawRedirect &&
+        rawRedirect.startsWith("/") &&
+        !rawRedirect.startsWith("//")
+          ? rawRedirect
+          : null;
       if (user.role === "ADMIN") {
         navigate("/admin");
       } else {
-        navigate("/");
+        navigate(safeRedirect || "/");
       }
     } catch (err) {
       setError(
@@ -553,15 +560,31 @@ export const AuthPage: React.FC = () => {
                     <label className="mb-1.5 block text-sm font-medium text-navy-900">
                       Mật khẩu mới (tối thiểu 8 ký tự)
                     </label>
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      required
-                      minLength={8}
-                      value={resetNewPassword}
-                      onChange={(e) => setResetNewPassword(e.target.value)}
-                      placeholder="Nhập mật khẩu mới"
-                      className="input-base"
-                    />
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        required
+                        minLength={8}
+                        value={resetNewPassword}
+                        onChange={(e) => setResetNewPassword(e.target.value)}
+                        placeholder="Nhập mật khẩu mới"
+                        className="input-base pr-11"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((s) => !s)}
+                        aria-label={
+                          showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"
+                        }
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-navy-900"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
                   </div>
                   <div className="flex gap-2">
                     <button
