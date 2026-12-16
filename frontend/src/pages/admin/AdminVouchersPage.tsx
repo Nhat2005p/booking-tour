@@ -86,7 +86,7 @@ export const AdminVouchersPage: React.FC = () => {
         <div>
           <h1 className="font-heading text-2xl font-bold text-navy-900">Mã giảm giá (Voucher)</h1>
           <p className="mt-1 text-sm text-body">
-            Tạo chương trình ưu đãi theo phần trăm hoặc số tiền cố định (QT5).
+            Tạo chương trình ưu đãi theo phần trăm hoặc số tiền cố định.
           </p>
         </div>
         <button

@@ -148,7 +148,7 @@ export const AdminPaymentsPage: React.FC = () => {
             Xác nhận thanh toán & Hoàn tiền
           </h1>
           <p className="mt-1 text-sm text-body">
-            Đối soát giao dịch cọc 30%, thanh toán 70%/100% và xử lý hoàn tiền cho khách hàng.
+            Đối soát giao dịch thanh toán và xử lý hoàn tiền cho khách hàng.
           </p>
         </div>
         <div className="tabular badge-base bg-gold-100 text-gold-700">

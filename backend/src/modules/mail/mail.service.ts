@@ -32,10 +32,10 @@ export class MailService {
   async sendActivationEmail(to: string, fullName: string, token: string): Promise<void> {
     await this.enqueueMail({
       to,
-      subject: '[Tour Booking] Kích hoạt tài khoản của bạn',
+      subject: '[TourNow] Kích hoạt tài khoản của bạn',
       html: `
         <h2>Xin chào ${fullName},</h2>
-        <p>Cảm ơn bạn đã đăng ký tài khoản tại Tour Booking System.</p>
+        <p>Cảm ơn bạn đã đăng ký tài khoản tại TourNow.</p>
         <p>Mã kích hoạt của bạn là: <strong>${token}</strong></p>
         <p>Mã có hiệu lực trong vòng 24 giờ.</p>
       `,
@@ -45,11 +45,11 @@ export class MailService {
   async sendResetPasswordEmail(to: string, fullName: string, otp: string): Promise<void> {
     await this.enqueueMail({
       to,
-      subject: '[Tour Booking] Mã OTP đặt lại mật khẩu của bạn',
+      subject: '[TourNow] Mã OTP đặt lại mật khẩu của bạn',
       html: `
         <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #0f172a;">
           <h2>Xin chào ${fullName},</h2>
-          <p>Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn tại <strong>Tour Booking System</strong>.</p>
+          <p>Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn tại <strong>TourNow</strong>.</p>
           <p>Mã OTP xác thực của bạn là:</p>
           <div style="font-size: 28px; font-weight: bold; letter-spacing: 6px; padding: 12px 20px; background: #f0fdfa; border: 1px solid #0f766e; color: #0f766e; display: inline-block; border-radius: 8px;">
             ${otp}
@@ -70,7 +70,7 @@ export class MailService {
   ): Promise<void> {
     await this.enqueueMail({
       to,
-      subject: `[Tour Booking] Xác nhận đặt cọc đơn ${bookingCode}`,
+      subject: `[TourNow] Xác nhận đặt cọc đơn ${bookingCode}`,
       html: `
         <h2>Xin chào ${fullName},</h2>
         <p>Giao dịch đặt cọc cho đơn <strong>${bookingCode}</strong> đã được xác nhận.</p>
@@ -88,7 +88,7 @@ export class MailService {
   ): Promise<void> {
     await this.enqueueMail({
       to,
-      subject: `[Tour Booking] Xác nhận thanh toán đủ đơn ${bookingCode}`,
+      subject: `[TourNow] Xác nhận thanh toán đủ đơn ${bookingCode}`,
       html: `
         <h2>Xin chào ${fullName},</h2>
         <p>Đơn đặt tour <strong>${bookingCode}</strong> của bạn đã được thanh toán đủ 100%.</p>
@@ -107,7 +107,7 @@ export class MailService {
   ): Promise<void> {
     await this.enqueueMail({
       to,
-      subject: `[Tour Booking] Xác nhận hoàn tiền đơn ${bookingCode}`,
+      subject: `[TourNow] Xác nhận hoàn tiền đơn ${bookingCode}`,
       html: `
         <h2>Xin chào ${fullName},</h2>
         <p>Yêu cầu hoàn tiền cho đơn <strong>${bookingCode}</strong> đã được xử lý.</p>
@@ -127,13 +127,13 @@ export class MailService {
   ): Promise<void> {
     await this.enqueueMail({
       to,
-      subject: `[Tour Booking] Nhắc hạn thanh toán 70% còn lại cho đơn ${bookingCode}`,
+      subject: `[TourNow] Nhắc hạn thanh toán phần còn lại cho đơn ${bookingCode}`,
       html: `
         <h2>Xin chào ${fullName},</h2>
-        <p>Đơn đặt tour <strong>${bookingCode}</strong> của bạn (khởi hành ngày <strong>${startDate.toLocaleDateString('vi-VN')}</strong>) sắp đến hạn thanh toán phần tiền 70% còn lại.</p>
+        <p>Đơn đặt tour <strong>${bookingCode}</strong> của bạn (khởi hành ngày <strong>${startDate.toLocaleDateString('vi-VN')}</strong>) sắp đến hạn thanh toán phần còn lại.</p>
         <p>Số tiền cần thanh toán: <strong>${remainingAmount.toLocaleString('vi-VN')} VNĐ</strong></p>
         <p>Hạn chót thanh toán (trước ngày khởi hành 3 ngày): <strong>${deadlineDate.toLocaleString('vi-VN')}</strong></p>
-        <p>Vui lòng hoàn tất thanh toán đúng hạn để tránh hệ thống tự động hủy đơn và mất cọc theo chính sách.</p>
+        <p>Vui lòng hoàn tất thanh toán đúng hạn để đảm bảo giữ chỗ cho chuyến đi của bạn.</p>
       `,
     });
   }
@@ -146,11 +146,11 @@ export class MailService {
   ): Promise<void> {
     await this.enqueueMail({
       to,
-      subject: `[Tour Booking] Thông báo tự động hủy đơn ${bookingCode} do quá hạn thanh toán 70%`,
+      subject: `[TourNow] Thông báo hủy đơn ${bookingCode} do quá hạn thanh toán`,
       html: `
         <h2>Xin chào ${fullName},</h2>
-        <p>Đơn đặt tour <strong>${bookingCode}</strong> (khởi hành ngày <strong>${startDate.toLocaleDateString('vi-VN')}</strong>) đã bị hệ thống <strong>tự động hủy</strong> do quá hạn thanh toán 70% còn lại (trước ngày khởi hành 3 ngày).</p>
-        <p>Số chỗ của đơn đã được hoàn lại cho đợt khởi hành. Theo chính sách QT4 (&lt; 3 ngày trước khởi hành), khoản tiền đặt cọc không được hoàn lại.</p>
+        <p>Đơn đặt tour <strong>${bookingCode}</strong> (khởi hành ngày <strong>${startDate.toLocaleDateString('vi-VN')}</strong>) đã tự động hủy do quá hạn thanh toán phần còn lại (trước ngày khởi hành 3 ngày).</p>
+        <p>Theo chính sách hủy tour (dưới 3 ngày trước khởi hành), khoản tiền đặt cọc không được hoàn lại.</p>
       `,
     });
   }

@@ -52,7 +52,7 @@ export const AdminBookingsPage: React.FC = () => {
       const res = await bookingsService.processFinalPayments();
       setNotice({
         type: 'success',
-        text: `Đã quét hạn thanh toán 70%: gửi email nhắc ${res.remindedCount} đơn, tự hủy ${res.cancelledCount} đơn quá hạn.`,
+        text: `Đã kiểm tra đơn đến hạn thanh toán: gửi email nhắc ${res.remindedCount} đơn, hủy ${res.cancelledCount} đơn quá hạn.`,
       });
       await load();
     } catch (err) {
@@ -68,7 +68,7 @@ export const AdminBookingsPage: React.FC = () => {
         <div>
           <h1 className="font-heading text-2xl font-bold text-navy-900">Quản lý Đơn đặt tour</h1>
           <p className="mt-1 text-sm text-body">
-            Theo dõi toàn bộ đơn đặt chỗ, tiến độ cọc 30% và trạng thái thanh toán của khách hàng.
+            Theo dõi toàn bộ đơn đặt tour và tiến độ thanh toán của khách hàng.
           </p>
         </div>
         <button
@@ -78,7 +78,7 @@ export const AdminBookingsPage: React.FC = () => {
           className="btn-outline"
         >
           <BellRing className="h-4 w-4" />
-          {sweeping ? 'Đang quét hạn 70%...' : 'Quét hạn thanh toán 70%'}
+          {sweeping ? 'Đang kiểm tra...' : 'Kiểm tra đơn đến hạn'}
         </button>
       </div>
 

@@ -105,7 +105,7 @@ function resolveFonts(): { regular: string; bold: string } {
 export class ExportsService {
   async generatePassengerManifestExcel(data: PassengerManifestExportData): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'Tour Booking System';
+    workbook.creator = 'TourNow';
     workbook.created = new Date();
 
     const sheet = workbook.addWorksheet('Danh sach doan', {
@@ -364,7 +364,7 @@ export class ExportsService {
       doc
         .font('Regular')
         .fontSize(9.5)
-        .text('Tour Booking System — Xác nhận đặt chỗ & thanh toán điện tử', 60, 78);
+        .text('TourNow — Xác nhận đặt chỗ & thanh toán điện tử', 60, 78);
 
       doc
         .font('Bold')
@@ -520,7 +520,7 @@ export class ExportsService {
         .font('Regular')
         .fontSize(8.5)
         .text(
-          'Hóa đơn điện tử được tạo tự động từ hệ thống Tour Booking System. ' +
+          'Hóa đơn điện tử được tạo tự động từ hệ thống TourNow. ' +
             'Quý khách vui lòng mang theo CCCD/Passport bản gốc khi tham gia chuyến đi.',
           { align: 'center' },
         );

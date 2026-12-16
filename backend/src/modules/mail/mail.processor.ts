@@ -29,7 +29,7 @@ export class MailProcessor {
     const mailPass = this.configService.get<string>('MAIL_PASS', '');
     const from = this.configService.get<string>(
       'MAIL_FROM',
-      mailUser ? `"Tour Booking System" <${mailUser}>` : 'no-reply@tourbooking.local',
+      mailUser ? `"TourNow" <${mailUser}>` : 'no-reply@tournow.vn',
     );
 
     if (

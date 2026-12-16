@@ -127,7 +127,7 @@ export const AdminDashboardPage: React.FC = () => {
         <div>
           <h1 className="font-heading text-2xl font-bold text-navy-900">Tổng quan & Thống kê</h1>
           <p className="mt-1 text-sm text-body">
-            Dữ liệu trực tiếp từ 3 API Analytics (N06): Doanh thu thực thu, Công nợ cọc 70% và Tỷ lệ lấp đầy.
+            Theo dõi doanh thu thực thu, công nợ chờ thu và tỷ lệ lấp đầy các đợt khởi hành.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -194,7 +194,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
 
         <div className="card-base p-5">
-          <p className="text-xs font-medium text-body">Công nợ cọc 70% chờ thu</p>
+          <p className="text-xs font-medium text-body">Công nợ còn lại chờ thu</p>
           <p className="tabular mt-2 font-heading text-2xl font-bold text-navy-900">
             {loading ? '...' : formatVND(depositDebt70)}
           </p>
@@ -320,10 +320,11 @@ export const AdminDashboardPage: React.FC = () => {
         <div className="card-base overflow-hidden">
           <div className="border-b border-border p-5">
             <h2 className="font-heading text-lg font-semibold text-navy-900">
-              Công nợ cọc 70% theo Tour
+              Công nợ chờ thu theo Tour
             </h2>
             <p className="text-xs text-body">
-              Danh sách các tour có đơn đã cọc 30% và còn số tiền 70% chờ thanh toán trước ngày khởi hành.
+              Danh sách các tour có đơn đã đặt cọc và còn phần thanh toán còn lại trước ngày khởi
+              hành.
             </p>
           </div>
           <div className="overflow-x-auto">
@@ -363,7 +364,7 @@ export const AdminDashboardPage: React.FC = () => {
               Đợt khởi hành & Tỷ lệ lấp đầy
             </h2>
             <p className="text-xs text-body">
-              Xác nhận hoàn thành chuyến đi để mở quyền đánh giá cho khách hàng (QT6).
+              Xác nhận hoàn tất sau khi đoàn kết thúc hành trình.
             </p>
           </div>
           <div className="flex items-center gap-3">
