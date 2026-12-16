@@ -1,0 +1,3095 @@
+{
+  "info": {
+    "name": "TourNow API Collection (v1.0)",
+    "description": "Complete Postman Collection exported from TourNow NestJS OpenAPI specification (includes Auth/OTP, Tours/Filters, Bookings/Passengers, Payments/VietQR/Gateway, Exports Excel/PDF, Notifications & Analytics).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Root",
+      "item": [
+        {
+          "name": "TourNow API service metadata endpoint",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": []
+            },
+            "description": "TourNow API service metadata endpoint"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "G01 — Đăng ký tài khoản mới (sinh token kích hoạt 24h)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@example.com\",\n  \"password\": \"Password123!\",\n  \"fullName\": \"Nguyễn Văn A\",\n  \"phone\": \"0987654321\"\n}"
+            },
+            "description": "G01 — Đăng ký tài khoản mới (sinh token kích hoạt 24h)"
+          }
+        },
+        {
+          "name": "G02 — Kích hoạt tài khoản bằng token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/activate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "activate"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"a1b2c3d4e5f6...\"\n}"
+            },
+            "description": "G02 — Kích hoạt tài khoản bằng token"
+          }
+        },
+        {
+          "name": "U01 — Đăng nhập JWT (chặn INACTIVE/LOCKED - QT8)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@example.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "description": "U01 — Đăng nhập JWT (chặn INACTIVE/LOCKED - QT8)"
+          }
+        },
+        {
+          "name": "U02 — Làm mới Access Token bằng Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\"\n}"
+            },
+            "description": "U02 — Làm mới Access Token bằng Refresh Token"
+          }
+        },
+        {
+          "name": "U02 — Đăng xuất (Redis Blacklist + thu hồi Refresh Token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\"\n}"
+            },
+            "description": "U02 — Đăng xuất (Redis Blacklist + thu hồi Refresh Token)"
+          }
+        },
+        {
+          "name": "G02 — Gửi lại email kích hoạt tài khoản (sinh token mới 24h)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/resend-activation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "resend-activation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@example.com\"\n}"
+            },
+            "description": "G02 — Gửi lại email kích hoạt tài khoản (sinh token mới 24h)"
+          }
+        },
+        {
+          "name": "Quên mật khẩu — Gửi mã OTP 6 chữ số qua email (hạn 15 phút)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@example.com\"\n}"
+            },
+            "description": "Quên mật khẩu — Gửi mã OTP 6 chữ số qua email (hạn 15 phút)"
+          }
+        },
+        {
+          "name": "Đặt lại mật khẩu mới bằng mã OTP 6 chữ số (thu hồi toàn bộ Refresh Token cũ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "reset-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@example.com\",\n  \"otp\": \"482915\",\n  \"newPassword\": \"NewPassword123!\"\n}"
+            },
+            "description": "Đặt lại mật khẩu mới bằng mã OTP 6 chữ số (thu hồi toàn bộ Refresh Token cũ)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "U03 — Xem thông tin hồ sơ cá nhân",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            },
+            "description": "U03 — Xem thông tin hồ sơ cá nhân"
+          }
+        },
+        {
+          "name": "U03 — Cập nhật thông tin hồ sơ cá nhân",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Nguyễn Văn B\",\n  \"phone\": \"0912345678\"\n}"
+            },
+            "description": "U03 — Cập nhật thông tin hồ sơ cá nhân"
+          }
+        },
+        {
+          "name": "U04 — Đổi mật khẩu (bắt buộc xác minh mật khẩu hiện tại)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/me/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"OldPassword123!\",\n  \"newPassword\": \"NewPassword123!\"\n}"
+            },
+            "description": "U04 — Đổi mật khẩu (bắt buộc xác minh mật khẩu hiện tại)"
+          }
+        },
+        {
+          "name": "U13 — Tải lên ảnh đại diện (jpg/png/webp <= 5MB)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/me/avatar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "avatar"
+              ]
+            },
+            "description": "U13 — Tải lên ảnh đại diện (jpg/png/webp <= 5MB)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin - Users",
+      "item": [
+        {
+          "name": "A01 — Danh sách người dùng (tìm kiếm, lọc, phân trang)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "keyword",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A01 — Danh sách người dùng (tìm kiếm, lọc, phân trang)"
+          }
+        },
+        {
+          "name": "A01 — Xem chi tiết người dùng theo ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/users/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID người dùng"
+                }
+              ]
+            },
+            "description": "A01 — Xem chi tiết người dùng theo ID"
+          }
+        },
+        {
+          "name": "A02 — Khóa / Mở khóa tài khoản người dùng (QT8)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/users/:id/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                ":id",
+                "status"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID người dùng"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"LOCKED\"\n}"
+            },
+            "description": "A02 — Khóa / Mở khóa tài khoản người dùng (QT8)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Categories",
+      "item": [
+        {
+          "name": "G03 — Danh sách danh mục Tour công khai kèm số lượng tour",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ]
+            },
+            "description": "G03 — Danh sách danh mục Tour công khai kèm số lượng tour"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin - Categories",
+      "item": [
+        {
+          "name": "A03 — Danh sách danh mục Tour (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "categories"
+              ]
+            },
+            "description": "A03 — Danh sách danh mục Tour (Admin)"
+          }
+        },
+        {
+          "name": "A03 — Tạo mới danh mục Tour",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "categories"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Du lịch biển đảo\",\n  \"slug\": \"du-lich-bien-dao\",\n  \"description\": \"Các tour nghỉ dưỡng và khám phá biển đảo nổi tiếng\"\n}"
+            },
+            "description": "A03 — Tạo mới danh mục Tour"
+          }
+        },
+        {
+          "name": "A03 — Chi tiết danh mục Tour theo ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "categories",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID danh mục"
+                }
+              ]
+            },
+            "description": "A03 — Chi tiết danh mục Tour theo ID"
+          }
+        },
+        {
+          "name": "A03 — Cập nhật danh mục Tour",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "categories",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID danh mục"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Du lịch biển đảo\",\n  \"slug\": \"du-lich-bien-dao\",\n  \"description\": \"Các tour nghỉ dưỡng và khám phá biển đảo nổi tiếng\"\n}"
+            },
+            "description": "A03 — Cập nhật danh mục Tour"
+          }
+        },
+        {
+          "name": "A03 — Xóa danh mục Tour (QT7: chặn xóa khi còn tour)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/categories/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "categories",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID danh mục cần xóa"
+                }
+              ]
+            },
+            "description": "A03 — Xóa danh mục Tour (QT7: chặn xóa khi còn tour)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tours",
+      "item": [
+        {
+          "name": "G04 — Tìm kiếm & lọc Tour đa tiêu chí (danh mục, địa điểm, giá, ngày đi, sắp xếp)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tours",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tours"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "Page number",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Items per page",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Search keyword (title, destination, departure location)",
+                  "disabled": true
+                },
+                {
+                  "key": "categoryId",
+                  "value": "",
+                  "description": "Filter by category ID",
+                  "disabled": true
+                },
+                {
+                  "key": "categorySlug",
+                  "value": "",
+                  "description": "Filter by category slug",
+                  "disabled": true
+                },
+                {
+                  "key": "departureLocation",
+                  "value": "",
+                  "description": "Filter by departure location",
+                  "disabled": true
+                },
+                {
+                  "key": "destination",
+                  "value": "",
+                  "description": "Filter by destination",
+                  "disabled": true
+                },
+                {
+                  "key": "minPrice",
+                  "value": "",
+                  "description": "Minimum base price in VND",
+                  "disabled": true
+                },
+                {
+                  "key": "maxPrice",
+                  "value": "",
+                  "description": "Maximum base price in VND",
+                  "disabled": true
+                },
+                {
+                  "key": "departureDateFrom",
+                  "value": "",
+                  "description": "Filter tours with open schedules departing from this date (ISO 8601)",
+                  "disabled": true
+                },
+                {
+                  "key": "departureDateTo",
+                  "value": "",
+                  "description": "Filter tours with open schedules departing up to this date (ISO 8601)",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "Sort field",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "",
+                  "description": "Sort order",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "G04 — Tìm kiếm & lọc Tour đa tiêu chí (danh mục, địa điểm, giá, ngày đi, sắp xếp)"
+          }
+        },
+        {
+          "name": "Lấy danh sách điểm khởi hành và điểm đến đang có tour mở bán",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tours/filters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tours",
+                "filters"
+              ]
+            },
+            "description": "Lấy danh sách điểm khởi hành và điểm đến đang có tour mở bán"
+          }
+        },
+        {
+          "name": "G05 — Chi tiết Tour theo slug (lịch trình, album ảnh, lịch còn chỗ & review)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tours/:slug",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tours",
+                ":slug"
+              ],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": "1",
+                  "description": "Slug duy nhất của Tour"
+                }
+              ]
+            },
+            "description": "G05 — Chi tiết Tour theo slug (lịch trình, album ảnh, lịch còn chỗ & review)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin - Tours",
+      "item": [
+        {
+          "name": "A04 — Danh sách Tour cho Admin (tìm kiếm, lọc, phân trang)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/tours",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "tours"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "Page number",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Items per page",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Search by title, destination or departure location",
+                  "disabled": true
+                },
+                {
+                  "key": "categoryId",
+                  "value": "",
+                  "description": "Filter by category ID",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Filter by tour status",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A04 — Danh sách Tour cho Admin (tìm kiếm, lọc, phân trang)"
+          }
+        },
+        {
+          "name": "A04 — Tạo mới Tour du lịch (tự sinh slug duy nhất)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/tours",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "tours"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": 1,\n  \"title\": \"Tour Phú Quốc 3N2Đ — Khám phá Nam Đảo\",\n  \"slug\": \"tour-phu-quoc-3n2d-kham-pha-nam-dao\",\n  \"description\": \"Hành trình nghỉ dưỡng và lặn ngắm san hô tại Phú Quốc.\",\n  \"itinerary\": \"Ngày 1: Đón sân bay - Sunset Sanato. Ngày 2: Cano 4 đảo. Ngày 3: Mua sắm - Tiễn bay.\",\n  \"includedServices\": \"Xe du lịch đưa đón theo lịch trình\\nKhách sạn 4 sao tiêu chuẩn\\nHướng dẫn viên suốt tuyến\",\n  \"excludedServices\": \"Vé máy bay khứ hồi\\nChi phí cá nhân ngoài chương trình\\nThuế VAT\",\n  \"basePrice\": 4500000,\n  \"durationDays\": 3,\n  \"maxAdvanceBookingDays\": 60,\n  \"departureLocation\": \"TP. Hồ Chí Minh\",\n  \"destination\": \"Phú Quốc\",\n  \"status\": \"DRAFT\"\n}"
+            },
+            "description": "A04 — Tạo mới Tour du lịch (tự sinh slug duy nhất)"
+          }
+        },
+        {
+          "name": "A04 — Chi tiết Tour theo ID (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/tours/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "tours",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID Tour"
+                }
+              ]
+            },
+            "description": "A04 — Chi tiết Tour theo ID (Admin)"
+          }
+        },
+        {
+          "name": "A04 — Cập nhật thông tin Tour du lịch",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/tours/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "tours",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID Tour"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": 1,\n  \"title\": \"Tour Phú Quốc 3N2Đ — Khám phá Nam Đảo\",\n  \"slug\": \"tour-phu-quoc-3n2d-kham-pha-nam-dao\",\n  \"description\": \"Hành trình nghỉ dưỡng và lặn ngắm san hô tại Phú Quốc.\",\n  \"itinerary\": \"Ngày 1: Đón sân bay - Sunset Sanato. Ngày 2: Cano 4 đảo. Ngày 3: Mua sắm - Tiễn bay.\",\n  \"includedServices\": \"Xe du lịch đưa đón theo lịch trình\\nKhách sạn 4 sao tiêu chuẩn\\nHướng dẫn viên suốt tuyến\",\n  \"excludedServices\": \"Vé máy bay khứ hồi\\nChi phí cá nhân ngoài chương trình\\nThuế VAT\",\n  \"basePrice\": 4500000,\n  \"durationDays\": 3,\n  \"maxAdvanceBookingDays\": 60,\n  \"departureLocation\": \"TP. Hồ Chí Minh\",\n  \"destination\": \"Phú Quốc\",\n  \"status\": \"DRAFT\"\n}"
+            },
+            "description": "A04 — Cập nhật thông tin Tour du lịch"
+          }
+        },
+        {
+          "name": "A04 — Xóa Tour (QT7: chặn xóa khi còn đơn đặt tour hiệu lực)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/tours/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "tours",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID Tour cần xóa"
+                }
+              ]
+            },
+            "description": "A04 — Xóa Tour (QT7: chặn xóa khi còn đơn đặt tour hiệu lực)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Uploads",
+      "item": [
+        {
+          "name": "N01 — Danh sách album ảnh của Tour",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/tours/:tourId/images",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "tours",
+                ":tourId",
+                "images"
+              ],
+              "variable": [
+                {
+                  "key": "tourId",
+                  "value": "1",
+                  "description": "ID Tour"
+                }
+              ]
+            },
+            "description": "N01 — Danh sách album ảnh của Tour"
+          }
+        },
+        {
+          "name": "N01 — Upload album nhiều ảnh Tour (jpg/png/webp <= 5MB, tối đa 10 ảnh/lần)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/tours/:tourId/images",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "tours",
+                ":tourId",
+                "images"
+              ],
+              "variable": [
+                {
+                  "key": "tourId",
+                  "value": "1",
+                  "description": "ID Tour"
+                }
+              ]
+            },
+            "description": "N01 — Upload album nhiều ảnh Tour (jpg/png/webp <= 5MB, tối đa 10 ảnh/lần)"
+          }
+        },
+        {
+          "name": "N01 — Xóa ảnh Tour (đồng bộ cả DB và file trên đĩa)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/tours/:tourId/images/:attachmentId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "tours",
+                ":tourId",
+                "images",
+                ":attachmentId"
+              ],
+              "variable": [
+                {
+                  "key": "tourId",
+                  "value": "1",
+                  "description": "ID Tour"
+                },
+                {
+                  "key": "attachmentId",
+                  "value": "1",
+                  "description": "UUID của bản ghi ảnh trong bảng attachments"
+                }
+              ]
+            },
+            "description": "N01 — Xóa ảnh Tour (đồng bộ cả DB và file trên đĩa)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin - Schedules",
+      "item": [
+        {
+          "name": "A05 — Danh sách đợt khởi hành (lọc theo tourId, status, phân trang)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/schedules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "schedules"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "Page number",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Items per page",
+                  "disabled": true
+                },
+                {
+                  "key": "tourId",
+                  "value": "",
+                  "description": "Filter by Tour ID",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Filter by schedule status",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Search by tour title or destination",
+                  "disabled": true
+                },
+                {
+                  "key": "fromDate",
+                  "value": "",
+                  "description": "Filter schedules departing on or after this date (ISO 8601)",
+                  "disabled": true
+                },
+                {
+                  "key": "toDate",
+                  "value": "",
+                  "description": "Filter schedules departing on or before this date (ISO 8601)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A05 — Danh sách đợt khởi hành (lọc theo tourId, status, phân trang)"
+          }
+        },
+        {
+          "name": "A05 — Tạo mới đợt khởi hành cho Tour",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/schedules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "schedules"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tourId\": 1,\n  \"startDate\": \"2026-12-20T07:00:00.000Z\",\n  \"endDate\": \"2026-12-22T18:00:00.000Z\",\n  \"price\": 4500000,\n  \"childPrice\": 3150000,\n  \"infantPrice\": 0,\n  \"maxParticipants\": 20,\n  \"status\": \"OPEN\"\n}"
+            },
+            "description": "A05 — Tạo mới đợt khởi hành cho Tour"
+          }
+        },
+        {
+          "name": "A05 — Chi tiết đợt khởi hành theo ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/schedules/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "schedules",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID đợt khởi hành"
+                }
+              ]
+            },
+            "description": "A05 — Chi tiết đợt khởi hành theo ID"
+          }
+        },
+        {
+          "name": "A05 — Cập nhật đợt khởi hành",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/schedules/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "schedules",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID đợt khởi hành"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"startDate\": \"2026-12-20T07:00:00.000Z\",\n  \"endDate\": \"2026-12-22T18:00:00.000Z\",\n  \"price\": 4500000,\n  \"childPrice\": 3150000,\n  \"infantPrice\": 0,\n  \"maxParticipants\": 20,\n  \"status\": \"OPEN\"\n}"
+            },
+            "description": "A05 — Cập nhật đợt khởi hành"
+          }
+        },
+        {
+          "name": "A05 — Xóa đợt khởi hành (QT7: chặn xóa khi còn đơn hiệu lực)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/schedules/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "schedules",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID đợt khởi hành cần xóa"
+                }
+              ]
+            },
+            "description": "A05 — Xóa đợt khởi hành (QT7: chặn xóa khi còn đơn hiệu lực)"
+          }
+        },
+        {
+          "name": "Xuất danh sách hành khách (đoàn & bảo hiểm du lịch) theo đợt khởi hành",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/schedules/:id/passengers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "schedules",
+                ":id",
+                "passengers"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID đợt khởi hành"
+                }
+              ]
+            },
+            "description": "Xuất danh sách hành khách (đoàn & bảo hiểm du lịch) theo đợt khởi hành"
+          }
+        },
+        {
+          "name": "Xuất file Excel (.xlsx) hoặc PDF danh sách đoàn hành khách theo đợt khởi hành",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/schedules/:id/passengers/export",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "schedules",
+                ":id",
+                "passengers",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "",
+                  "description": "Định dạng file xuất (mặc định: xlsx)",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID đợt khởi hành"
+                }
+              ]
+            },
+            "description": "Xuất file Excel (.xlsx) hoặc PDF danh sách đoàn hành khách theo đợt khởi hành"
+          }
+        },
+        {
+          "name": "A11 — Admin xác nhận hoàn thành chuyến đi (chuyển các đơn PAID sang COMPLETED)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/schedules/:id/complete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "schedules",
+                ":id",
+                "complete"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "A11 — Admin xác nhận hoàn thành chuyến đi (chuyển các đơn PAID sang COMPLETED)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Favorites",
+      "item": [
+        {
+          "name": "U05 — Toggle thêm hoặc bỏ Tour khỏi danh sách yêu thích",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/tours/:id/favorite",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tours",
+                ":id",
+                "favorite"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "U05 — Toggle thêm hoặc bỏ Tour khỏi danh sách yêu thích"
+          }
+        },
+        {
+          "name": "U05 — Xem danh sách Tour yêu thích của cá nhân có phân trang",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users/me/favorites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "favorites"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "U05 — Xem danh sách Tour yêu thích của cá nhân có phân trang"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reviews",
+      "item": [
+        {
+          "name": "U12 — Khách hàng viết đánh giá cho Tour đã hoàn thành (QT6)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/tours/:tourId/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tours",
+                ":tourId",
+                "reviews"
+              ],
+              "variable": [
+                {
+                  "key": "tourId",
+                  "value": "1",
+                  "description": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Chuyến đi rất tuyệt vời, hướng dẫn viên nhiệt tình!\",\n  \"bookingId\": 1\n}"
+            },
+            "description": "U12 — Khách hàng viết đánh giá cho Tour đã hoàn thành (QT6)"
+          }
+        },
+        {
+          "name": "Danh sách đánh giá đã duyệt (APPROVED) & điểm trung bình của Tour",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tours/:tourId/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tours",
+                ":tourId",
+                "reviews"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "Page number (1-indexed)",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Number of items per page",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "Field name to sort by",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "",
+                  "description": "Sort direction",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "tourId",
+                  "value": "1",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Danh sách đánh giá đã duyệt (APPROVED) & điểm trung bình của Tour"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin - Reviews",
+      "item": [
+        {
+          "name": "A12 — Danh sách đánh giá (lọc theo trạng thái/tour, phân trang)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "reviews"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "Page number (1-indexed)",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "Number of items per page",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "Field name to sort by",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "",
+                  "description": "Sort direction",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "tourId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A12 — Danh sách đánh giá (lọc theo trạng thái/tour, phân trang)"
+          }
+        },
+        {
+          "name": "A12 — Admin kiểm duyệt đánh giá (APPROVED / HIDDEN)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/reviews/:id/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "reviews",
+                ":id",
+                "status"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": ""
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"\"\n}"
+            },
+            "description": "A12 — Admin kiểm duyệt đánh giá (APPROVED / HIDDEN)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Vouchers",
+      "item": [
+        {
+          "name": "Kiểm tra hợp lệ & tính số tiền giảm của mã Voucher (QT5)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/vouchers/validate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "vouchers",
+                "validate"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"SUMMER2026\",\n  \"orderAmount\": 5000000\n}"
+            },
+            "description": "Kiểm tra hợp lệ & tính số tiền giảm của mã Voucher (QT5)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin - Vouchers",
+      "item": [
+        {
+          "name": "A06 — Tạo mã giảm giá mới (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/vouchers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "vouchers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"SUMMER2026\",\n  \"discountType\": \"PERCENT\",\n  \"discountValue\": 15,\n  \"maxDiscountAmount\": 500000,\n  \"minOrderAmount\": 1000000,\n  \"usageLimit\": 100,\n  \"startAt\": \"2026-01-01T00:00:00.000Z\",\n  \"endAt\": \"2026-12-31T23:59:59.000Z\",\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "description": "A06 — Tạo mã giảm giá mới (Admin)"
+          }
+        },
+        {
+          "name": "A06 — Danh sách mã giảm giá (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/vouchers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "vouchers"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A06 — Danh sách mã giảm giá (Admin)"
+          }
+        },
+        {
+          "name": "A06 — Cập nhật mã giảm giá (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/vouchers/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "vouchers",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID mã giảm giá"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"SUMMER2026\",\n  \"discountType\": \"PERCENT\",\n  \"discountValue\": 15,\n  \"maxDiscountAmount\": 500000,\n  \"minOrderAmount\": 1000000,\n  \"usageLimit\": 100,\n  \"startAt\": \"2026-01-01T00:00:00.000Z\",\n  \"endAt\": \"2026-12-31T23:59:59.000Z\",\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "description": "A06 — Cập nhật mã giảm giá (Admin)"
+          }
+        },
+        {
+          "name": "A06 — Vô hiệu hóa mã giảm giá (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/vouchers/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "vouchers",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID mã giảm giá"
+                }
+              ]
+            },
+            "description": "A06 — Vô hiệu hóa mã giảm giá (Admin)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bookings",
+      "item": [
+        {
+          "name": "U07 — Tạo đơn đặt tour mới (khóa dòng FOR UPDATE — QT1, QT2, QT3, QT5)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tourScheduleId\": 1,\n  \"numPeople\": 2,\n  \"paymentOption\": \"DEPOSIT\",\n  \"voucherCode\": \"SUMMER2026\",\n  \"note\": \"Yêu cầu phòng tầng cao\",\n  \"passengers\": \"\"\n}"
+            },
+            "description": "U07 — Tạo đơn đặt tour mới (khóa dòng FOR UPDATE — QT1, QT2, QT3, QT5)"
+          }
+        },
+        {
+          "name": "U08 — Xem danh sách đơn đặt tour của chính mình",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookings/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings",
+                "me"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "fromDate",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "toDate",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "U08 — Xem danh sách đơn đặt tour của chính mình"
+          }
+        },
+        {
+          "name": "U08 — Xem chi tiết đơn đặt tour của chính mình",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookings/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID đơn đặt tour"
+                }
+              ]
+            },
+            "description": "U08 — Xem chi tiết đơn đặt tour của chính mình"
+          }
+        },
+        {
+          "name": "Xuất hóa đơn PDF đơn đặt tour & lịch sử thanh toán của chính mình",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookings/:id/invoice/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings",
+                ":id",
+                "invoice",
+                "pdf"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID đơn đặt tour"
+                }
+              ]
+            },
+            "description": "Xuất hóa đơn PDF đơn đặt tour & lịch sử thanh toán của chính mình"
+          }
+        },
+        {
+          "name": "U11 — Hủy đơn đặt tour, nhả chỗ & tự động tính hoàn tiền (QT4)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookings/:id/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings",
+                ":id",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID đơn đặt tour cần hủy"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cancelReason\": \"Thay đổi lịch trình cá nhân\"\n}"
+            },
+            "description": "U11 — Hủy đơn đặt tour, nhả chỗ & tự động tính hoàn tiền (QT4)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin - Bookings",
+      "item": [
+        {
+          "name": "A07 — Lọc toàn bộ đơn đặt tour (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/bookings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "bookings"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "fromDate",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "toDate",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "tourId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "tourScheduleId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "userId",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "A07 — Lọc toàn bộ đơn đặt tour (Admin)"
+          }
+        },
+        {
+          "name": "A07 — Xem chi tiết đơn đặt tour (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/bookings/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "bookings",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID đơn đặt tour"
+                }
+              ]
+            },
+            "description": "A07 — Xem chi tiết đơn đặt tour (Admin)"
+          }
+        },
+        {
+          "name": "Xuất hóa đơn PDF đơn đặt tour & thanh toán (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/bookings/:id/invoice/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "bookings",
+                ":id",
+                "invoice",
+                "pdf"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID đơn đặt tour"
+                }
+              ]
+            },
+            "description": "Xuất hóa đơn PDF đơn đặt tour & thanh toán (Admin)"
+          }
+        },
+        {
+          "name": "Quét ngay hạn đóng nốt 70%: gửi email nhắc hạn (3–5 ngày trước đi) & tự động hủy đơn quá hạn (< 3 ngày)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/bookings/process-final-payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "bookings",
+                "process-final-payments"
+              ]
+            },
+            "description": "Quét ngay hạn đóng nốt 70%: gửi email nhắc hạn (3–5 ngày trước đi) & tự động hủy đơn quá hạn (< 3 ngày)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payments",
+      "item": [
+        {
+          "name": "U09 — Tạo yêu cầu đặt cọc 30% / thanh toán 100% / thanh toán 70% còn lại (QT3)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookings/:id/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings",
+                ":id",
+                "payments"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID đơn đặt tour"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentType\": \"\",\n  \"paymentMethod\": \"BANK_TRANSFER\",\n  \"amount\": 1500000,\n  \"transactionRef\": \"VCB-123456789\",\n  \"note\": \"Chuyển khoản đặt cọc tour\",\n  \"proofUrl\": \"/uploads/proof-123.png\"\n}"
+            },
+            "description": "U09 — Tạo yêu cầu đặt cọc 30% / thanh toán 100% / thanh toán 70% còn lại (QT3)"
+          }
+        },
+        {
+          "name": "U10 — Xem lịch sử giao dịch thanh toán của đơn đặt tour",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookings/:id/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings",
+                ":id",
+                "payments"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID đơn đặt tour"
+                }
+              ]
+            },
+            "description": "U10 — Xem lịch sử giao dịch thanh toán của đơn đặt tour"
+          }
+        },
+        {
+          "name": "Thanh toán tức thì qua Cổng thanh toán giả lập (VNPay/MoMo) — tự ký & xác thực Webhook HMAC-SHA256",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookings/:id/payments/mock-gateway",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bookings",
+                ":id",
+                "payments",
+                "mock-gateway"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID đơn đặt tour"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentType\": \"\",\n  \"amount\": 1500000,\n  \"provider\": \"VNPAY\",\n  \"idempotencyKey\": \"idem-gw-001\"\n}"
+            },
+            "description": "Thanh toán tức thì qua Cổng thanh toán giả lập (VNPay/MoMo) — tự ký & xác thực Webhook HMAC-SHA256"
+          }
+        },
+        {
+          "name": "N04 — Mock Payment Webhook (HMAC Signature + Idempotency Key)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/webhook/mock",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "webhook",
+                "mock"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingCode\": \"BK-M1A2B3-XYZ1\",\n  \"paymentType\": \"\",\n  \"amount\": 1500000,\n  \"idempotencyKey\": \"idem-key-001\",\n  \"transactionRef\": \"GW-TXN-999999\"\n}"
+            },
+            "description": "N04 — Mock Payment Webhook (HMAC Signature + Idempotency Key)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin - Payments",
+      "item": [
+        {
+          "name": "A08 — Xác nhận giao dịch đặt cọc / thanh toán (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/payments/:id/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "payments",
+                ":id",
+                "verify"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID giao dịch thanh toán"
+                }
+              ]
+            },
+            "description": "A08 — Xác nhận giao dịch đặt cọc / thanh toán (Admin)"
+          }
+        },
+        {
+          "name": "A09 — Từ chối giao dịch thanh toán không hợp lệ (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/payments/:id/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "payments",
+                ":id",
+                "reject"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID giao dịch thanh toán"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Không tìm thấy giao dịch trong sao kê ngân hàng\"\n}"
+            },
+            "description": "A09 — Từ chối giao dịch thanh toán không hợp lệ (Admin)"
+          }
+        },
+        {
+          "name": "A10 — Xác nhận đã hoàn tiền cho giao dịch REFUND (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/payments/:id/refund",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "payments",
+                ":id",
+                "refund"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": "ID giao dịch hoàn tiền (REFUND)"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transactionRef\": \"REF-VCB-987654\",\n  \"note\": \"Đã hoàn tiền qua chuyển khoản\"\n}"
+            },
+            "description": "A10 — Xác nhận đã hoàn tiền cho giao dịch REFUND (Admin)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin - Analytics",
+      "item": [
+        {
+          "name": "N06 (API-042) — Thống kê doanh thu thực thu (PAID - REFUNDED) theo tháng & danh mục",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/analytics/revenue",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "analytics",
+                "revenue"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "",
+                  "description": "Filter revenue by calendar year (e.g. 2026)",
+                  "disabled": true
+                },
+                {
+                  "key": "fromDate",
+                  "value": "",
+                  "description": "Start date (ISO 8601, e.g. 2026-01-01)",
+                  "disabled": true
+                },
+                {
+                  "key": "toDate",
+                  "value": "",
+                  "description": "End date (ISO 8601, e.g. 2026-12-31)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "N06 (API-042) — Thống kê doanh thu thực thu (PAID - REFUNDED) theo tháng & danh mục"
+          }
+        },
+        {
+          "name": "N06 (API-043) — Thống kê công nợ đặt cọc đang chờ đóng nốt 70%",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/analytics/deposit-receivables",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "analytics",
+                "deposit-receivables"
+              ]
+            },
+            "description": "N06 (API-043) — Thống kê công nợ đặt cọc đang chờ đóng nốt 70%"
+          }
+        },
+        {
+          "name": "N06 (API-044) — Thống kê tỷ lệ lấp đầy (bookedCount / maxParticipants) các đợt khởi hành",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/analytics/occupancy",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "analytics",
+                "occupancy"
+              ],
+              "query": [
+                {
+                  "key": "tourId",
+                  "value": "",
+                  "description": "Filter occupancy by specific tour ID",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Filter by schedule status",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "N06 (API-044) — Thống kê tỷ lệ lấp đầy (bookedCount / maxParticipants) các đợt khởi hành"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "Lấy danh sách thông báo gần nhất của người dùng hiện tại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "",
+                  "description": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Lấy danh sách thông báo gần nhất của người dùng hiện tại"
+          }
+        },
+        {
+          "name": "Xóa toàn bộ thông báo của người dùng hiện tại",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            },
+            "description": "Xóa toàn bộ thông báo của người dùng hiện tại"
+          }
+        },
+        {
+          "name": "Đánh dấu tất cả thông báo là đã đọc",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/notifications/read-all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "read-all"
+              ]
+            },
+            "description": "Đánh dấu tất cả thông báo là đã đọc"
+          }
+        },
+        {
+          "name": "Đánh dấu một thông báo cụ thể là đã đọc",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/notifications/:id/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                ":id",
+                "read"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Đánh dấu một thông báo cụ thể là đã đọc"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "N09 — Kiểm tra trạng thái kết nối MySQL & Redis",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "N09 — Kiểm tra trạng thái kết nối MySQL & Redis"
+          }
+        }
+      ]
+    }
+  ]
+}

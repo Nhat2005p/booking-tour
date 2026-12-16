@@ -1,7 +1,7 @@
-import { CheckCircle2, Info, Plus, PowerOff } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Info, Plus, PowerOff } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { DateInput } from '../../components/DateInput';
-import { Modal } from '../../components/Modal';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Pagination } from '../../components/Pagination';
 import { SelectDropdown } from '../../components/SelectDropdown';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -12,6 +12,10 @@ import { vouchersService } from '../../services/commerce.service';
 import type { Voucher, VoucherDiscountType, VoucherStatus } from '../../types';
 
 export const AdminVouchersPage: React.FC = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isCreateMode = location.pathname.endsWith('/new');
+
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -19,7 +23,6 @@ export const AdminVouchersPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const [modalOpen, setModalOpen] = useState(false);
   const [code, setCode] = useState('');
   const [discountType, setDiscountType] = useState<VoucherDiscountType>('PERCENT');
   const [discountValue, setDiscountValue] = useState('10');
@@ -45,6 +48,20 @@ export const AdminVouchersPage: React.FC = () => {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (isCreateMode) {
+      setCode('');
+      setDiscountType('PERCENT');
+      setDiscountValue('10');
+      setMaxDiscountAmount('1000000');
+      setMinOrderAmount('3000000');
+      setUsageLimit('50');
+      setStartAt('');
+      setEndAt('');
+      setNotice(null);
+    }
+  }, [isCreateMode]);
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -61,9 +78,9 @@ export const AdminVouchersPage: React.FC = () => {
         endAt: `${endAt}T23:59:59.000Z`,
         status: 'ACTIVE',
       });
-      setModalOpen(false);
       setNotice({ type: 'success', text: 'Đã tạo mã giảm giá mới thành công.' });
       await load();
+      navigate('/admin/vouchers');
     } catch (err) {
       setNotice({ type: 'error', text: getErrorMessage(err) });
     } finally {
@@ -82,6 +99,159 @@ export const AdminVouchersPage: React.FC = () => {
     }
   };
 
+  if (isCreateMode) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <button
+              type="button"
+              onClick={() => navigate('/admin/vouchers')}
+              className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-teal-800 hover:underline"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Quay lại danh sách Mã giảm giá
+            </button>
+            <h1 className="font-heading text-2xl font-bold text-navy-900">Tạo mã giảm giá mới</h1>
+            <p className="mt-1 text-sm text-body">
+              Thiết lập mã ưu đãi theo phần trăm hoặc số tiền cố định, giới hạn lượt dùng và thời gian hiệu lực.
+            </p>
+          </div>
+        </div>
+
+        {notice && (
+          <div
+            className={`flex items-center gap-2.5 rounded-md border px-4 py-3 text-sm ${
+              notice.type === 'success'
+                ? 'border-teal-500 bg-teal-100 text-teal-800'
+                : 'border-red-600 bg-red-100 text-red-800'
+            }`}
+          >
+            {notice.type === 'success' ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            ) : (
+              <Info className="h-4 w-4 shrink-0" />
+            )}
+            <span>{notice.text}</span>
+          </div>
+        )}
+
+        <div className="card-base max-w-3xl p-6">
+          <form onSubmit={handleCreate} className="space-y-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-navy-900">Mã code</label>
+                <input
+                  type="text"
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  placeholder="SUMMER2027"
+                  className="input-base uppercase"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-navy-900">Loại giảm</label>
+                <SelectDropdown
+                  value={discountType}
+                  onChange={(val) => setDiscountType(val as VoucherDiscountType)}
+                  options={[
+                    { value: 'PERCENT', label: 'Theo phần trăm (%)' },
+                    { value: 'FIXED', label: 'Số tiền cố định (VNĐ)' },
+                  ]}
+                  ariaLabel="Loại giảm giá"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-navy-900">Giá trị giảm</label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={discountValue}
+                  onChange={(e) => setDiscountValue(e.target.value)}
+                  className="input-base tabular"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                  Giảm tối đa (VNĐ)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={maxDiscountAmount}
+                  onChange={(e) => setMaxDiscountAmount(e.target.value)}
+                  className="input-base tabular"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                  Đơn tối thiểu (VNĐ)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={minOrderAmount}
+                  onChange={(e) => setMinOrderAmount(e.target.value)}
+                  className="input-base tabular"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                  Giới hạn lượt dùng
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={usageLimit}
+                  onChange={(e) => setUsageLimit(e.target.value)}
+                  className="input-base tabular"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-navy-900">Ngày bắt đầu</label>
+                <DateInput
+                  required
+                  value={startAt}
+                  onChange={setStartAt}
+                  direction="up"
+                  ariaLabel="Ngày bắt đầu"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-navy-900">Ngày kết thúc</label>
+                <DateInput
+                  required
+                  value={endAt}
+                  onChange={setEndAt}
+                  minDate={startAt || undefined}
+                  align="right"
+                  direction="up"
+                  ariaLabel="Ngày kết thúc"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2.5 border-t border-border pt-4">
+              <button
+                type="button"
+                onClick={() => navigate('/admin/vouchers')}
+                className="btn-outline"
+              >
+                Hủy
+              </button>
+              <button type="submit" disabled={saving} className="btn-cta">
+                {saving ? 'Đang tạo...' : 'Tạo mã giảm giá'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -93,10 +263,7 @@ export const AdminVouchersPage: React.FC = () => {
         </div>
         <button
           type="button"
-          onClick={() => {
-            setCode('');
-            setModalOpen(true);
-          }}
+          onClick={() => navigate('/admin/vouchers/new')}
           className="btn-cta"
         >
           <Plus className="h-4 w-4" />
@@ -203,115 +370,6 @@ export const AdminVouchersPage: React.FC = () => {
       </div>
 
       <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
-
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Tạo mã giảm giá mới">
-        <form onSubmit={handleCreate} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Mã code</label>
-              <input
-                type="text"
-                required
-                value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                placeholder="SUMMER2027"
-                className="input-base uppercase"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Loại giảm</label>
-              <SelectDropdown
-                value={discountType}
-                onChange={(val) => setDiscountType(val as VoucherDiscountType)}
-                options={[
-                  { value: 'PERCENT', label: 'Theo phần trăm (%)' },
-                  { value: 'FIXED', label: 'Số tiền cố định (VNĐ)' },
-                ]}
-                ariaLabel="Loại giảm giá"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Giá trị giảm</label>
-              <input
-                type="number"
-                required
-                min={1}
-                value={discountValue}
-                onChange={(e) => setDiscountValue(e.target.value)}
-                className="input-base tabular"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">
-                Giảm tối đa (VNĐ)
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={maxDiscountAmount}
-                onChange={(e) => setMaxDiscountAmount(e.target.value)}
-                className="input-base tabular"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">
-                Đơn tối thiểu (VNĐ)
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={minOrderAmount}
-                onChange={(e) => setMinOrderAmount(e.target.value)}
-                className="input-base tabular"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">
-                Giới hạn lượt dùng
-              </label>
-              <input
-                type="number"
-                required
-                min={1}
-                value={usageLimit}
-                onChange={(e) => setUsageLimit(e.target.value)}
-                className="input-base tabular"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Ngày bắt đầu</label>
-              <DateInput
-                required
-                value={startAt}
-                onChange={setStartAt}
-                direction="up"
-                ariaLabel="Ngày bắt đầu"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Ngày kết thúc</label>
-              <DateInput
-                required
-                value={endAt}
-                onChange={setEndAt}
-                minDate={startAt || undefined}
-                align="right"
-                direction="up"
-                ariaLabel="Ngày kết thúc"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setModalOpen(false)} className="btn-outline">
-              Hủy
-            </button>
-            <button type="submit" disabled={saving} className="btn-cta">
-              {saving ? 'Đang tạo...' : 'Tạo mã giảm giá'}
-            </button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 };

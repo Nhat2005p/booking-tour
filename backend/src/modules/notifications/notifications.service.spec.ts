@@ -101,10 +101,13 @@ describe('NotificationsService', () => {
     });
   });
 
-  it('should mark all notifications read and clear all notifications', async () => {
-    mockNotificationRepo.update.mockResolvedValue({ affected: 3 });
+  it('should mark single notification read, mark all read and clear all notifications', async () => {
+    mockNotificationRepo.update
+      .mockResolvedValueOnce({ affected: 1 })
+      .mockResolvedValueOnce({ affected: 3 });
     mockNotificationRepo.delete.mockResolvedValue({ affected: 3 });
 
+    expect(await service.markRead(2, 'uuid-1')).toEqual({ updated: true });
     expect(await service.markAllRead(2)).toEqual({ updatedCount: 3 });
     expect(await service.clearAll(2)).toEqual({ deletedCount: 3 });
   });

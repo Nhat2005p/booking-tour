@@ -1,16 +1,22 @@
-import { CheckCircle2, Info, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Info, Pencil, Plus, Trash2 } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Modal } from '../../components/Modal';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getErrorMessage } from '../../lib/api';
 import { categoriesService } from '../../services/users-categories.service';
 import type { Category } from '../../types';
 
 export const AdminCategoriesPage: React.FC = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { id: editId } = useParams<{ id?: string }>();
+  const isCreateRoute = location.pathname.endsWith('/new');
+  const isEditRoute = Boolean(editId);
+  const isFormPage = isCreateRoute || isEditRoute;
+
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Category | null>(null);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
@@ -30,20 +36,35 @@ export const AdminCategoriesPage: React.FC = () => {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (isCreateRoute) {
+      setEditing(null);
+      setName('');
+      setSlug('');
+      setDescription('');
+    } else if (isEditRoute && categories.length > 0) {
+      const found = categories.find((c) => String(c.id) === String(editId));
+      if (found) {
+        setEditing(found);
+        setName(found.name);
+        setSlug(found.slug);
+        setDescription(found.description || '');
+      }
+    }
+  }, [isCreateRoute, isEditRoute, editId, categories]);
+
   const openCreate = () => {
-    setEditing(null);
-    setName('');
-    setSlug('');
-    setDescription('');
-    setModalOpen(true);
+    setNotice(null);
+    navigate('/admin/categories/new');
   };
 
   const openEdit = (cat: Category) => {
+    setNotice(null);
     setEditing(cat);
     setName(cat.name);
     setSlug(cat.slug);
     setDescription(cat.description || '');
-    setModalOpen(true);
+    navigate(`/admin/categories/${cat.id}/edit`);
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -66,8 +87,8 @@ export const AdminCategoriesPage: React.FC = () => {
         });
         setNotice({ type: 'success', text: 'Đã tạo danh mục mới thành công.' });
       }
-      setModalOpen(false);
       await load();
+      navigate('/admin/categories');
     } catch (err) {
       setNotice({ type: 'error', text: getErrorMessage(err) });
     } finally {
@@ -88,6 +109,99 @@ export const AdminCategoriesPage: React.FC = () => {
       });
     }
   };
+
+  if (isFormPage) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-6">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => navigate('/admin/categories')}
+            className="btn-outline h-9 px-3 text-xs"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Quay lại danh sách
+          </button>
+        </div>
+
+        <div>
+          <h1 className="font-heading text-2xl font-bold text-navy-900">
+            {editing ? 'Chỉnh sửa danh mục Tour' : 'Thêm danh mục Tour mới'}
+          </h1>
+          <p className="mt-1 text-sm text-body">
+            Điền thông tin chi tiết cho nhóm danh mục tour du lịch.
+          </p>
+        </div>
+
+        {notice && (
+          <div
+            className={`flex items-center gap-2.5 rounded-md border px-4 py-3 text-sm ${
+              notice.type === 'success'
+                ? 'border-teal-500 bg-teal-100 text-teal-800'
+                : 'border-red-600 bg-red-100 text-red-800'
+            }`}
+          >
+            {notice.type === 'success' ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            ) : (
+              <Info className="h-4 w-4 shrink-0" />
+            )}
+            <span>{notice.text}</span>
+          </div>
+        )}
+
+        <div className="card-base p-6 lg:p-8">
+          <form onSubmit={handleSave} className="space-y-5">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-navy-900">Tên danh mục</label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="VD: Tour Ẩm Thực Miền Tây"
+                className="input-base"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                Đường dẫn (tự động tạo nếu để trống)
+              </label>
+              <input
+                type="text"
+                value={slug}
+                onChange={(e) => setSlug(e.target.value)}
+                placeholder="tour-am-thuc-mien-tay"
+                className="input-base"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-navy-900">Mô tả</label>
+              <textarea
+                rows={4}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Mô tả ngắn gọn về nhóm danh mục tour..."
+                className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
+              />
+            </div>
+            <div className="flex justify-end gap-2.5 border-t border-border pt-4">
+              <button
+                type="button"
+                onClick={() => navigate('/admin/categories')}
+                className="btn-outline"
+              >
+                Hủy
+              </button>
+              <button type="submit" disabled={saving} className="btn-cta">
+                {saving ? 'Đang lưu...' : 'Lưu danh mục'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -178,55 +292,6 @@ export const AdminCategoriesPage: React.FC = () => {
           </table>
         </div>
       </div>
-
-      <Modal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editing ? 'Chỉnh sửa danh mục' : 'Thêm danh mục mới'}
-      >
-        <form onSubmit={handleSave} className="space-y-4">
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-navy-900">Tên danh mục</label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="VD: Tour Ẩm Thực Miền Tây"
-              className="input-base"
-            />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-navy-900">
-              Đường dẫn (tự động tạo nếu để trống)
-            </label>
-            <input
-              type="text"
-              value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-              placeholder="tour-am-thuc-mien-tay"
-              className="input-base"
-            />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-navy-900">Mô tả</label>
-            <textarea
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
-            />
-          </div>
-          <div className="flex justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setModalOpen(false)} className="btn-outline">
-              Hủy
-            </button>
-            <button type="submit" disabled={saving} className="btn-cta">
-              {saving ? 'Đang lưu...' : 'Lưu danh mục'}
-            </button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 };

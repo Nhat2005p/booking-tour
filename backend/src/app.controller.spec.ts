@@ -16,7 +16,8 @@ describe('AppController', () => {
     it('should return ok status', () => {
       const result = appController.getInfo();
       expect(result.status).toBe('ok');
-      expect(result.service).toBe('tour-booking-system');
+      expect(result.service).toBe('tournow-api');
+      expect(result.brand).toBe('TourNow');
     });
   });
 });

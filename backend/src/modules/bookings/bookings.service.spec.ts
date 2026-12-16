@@ -11,10 +11,11 @@ import {
   BookingStatus,
   PassengerType,
   PaymentOption,
+  PaymentStatus,
   TourScheduleStatus,
 } from '../../common/constants/enums';
 import { RedisService } from '../../common/redis/redis.service';
-import { Booking, Payment, TourSchedule } from '../../database/entities';
+import { Booking, Payment, TourSchedule, Voucher } from '../../database/entities';
 import { MailService } from '../mail/mail.service';
 import { VouchersService } from '../vouchers/vouchers.service';
 import { BookingsService } from './bookings.service';
@@ -33,6 +34,7 @@ describe('BookingsService (QT1-QT5)', () => {
     findOne: jest.fn(),
     create: jest.fn((_entity, data) => data),
     save: jest.fn(async (_entity, data) => ({ id: 1, ...data })),
+    update: jest.fn().mockResolvedValue({ affected: 0 }),
   };
 
   const mockDataSource = {
@@ -317,6 +319,94 @@ describe('BookingsService (QT1-QT5)', () => {
     expect(res.booking.status).toBe(BookingStatus.CANCELLED);
     expect(res.refundPayment).toBeDefined();
     expect((res.refundPayment as Payment).amount).toBe('800000');
+  });
+
+  it('Việc 1: should reopen FULL -> OPEN, fail PENDING payments, and restore voucher.usedCount when cancelling PENDING_PAYMENT booking', async () => {
+    const schedule = {
+      id: 1,
+      status: TourScheduleStatus.FULL,
+      maxParticipants: 5,
+      bookedCount: 5,
+      startDate: new Date(Date.now() + 10 * 24 * 3600 * 1000),
+    } as TourSchedule;
+    const voucher = { id: 9, usedCount: 3 } as Voucher;
+
+    mockQb.getOne
+      .mockResolvedValueOnce({
+        id: 1,
+        userId: 1,
+        tourScheduleId: 1,
+        voucherId: 9,
+        numPeople: 2,
+        paidAmount: '0',
+        status: BookingStatus.PENDING_PAYMENT,
+      } as Booking)
+      .mockResolvedValueOnce(schedule)
+      .mockResolvedValueOnce(voucher);
+
+    const res = await service.cancelBooking(1, 1, { cancelReason: 'Đổi kế hoạch' });
+
+    expect(res.refundAmount).toBe(0);
+    expect(schedule.bookedCount).toBe(3);
+    expect(schedule.status).toBe(TourScheduleStatus.OPEN);
+    expect(mockManager.update).toHaveBeenCalledWith(
+      Payment,
+      { bookingId: 1, status: PaymentStatus.PENDING },
+      expect.objectContaining({ status: PaymentStatus.FAILED }),
+    );
+    expect(voucher.usedCount).toBe(2);
+  });
+
+  it('Việc 1: should throw clean Vietnamese error message when cancelling COMPLETED booking', async () => {
+    mockQb.getOne.mockResolvedValueOnce({
+      id: 1,
+      userId: 1,
+      status: BookingStatus.COMPLETED,
+    } as Booking);
+
+    await expect(service.cancelBooking(1, 1, {})).rejects.toMatchObject({
+      response: {
+        errorCode: 'BOOKING_CANNOT_CANCEL',
+        message: 'Không thể hủy đơn vì đơn đang ở trạng thái đã hoàn thành',
+      },
+    });
+  });
+
+  it('Việc 1: should reopen FULL -> OPEN and restore voucher.usedCount in expireOverdueBookings', async () => {
+    const listQb = {
+      select: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getMany: jest.fn().mockResolvedValue([{ id: 5 }]),
+    };
+    mockBookingRepo.createQueryBuilder.mockReturnValueOnce(listQb);
+
+    const schedule = {
+      id: 2,
+      status: TourScheduleStatus.FULL,
+      maxParticipants: 10,
+      bookedCount: 10,
+      startDate: new Date(Date.now() + 5 * 24 * 3600 * 1000),
+    } as TourSchedule;
+    const voucher = { id: 7, usedCount: 1 } as Voucher;
+
+    mockQb.getOne
+      .mockResolvedValueOnce({
+        id: 5,
+        tourScheduleId: 2,
+        voucherId: 7,
+        numPeople: 2,
+        status: BookingStatus.PENDING_PAYMENT,
+      } as Booking)
+      .mockResolvedValueOnce(schedule)
+      .mockResolvedValueOnce(voucher);
+
+    const count = await service.expireOverdueBookings();
+
+    expect(count).toBe(1);
+    expect(schedule.bookedCount).toBe(8);
+    expect(schedule.status).toBe(TourScheduleStatus.OPEN);
+    expect(voucher.usedCount).toBe(0);
   });
 
   it('U08: should list my bookings with status and date filters', async () => {

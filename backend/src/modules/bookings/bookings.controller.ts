@@ -38,10 +38,10 @@ import { CancelBookingDto, CreateBookingDto, QueryBookingDto } from './dto/booki
   type: ErrorResponseDto,
 })
 @ApiForbiddenResponse({
-  description: 'Chỉ tài khoản Khách hàng (USER) được phép đặt tour',
+  description: 'Không có quyền thực hiện thao tác trên đơn đặt tour này',
   type: ErrorResponseDto,
 })
-@Roles(UserRole.USER)
+@Roles(UserRole.USER, UserRole.ADMIN)
 @Controller('bookings')
 export class BookingsController {
   constructor(

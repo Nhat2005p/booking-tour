@@ -12,7 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import React from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '../components/Logo';
 import { NotificationBell } from '../components/NotificationBell';
 import { useAuth } from '../contexts/AuthContext';
@@ -32,6 +32,8 @@ const ADMIN_NAV = [
 export const AdminLayout: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const isDashboard = pathname === '/admin' || pathname === '/admin/';
 
   const handleLogout = async () => {
     await logout();
@@ -41,8 +43,9 @@ export const AdminLayout: React.FC = () => {
   return (
     <div className="flex min-h-screen bg-ivory">
       <aside className="sticky top-0 flex h-screen w-[264px] shrink-0 flex-col bg-navy-900 text-ivory">
-        <div className="px-6 py-6">
+        <div className="flex items-center justify-between gap-2 px-6 py-6">
           <Logo variant="dark" showAdminTag to="/admin" />
+          {!isDashboard && <NotificationBell />}
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
@@ -104,9 +107,6 @@ export const AdminLayout: React.FC = () => {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center justify-end border-b border-border bg-white px-6 py-3">
-          <NotificationBell />
-        </div>
         <main className="mx-auto w-full max-w-[1320px] flex-1 p-8">
           <Outlet />
         </main>

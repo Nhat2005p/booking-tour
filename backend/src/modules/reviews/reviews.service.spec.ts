@@ -3,7 +3,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { BookingStatus, ReviewStatus } from '../../common/constants/enums';
 import { PaginationQueryDto } from '../../common/dto';
+import { RedisService } from '../../common/redis/redis.service';
 import { Booking, Review, Tour } from '../../database/entities';
+import { NotificationsGateway } from '../notifications/notifications.gateway';
+import { TOUR_LIST_CACHE_PATTERN } from '../tours/tour-cache.constants';
 import { ReviewsService } from './reviews.service';
 
 describe('ReviewsService', () => {
@@ -49,6 +52,14 @@ describe('ReviewsService', () => {
     findOne: jest.fn(),
   };
 
+  const mockRedisService = {
+    delByPattern: jest.fn().mockResolvedValue(1),
+  };
+
+  const mockNotificationsGateway = {
+    notifyAdmins: jest.fn(),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
 
@@ -58,6 +69,8 @@ describe('ReviewsService', () => {
         { provide: getRepositoryToken(Review), useValue: mockReviewRepo },
         { provide: getRepositoryToken(Booking), useValue: mockBookingRepo },
         { provide: getRepositoryToken(Tour), useValue: mockTourRepo },
+        { provide: RedisService, useValue: mockRedisService },
+        { provide: NotificationsGateway, useValue: mockNotificationsGateway },
       ],
     }).compile();
 
@@ -116,6 +129,12 @@ describe('ReviewsService', () => {
         }),
       );
       expect(result.status).toBe(ReviewStatus.PENDING);
+      expect(mockNotificationsGateway.notifyAdmins).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'REVIEW_CREATED',
+          bookingId: 55,
+        }),
+      );
     });
 
     it('should filter by bookingId when dto.bookingId is provided', async () => {
@@ -216,6 +235,18 @@ describe('ReviewsService', () => {
       expect(mockReviewRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ id: 7, status: ReviewStatus.HIDDEN }),
       );
+      expect(mockRedisService.delByPattern).toHaveBeenCalledWith(TOUR_LIST_CACHE_PATTERN);
+    });
+
+    it('should not fail moderation when Redis cache invalidation throws', async () => {
+      mockReviewRepo.findOne.mockResolvedValue({
+        id: 8,
+        status: ReviewStatus.PENDING,
+      });
+      mockRedisService.delByPattern.mockRejectedValueOnce(new Error('Redis down'));
+
+      const result = await service.moderateReview(8, { status: ReviewStatus.APPROVED });
+      expect(result.status).toBe(ReviewStatus.APPROVED);
     });
   });
 });

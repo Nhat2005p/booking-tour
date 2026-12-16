@@ -60,6 +60,42 @@ export class BookingsService {
     return `${prefix}-${timestamp}-${random}`;
   }
 
+  private async releaseScheduleSeats(
+    manager: DataSource['manager'],
+    schedule: TourSchedule,
+    numPeople: number,
+    now: Date,
+  ): Promise<void> {
+    schedule.bookedCount = Math.max(0, schedule.bookedCount - numPeople);
+    if (
+      schedule.status === TourScheduleStatus.FULL &&
+      schedule.bookedCount < schedule.maxParticipants &&
+      schedule.startDate > now
+    ) {
+      schedule.status = TourScheduleStatus.OPEN;
+    }
+    await manager.save(TourSchedule, schedule);
+  }
+
+  private async restoreVoucherUsage(
+    manager: DataSource['manager'],
+    voucherId: number | null,
+  ): Promise<void> {
+    if (!voucherId) {
+      return;
+    }
+    const voucher = await manager
+      .createQueryBuilder(Voucher, 'voucher')
+      .setLock('pessimistic_write')
+      .where('voucher.id = :id', { id: voucherId })
+      .getOne();
+
+    if (voucher && voucher.usedCount > 0) {
+      voucher.usedCount -= 1;
+      await manager.save(Voucher, voucher);
+    }
+  }
+
   private normalizeEndDate(rawDate: string): Date {
     return rawDate.length === 10 ? new Date(`${rawDate}T23:59:59.999Z`) : new Date(rawDate);
   }
@@ -401,9 +437,17 @@ export class BookingsService {
           booking.status === BookingStatus.CANCELLED ||
           booking.status === BookingStatus.EXPIRED
         ) {
+          const statusLabelMap: Record<BookingStatus, string> = {
+            [BookingStatus.PENDING_PAYMENT]: 'chờ thanh toán',
+            [BookingStatus.DEPOSITED]: 'đã đặt cọc',
+            [BookingStatus.PAID]: 'đã thanh toán đủ',
+            [BookingStatus.COMPLETED]: 'đã hoàn thành',
+            [BookingStatus.CANCELLED]: 'đã hủy',
+            [BookingStatus.EXPIRED]: 'đã hết hạn',
+          };
           throw new BadRequestException({
             errorCode: 'BOOKING_CANNOT_CANCEL',
-            message: `Không thể hủy đơn ở trạng thái ${booking.status}`,
+            message: `Không thể hủy đơn vì đơn đang ở trạng thái ${statusLabelMap[booking.status]}`,
           });
         }
 
@@ -428,15 +472,16 @@ export class BookingsService {
           });
         }
 
-        // Hoàn trả số chỗ về TourSchedule
-        schedule.bookedCount = Math.max(0, schedule.bookedCount - booking.numPeople);
-        await manager.save(TourSchedule, schedule);
+        // Hoàn trả số chỗ về TourSchedule và mở lại FULL -> OPEN nếu còn chỗ
+        await this.releaseScheduleSeats(manager, schedule, booking.numPeople, now);
+
+        const wasPendingPayment = booking.status === BookingStatus.PENDING_PAYMENT;
 
         // QT4: Tính số tiền hoàn theo mốc ngày
         const paidAmount = Number(booking.paidAmount);
         let refundAmount = 0;
 
-        if (booking.status !== BookingStatus.PENDING_PAYMENT && paidAmount > 0) {
+        if (!wasPendingPayment && paidAmount > 0) {
           const daysBeforeDeparture = (schedule.startDate.getTime() - now.getTime()) / MS_PER_DAY;
           if (daysBeforeDeparture >= 7) {
             refundAmount = Math.round(paidAmount * 0.8);
@@ -445,6 +490,18 @@ export class BookingsService {
           } else {
             refundAmount = 0;
           }
+        }
+
+        // Chuyển các giao dịch PENDING hiện có sang FAILED để tránh Admin duyệt nhầm
+        await manager.update(
+          Payment,
+          { bookingId: booking.id, status: PaymentStatus.PENDING },
+          { status: PaymentStatus.FAILED, note: 'Đơn đặt tour đã bị hủy bởi khách hàng' },
+        );
+
+        // Hoàn lại lượt dùng Voucher nếu đơn bị hủy khi chưa thanh toán/chưa cọc
+        if (wasPendingPayment) {
+          await this.restoreVoucherUsage(manager, booking.voucherId);
         }
 
         booking.status = BookingStatus.CANCELLED;
@@ -515,9 +572,10 @@ export class BookingsService {
           .getOne();
 
         if (schedule) {
-          schedule.bookedCount = Math.max(0, schedule.bookedCount - booking.numPeople);
-          await manager.save(TourSchedule, schedule);
+          await this.releaseScheduleSeats(manager, schedule, booking.numPeople, now);
         }
+
+        await this.restoreVoucherUsage(manager, booking.voucherId);
 
         booking.status = BookingStatus.EXPIRED;
         await manager.save(Booking, booking);

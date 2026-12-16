@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   CheckCircle2,
   Image as ImageIcon,
   Info,
@@ -9,6 +10,7 @@ import {
   Upload,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Modal } from '../../components/Modal';
 import { Pagination } from '../../components/Pagination';
 import { SelectDropdown } from '../../components/SelectDropdown';
@@ -21,6 +23,13 @@ import { categoriesService } from '../../services/users-categories.service';
 import type { Attachment, Category, Tour, TourStatus } from '../../types';
 
 export const AdminToursPage: React.FC = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { id: editId } = useParams<{ id?: string }>();
+  const isCreateMode = location.pathname.endsWith('/new');
+  const isEditMode = Boolean(editId);
+  const isFormPage = isCreateMode || isEditMode;
+
   const [tours, setTours] = useState<Tour[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [page, setPage] = useState(1);
@@ -30,8 +39,8 @@ export const AdminToursPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Tour | null>(null);
+  const [formLoading, setFormLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [categoryId, setCategoryId] = useState<number>(1);
@@ -77,24 +86,7 @@ export const AdminToursPage: React.FC = () => {
     void load();
   }, [load]);
 
-  const openCreate = () => {
-    setEditing(null);
-    setCategoryId(Number(categories[0]?.id ?? 1));
-    setTitle('');
-    setDescription('');
-    setItinerary('');
-    setIncludedServices('');
-    setExcludedServices('');
-    setBasePrice('4500000');
-    setDurationDays('3');
-    setDepartureLocation('TP. Hồ Chí Minh');
-    setDestination('');
-    setMaxAdvanceBookingDays('');
-    setStatus('PUBLISHED');
-    setFormOpen(true);
-  };
-
-  const openEdit = (t: Tour) => {
+  const populateForm = useCallback((t: Tour) => {
     setEditing(t);
     setCategoryId(Number(t.categoryId));
     setTitle(t.title);
@@ -112,7 +104,49 @@ export const AdminToursPage: React.FC = () => {
         : '',
     );
     setStatus(t.status);
-    setFormOpen(true);
+  }, []);
+
+  useEffect(() => {
+    if (isCreateMode) {
+      setEditing(null);
+      setCategoryId(Number(categories[0]?.id ?? 1));
+      setTitle('');
+      setDescription('');
+      setItinerary('');
+      setIncludedServices('');
+      setExcludedServices('');
+      setBasePrice('4500000');
+      setDurationDays('3');
+      setDepartureLocation('TP. Hồ Chí Minh');
+      setDestination('');
+      setMaxAdvanceBookingDays('');
+      setStatus('PUBLISHED');
+      setNotice(null);
+      return;
+    }
+
+    if (isEditMode && editId) {
+      const targetId = Number(editId);
+      const localMatch = tours.find((t) => Number(t.id) === targetId);
+      if (localMatch) {
+        populateForm(localMatch);
+        return;
+      }
+      setFormLoading(true);
+      toursService
+        .getAdminById(targetId)
+        .then((t) => populateForm(t))
+        .catch((err) => setNotice({ type: 'error', text: getErrorMessage(err) }))
+        .finally(() => setFormLoading(false));
+    }
+  }, [isCreateMode, isEditMode, editId, categories, tours, populateForm]);
+
+  const openCreate = () => {
+    navigate('/admin/tours/new');
+  };
+
+  const openEdit = (t: Tour) => {
+    navigate(`/admin/tours/${t.id}/edit`);
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -141,8 +175,8 @@ export const AdminToursPage: React.FC = () => {
         await toursService.create(payload);
         setNotice({ type: 'success', text: 'Đã tạo tour mới thành công.' });
       }
-      setFormOpen(false);
       await load();
+      navigate('/admin/tours');
     } catch (err) {
       setNotice({ type: 'error', text: getErrorMessage(err) });
     } finally {
@@ -201,6 +235,223 @@ export const AdminToursPage: React.FC = () => {
       setNotice({ type: 'error', text: getErrorMessage(err) });
     }
   };
+
+  if (isFormPage) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <button
+              type="button"
+              onClick={() => navigate('/admin/tours')}
+              className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-teal-800 hover:underline"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Quay lại danh sách Tour
+            </button>
+            <h1 className="font-heading text-2xl font-bold text-navy-900">
+              {isEditMode ? 'Chỉnh sửa Tour du lịch' : 'Tạo Tour du lịch mới'}
+            </h1>
+            <p className="mt-1 text-sm text-body">
+              {isEditMode
+                ? 'Cập nhật thông tin hành trình, giá cơ bản, giới hạn ngày đặt trước và dịch vụ đi kèm.'
+                : 'Điền đầy đủ thông tin Tour, lịch trình từng ngày và dịch vụ để mở bán trên hệ thống.'}
+            </p>
+          </div>
+        </div>
+
+        {notice && (
+          <div
+            className={`flex items-center gap-2.5 rounded-md border px-4 py-3 text-sm ${
+              notice.type === 'success'
+                ? 'border-teal-500 bg-teal-100 text-teal-800'
+                : 'border-red-600 bg-red-100 text-red-800'
+            }`}
+          >
+            {notice.type === 'success' ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            ) : (
+              <Info className="h-4 w-4 shrink-0" />
+            )}
+            <span>{notice.text}</span>
+          </div>
+        )}
+
+        <div className="card-base max-w-4xl p-6">
+          {formLoading ? (
+            <p className="py-10 text-center text-sm text-body">Đang tải thông tin Tour...</p>
+          ) : (
+            <form onSubmit={handleSave} className="space-y-5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">Danh mục</label>
+                  <SelectDropdown
+                    value={String(categoryId)}
+                    onChange={(val) => setCategoryId(Number(val))}
+                    options={categories.map((c) => ({ value: String(c.id), label: c.name }))}
+                    placeholder="Chọn danh mục..."
+                    ariaLabel="Danh mục tour"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">Trạng thái</label>
+                  <SelectDropdown
+                    value={status}
+                    onChange={(val) => setStatus(val as TourStatus)}
+                    options={[
+                      { value: 'DRAFT', label: 'Bản nháp' },
+                      { value: 'PUBLISHED', label: 'Đang mở bán' },
+                      { value: 'CLOSED', label: 'Ngừng mở bán' },
+                    ]}
+                    ariaLabel="Trạng thái tour"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-navy-900">Tên Tour</label>
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="input-base"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">Điểm khởi hành</label>
+                  <input
+                    type="text"
+                    required
+                    value={departureLocation}
+                    onChange={(e) => setDepartureLocation(e.target.value)}
+                    className="input-base"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">Điểm đến</label>
+                  <input
+                    type="text"
+                    required
+                    value={destination}
+                    onChange={(e) => setDestination(e.target.value)}
+                    className="input-base"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                    Giá cơ bản (VNĐ)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={0}
+                    value={basePrice}
+                    onChange={(e) => setBasePrice(e.target.value)}
+                    className="input-base tabular"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                    Thời lượng (số ngày)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    value={durationDays}
+                    onChange={(e) => setDurationDays(e.target.value)}
+                    className="input-base tabular"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                    Giới hạn ngày đặt trước (tùy chọn, 1–365 ngày)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={maxAdvanceBookingDays}
+                    onChange={(e) => setMaxAdvanceBookingDays(e.target.value)}
+                    placeholder="Để trống nếu không giới hạn ngày đặt trước (VD: 30 hoặc 60)"
+                    className="input-base tabular"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-navy-900">Mô tả chi tiết</label>
+                <textarea
+                  required
+                  rows={4}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                  Lịch trình từng ngày (mỗi ngày 1 dòng)
+                </label>
+                <textarea
+                  required
+                  rows={6}
+                  value={itinerary}
+                  onChange={(e) => setItinerary(e.target.value)}
+                  placeholder="Ngày 1: Đón sân bay...&#10;Ngày 2: Khám phá đảo..."
+                  className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                    Dịch vụ bao gồm (mỗi mục 1 dòng, tùy chọn)
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={includedServices}
+                    onChange={(e) => setIncludedServices(e.target.value)}
+                    placeholder="Xe du lịch đời mới đưa đón theo lịch trình&#10;Khách sạn 4 sao tiêu chuẩn (2 khách/phòng)&#10;Hướng dẫn viên suốt tuyến&#10;Bảo hiểm du lịch trọn gói"
+                    className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                    Dịch vụ không bao gồm (mỗi mục 1 dòng, tùy chọn)
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={excludedServices}
+                    onChange={(e) => setExcludedServices(e.target.value)}
+                    placeholder="Vé máy bay / tàu xe đến điểm khởi hành&#10;Chi phí cá nhân, đồ uống ngoài chương trình&#10;Phụ thu phòng đơn&#10;Thuế VAT (nếu xuất hóa đơn)"
+                    className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2.5 border-t border-border pt-4">
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin/tours')}
+                  className="btn-outline"
+                >
+                  Hủy
+                </button>
+                <button type="submit" disabled={saving} className="btn-cta">
+                  {saving ? 'Đang lưu...' : isEditMode ? 'Lưu thay đổi' : 'Tạo Tour'}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -345,177 +596,6 @@ export const AdminToursPage: React.FC = () => {
       </div>
 
       <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
-
-      {/* Create / Edit Tour Modal */}
-      <Modal
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        title={editing ? 'Chỉnh sửa Tour' : 'Tạo Tour du lịch mới'}
-        maxWidthClass="max-w-2xl"
-      >
-        <form onSubmit={handleSave} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Danh mục</label>
-              <SelectDropdown
-                value={String(categoryId)}
-                onChange={(val) => setCategoryId(Number(val))}
-                options={categories.map((c) => ({ value: String(c.id), label: c.name }))}
-                placeholder="Chọn danh mục..."
-                ariaLabel="Danh mục tour"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Trạng thái</label>
-              <SelectDropdown
-                value={status}
-                onChange={(val) => setStatus(val as TourStatus)}
-                options={[
-                  { value: 'DRAFT', label: 'Bản nháp' },
-                  { value: 'PUBLISHED', label: 'Đang mở bán' },
-                  { value: 'CLOSED', label: 'Ngừng mở bán' },
-                ]}
-                ariaLabel="Trạng thái tour"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-navy-900">Tên Tour</label>
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="input-base"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Điểm khởi hành</label>
-              <input
-                type="text"
-                required
-                value={departureLocation}
-                onChange={(e) => setDepartureLocation(e.target.value)}
-                className="input-base"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Điểm đến</label>
-              <input
-                type="text"
-                required
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-                className="input-base"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">
-                Giá cơ bản (VNĐ)
-              </label>
-              <input
-                type="number"
-                required
-                min={0}
-                value={basePrice}
-                onChange={(e) => setBasePrice(e.target.value)}
-                className="input-base tabular"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">
-                Thời lượng (số ngày)
-              </label>
-              <input
-                type="number"
-                required
-                min={1}
-                value={durationDays}
-                onChange={(e) => setDurationDays(e.target.value)}
-                className="input-base tabular"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">
-                Giới hạn ngày đặt trước (tùy chọn, 1–365 ngày)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={365}
-                value={maxAdvanceBookingDays}
-                onChange={(e) => setMaxAdvanceBookingDays(e.target.value)}
-                placeholder="Để trống nếu không giới hạn ngày đặt trước (VD: 30 hoặc 60)"
-                className="input-base tabular"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-navy-900">Mô tả chi tiết</label>
-            <textarea
-              required
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-navy-900">
-              Lịch trình từng ngày (mỗi ngày 1 dòng)
-            </label>
-            <textarea
-              required
-              rows={4}
-              value={itinerary}
-              onChange={(e) => setItinerary(e.target.value)}
-              placeholder="Ngày 1: Đón sân bay...&#10;Ngày 2: Khám phá đảo..."
-              className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">
-                Dịch vụ bao gồm (mỗi mục 1 dòng, tùy chọn)
-              </label>
-              <textarea
-                rows={4}
-                value={includedServices}
-                onChange={(e) => setIncludedServices(e.target.value)}
-                placeholder="Xe du lịch đời mới đưa đón theo lịch trình&#10;Khách sạn 4 sao tiêu chuẩn (2 khách/phòng)&#10;Hướng dẫn viên suốt tuyến&#10;Bảo hiểm du lịch trọn gói"
-                className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">
-                Dịch vụ không bao gồm (mỗi mục 1 dòng, tùy chọn)
-              </label>
-              <textarea
-                rows={4}
-                value={excludedServices}
-                onChange={(e) => setExcludedServices(e.target.value)}
-                placeholder="Vé máy bay / tàu xe đến điểm khởi hành&#10;Chi phí cá nhân, đồ uống ngoài chương trình&#10;Phụ thu phòng đơn&#10;Thuế VAT (nếu xuất hóa đơn)"
-                className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setFormOpen(false)} className="btn-outline">
-              Hủy
-            </button>
-            <button type="submit" disabled={saving} className="btn-cta">
-              {saving ? 'Đang lưu...' : 'Lưu Tour'}
-            </button>
-          </div>
-        </form>
-      </Modal>
 
       {/* Tour Album Modal (N01) */}
       <Modal

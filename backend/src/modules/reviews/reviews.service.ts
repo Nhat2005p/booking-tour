@@ -2,17 +2,24 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BookingStatus, ReviewStatus } from '../../common/constants/enums';
 import { PaginatedResponseDto, PaginationQueryDto } from '../../common/dto';
+import { RedisService } from '../../common/redis/redis.service';
 import { Booking, Review, Tour } from '../../database/entities';
+import { NotificationsGateway } from '../notifications/notifications.gateway';
+import { TOUR_LIST_CACHE_PATTERN } from '../tours/tour-cache.constants';
 import { AdminReviewsQueryDto, CreateReviewDto, ModerateReviewDto } from './dto/reviews.dto';
 
 @Injectable()
 export class ReviewsService {
+  private readonly logger = new Logger(ReviewsService.name);
+
   constructor(
     @InjectRepository(Review)
     private readonly reviewRepo: Repository<Review>,
@@ -20,7 +27,18 @@ export class ReviewsService {
     private readonly bookingRepo: Repository<Booking>,
     @InjectRepository(Tour)
     private readonly tourRepo: Repository<Tour>,
+    @Optional() private readonly redisService?: RedisService,
+    @Optional() private readonly notificationsGateway?: NotificationsGateway,
   ) {}
+
+  private async invalidateTourListCache(): Promise<void> {
+    if (!this.redisService) return;
+    try {
+      await this.redisService.delByPattern(TOUR_LIST_CACHE_PATTERN);
+    } catch (err) {
+      this.logger.warn(`Failed to invalidate tour list cache: ${(err as Error).message}`);
+    }
+  }
 
   /**
    * U12 + QT6: Only users with a COMPLETED booking for the tour can review it,
@@ -76,7 +94,16 @@ export class ReviewsService {
       status: ReviewStatus.PENDING,
     });
 
-    return this.reviewRepo.save(review);
+    const saved = await this.reviewRepo.save(review);
+
+    this.notificationsGateway?.notifyAdmins({
+      type: 'REVIEW_CREATED',
+      title: 'Đánh giá mới cần kiểm duyệt',
+      message: `Khách hàng vừa gửi đánh giá ${saved.rating}★ cho tour "${tour.title}".`,
+      bookingId: Number(completedBooking.id),
+    });
+
+    return saved;
   }
 
   /**
@@ -163,6 +190,8 @@ export class ReviewsService {
     }
 
     review.status = dto.status;
-    return this.reviewRepo.save(review);
+    const saved = await this.reviewRepo.save(review);
+    await this.invalidateTourListCache();
+    return saved;
   }
 }

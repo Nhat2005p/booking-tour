@@ -121,9 +121,16 @@ export const App: React.FC = () => {
           >
             <Route index element={<AdminDashboardPage />} />
             <Route path="categories" element={<AdminCategoriesPage />} />
+            <Route path="categories/new" element={<AdminCategoriesPage />} />
+            <Route path="categories/:id/edit" element={<AdminCategoriesPage />} />
             <Route path="tours" element={<AdminToursPage />} />
+            <Route path="tours/new" element={<AdminToursPage />} />
+            <Route path="tours/:id/edit" element={<AdminToursPage />} />
             <Route path="schedules" element={<AdminSchedulesPage />} />
+            <Route path="schedules/new" element={<AdminSchedulesPage />} />
+            <Route path="schedules/:id/edit" element={<AdminSchedulesPage />} />
             <Route path="vouchers" element={<AdminVouchersPage />} />
+            <Route path="vouchers/new" element={<AdminVouchersPage />} />
             <Route path="bookings" element={<AdminBookingsPage />} />
             <Route path="payments" element={<AdminPaymentsPage />} />
             <Route path="reviews" element={<AdminReviewsPage />} />

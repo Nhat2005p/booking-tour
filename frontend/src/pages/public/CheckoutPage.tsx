@@ -326,12 +326,6 @@ export const CheckoutPage: React.FC = () => {
       navigate('/auth');
       return;
     }
-    if (user.role !== 'USER') {
-      setSubmitError(
-        'Tài khoản Quản trị viên không thể đặt tour. Vui lòng đăng nhập tài khoản Khách hàng.',
-      );
-      return;
-    }
     if (!selectedScheduleId) {
       setSubmitError('Đợt khởi hành này hiện không còn chỗ. Vui lòng chọn đợt khởi hành khác.');
       return;

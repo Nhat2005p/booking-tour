@@ -5,17 +5,24 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
+import { assertProductionSecrets, buildCorsOriginMatcher } from './common/utils/security.util';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
+
+  assertProductionSecrets(configService);
 
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     }),
   );
-  app.enableCors();
+  const corsOrigin = configService.get<string>('CORS_ORIGIN');
+  app.enableCors({
+    origin: buildCorsOriginMatcher(corsOrigin),
+    credentials: true,
+  });
   app.enableShutdownHooks();
 
   const apiPrefix = configService.get<string>('API_PREFIX', 'api/v1');

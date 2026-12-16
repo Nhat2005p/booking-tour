@@ -9,6 +9,29 @@ import {
 } from '../../common/constants/enums';
 import { Booking } from '../../database/entities';
 
+export interface RevenueReportExportData {
+  summary: {
+    grossPaid: number;
+    totalRefunded: number;
+    netRevenue: number;
+    paidTransactionsCount: number;
+    refundedTransactionsCount: number;
+  };
+  byMonth: Array<{
+    month: string;
+    grossPaid: number;
+    totalRefunded: number;
+    netRevenue: number;
+  }>;
+  byCategory: Array<{
+    categoryId: number;
+    categoryName: string;
+    grossPaid: number;
+    totalRefunded: number;
+    netRevenue: number;
+  }>;
+}
+
 export interface PassengerManifestExportData {
   schedule: {
     id: number;
@@ -527,5 +550,130 @@ export class ExportsService {
 
       doc.end();
     });
+  }
+
+  async generateRevenueReportExcel(
+    data: RevenueReportExportData,
+    filters?: { year?: number; fromDate?: string; toDate?: string },
+  ): Promise<Buffer> {
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'TourNow';
+    workbook.created = new Date();
+
+    const filterParts: string[] = [];
+    if (filters?.year) filterParts.push(`Năm: ${filters.year}`);
+    if (filters?.fromDate) filterParts.push(`Từ ngày: ${filters.fromDate}`);
+    if (filters?.toDate) filterParts.push(`Đến ngày: ${filters.toDate}`);
+    const filterLabel = filterParts.length > 0 ? filterParts.join(' | ') : 'Toàn thời gian';
+
+    // Sheet 1: Summary + Monthly breakdown
+    const monthSheet = workbook.addWorksheet('Doanh thu theo thang', {
+      pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true },
+    });
+
+    monthSheet.mergeCells('A1:D1');
+    const titleCell = monthSheet.getCell('A1');
+    titleCell.value = 'BÁO CÁO DOANH THU THỰC THU (TOURNOW)';
+    titleCell.font = { name: 'Arial', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
+    titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2942' } };
+    titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    monthSheet.getRow(1).height = 30;
+
+    monthSheet.mergeCells('A2:D2');
+    monthSheet.getCell('A2').value =
+      `Phạm vi lọc: ${filterLabel}   |   Xuất lúc: ${formatDateTimeVi(new Date())}`;
+    monthSheet.getCell('A2').font = { name: 'Arial', size: 10, italic: true };
+
+    monthSheet.addRow([]);
+
+    const summaryRows: Array<[string, number]> = [
+      ['Tổng thu (PAID)', data.summary.grossPaid],
+      ['Tổng hoàn tiền (REFUNDED)', data.summary.totalRefunded],
+      ['Doanh thu thực thu (NET)', data.summary.netRevenue],
+      ['Số giao dịch đã thu (PAID)', data.summary.paidTransactionsCount],
+      ['Số giao dịch hoàn tiền (REFUNDED)', data.summary.refundedTransactionsCount],
+    ];
+    summaryRows.forEach(([label, value], idx) => {
+      const row = monthSheet.addRow([label, value]);
+      row.getCell(1).font = { name: 'Arial', size: 10, bold: idx === 2 };
+      row.getCell(2).font = { name: 'Arial', size: 10, bold: idx === 2 };
+      row.getCell(2).numFmt = '#,##0';
+      row.getCell(2).alignment = { horizontal: 'right' };
+    });
+
+    monthSheet.addRow([]);
+
+    const monthHeader = monthSheet.addRow([
+      'Tháng (YYYY-MM)',
+      'Tổng thu PAID (VNĐ)',
+      'Tổng hoàn REFUNDED (VNĐ)',
+      'Doanh thu thực thu (VNĐ)',
+    ]);
+    monthHeader.height = 24;
+    monthHeader.eachCell((cell) => {
+      cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A5F' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    });
+
+    data.byMonth.forEach((m) => {
+      const row = monthSheet.addRow([m.month, m.grossPaid, m.totalRefunded, m.netRevenue]);
+      row.getCell(1).alignment = { horizontal: 'center' };
+      [2, 3, 4].forEach((col) => {
+        row.getCell(col).numFmt = '#,##0';
+        row.getCell(col).alignment = { horizontal: 'right' };
+      });
+    });
+
+    monthSheet.columns = [{ width: 32 }, { width: 24 }, { width: 26 }, { width: 26 }];
+
+    // Sheet 2: Category breakdown
+    const catSheet = workbook.addWorksheet('Doanh thu theo danh muc', {
+      pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true },
+    });
+
+    catSheet.mergeCells('A1:E1');
+    const catTitle = catSheet.getCell('A1');
+    catTitle.value = 'DOANH THU THỰC THU THEO DANH MỤC TOUR';
+    catTitle.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+    catTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2942' } };
+    catTitle.alignment = { horizontal: 'center', vertical: 'middle' };
+    catSheet.getRow(1).height = 28;
+
+    catSheet.addRow([]);
+
+    const catHeader = catSheet.addRow([
+      'STT',
+      'Danh mục Tour',
+      'Tổng thu PAID (VNĐ)',
+      'Tổng hoàn REFUNDED (VNĐ)',
+      'Doanh thu thực thu (VNĐ)',
+    ]);
+    catHeader.height = 24;
+    catHeader.eachCell((cell) => {
+      cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A5F' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    });
+
+    data.byCategory.forEach((c, idx) => {
+      const row = catSheet.addRow([
+        idx + 1,
+        c.categoryName,
+        c.grossPaid,
+        c.totalRefunded,
+        c.netRevenue,
+      ]);
+      row.getCell(1).alignment = { horizontal: 'center' };
+      [3, 4, 5].forEach((col) => {
+        row.getCell(col).numFmt = '#,##0';
+        row.getCell(col).alignment = { horizontal: 'right' };
+      });
+    });
+
+    catSheet.columns = [{ width: 8 }, { width: 32 }, { width: 24 }, { width: 26 }, { width: 26 }];
+
+    const arrayBuffer = await workbook.xlsx.writeBuffer();
+    return Buffer.from(arrayBuffer);
   }
 }

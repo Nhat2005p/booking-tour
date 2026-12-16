@@ -80,13 +80,15 @@ Hệ thống Backend REST API đặt tour du lịch trực tuyến xây dựng b
 | :--- | :--- | :---: | :--- |
 | `GET` | `/categories` | Public | `G03` — Danh sách danh mục công khai kèm `tourCount` |
 | `GET` | `/tours` | Public | `G04`, `N05` — Tìm kiếm & lọc Tour đa tiêu chí (Redis Cache-Aside 10 phút, tối ưu N+1) |
-| `GET` | `/tours/:slug` | Public | `G05` — Chi tiết Tour theo slug (lịch trình, album ảnh, lịch còn chỗ `availableSlots`, review & điểm TB) |
+| `GET` | `/tours/filters` | Public | Lấy danh sách điểm khởi hành & điểm đến động từ CSDL để đổ bộ lọc Frontend |
+| `GET` | `/tours/:slug` | Public | `G05` — Chi tiết Tour theo slug (lịch trình, dịch vụ bao gồm/không bao gồm, album ảnh, lịch còn chỗ `availableSlots`, review & điểm TB) |
 | `GET/POST/PATCH/DELETE` | `/admin/categories(/:id)` | Admin | `A03` — CRUD Danh mục Tour (chặn xóa QT7, tự xóa cache Tour) |
-| `GET/POST/PATCH/DELETE` | `/admin/tours(/:id)` | Admin | `A04` — CRUD Tour (tự sinh slug, cấu hình `maxAdvanceBookingDays`, chặn xóa QT7, tự xóa cache) |
-| `GET/POST/DELETE` | `/admin/tours/:tourId/images(/:imageId)` | Admin | `N01` — Quản lý & upload album nhiều ảnh Tour (tối đa 10 ảnh/lần) & xóa đồng bộ file đĩa |
-| `GET/POST/PATCH/DELETE` | `/admin/schedules(/:id)` | Admin | `A05` — CRUD Đợt khởi hành (`startDate < endDate`, `max >= booked`, chặn xóa QT7, tự xóa cache) |
-| `PATCH` | `/admin/schedules/:id/complete` | Admin | `A11` — Xác nhận hoàn thành chuyến đi (chuyển các đơn `PAID → COMPLETED`) |
-| `GET` | `/admin/schedules/:id/passengers` | Admin | Xuất danh sách hành khách (họ tên, ngày sinh, CCCD/Passport, ghi chú dị ứng) để mua bảo hiểm & điều hành đoàn |
+| `GET/POST/PATCH/DELETE` | `/admin/tours(/:id)` | Admin | `A04` — CRUD Tour (tự sinh slug, cấu hình `maxAdvanceBookingDays` & dịch vụ, chặn xóa QT7, tự xóa cache) |
+| `GET/POST/DELETE` | `/admin/tours/:tourId/images(/:imageId)` | Admin | `N01` — Quản lý & upload album nhiều ảnh Tour lên Cloudflare R2 (fallback ổ đĩa local) & xóa đồng bộ |
+| `GET/POST/PATCH/DELETE` | `/admin/schedules(/:id)` | Admin | `A05` — CRUD Đợt khởi hành (`startDate < endDate`, `max >= booked`, giá Người lớn/Trẻ em/Em bé, chặn xóa QT7) |
+| `PATCH` | `/admin/schedules/:id/complete` | Admin | `A11` — Xác nhận hoàn thành chuyến đi (chuyển các đơn `PAID → COMPLETED` + gửi thông báo Realtime) |
+| `GET` | `/admin/schedules/:id/passengers` | Admin | Xem danh sách hành khách (họ tên, ngày sinh, CCCD/Passport, ghi chú dị ứng) để mua bảo hiểm & điều hành đoàn |
+| `GET` | `/admin/schedules/:id/passengers/export` | Admin | Xuất file **Excel (`.xlsx`)** hoặc **PDF** (`?format=xlsx\|pdf`) danh sách đoàn hành khách (font Unicode tiếng Việt) |
 
 ### 4.3. Yêu thích & Đánh giá (`Favorites` & `Reviews`)
 | Method | Endpoint | Quyền | Chức năng |
@@ -106,24 +108,34 @@ Hệ thống Backend REST API đặt tour du lịch trực tuyến xây dựng b
 | `POST` | `/bookings` | User | `U07` — Đặt tour kèm Voucher, khóa dòng `FOR UPDATE`, check `maxAdvanceBookingDays`, tính cọc 30%, giữ chỗ 24h |
 | `GET` | `/bookings/me` | User | `U08` — Danh sách đơn đặt tour của cá nhân (lọc trạng thái, ngày) |
 | `GET` | `/bookings/:id` | User | `U08` — Chi tiết đơn & lịch sử thanh toán (đơn người khác trả `403`) |
+| `GET` | `/bookings/:id/invoice/pdf` | User | Xuất **Hóa đơn điện tử PDF** (tiếng Việt chuẩn Unicode) cho đơn đặt tour của chính mình |
 | `PATCH` | `/bookings/:id/cancel` | User | `U11` — Hủy đơn, hoàn chỗ về `TourSchedule`, tự tính hoàn tiền (QT4) |
 | `GET` | `/admin/bookings(/:id)` | Admin | `A07` — Lọc & xem chi tiết toàn bộ đơn đặt tour (kèm `passengers` & `payments`) |
+| `GET` | `/admin/bookings/:id/invoice/pdf` | Admin | Xuất **Hóa đơn điện tử PDF** cho bất kỳ đơn đặt tour nào |
 | `POST` | `/admin/bookings/process-final-payments` | Admin | Quét thủ công hạn đóng nốt 70%: gửi email nhắc hạn (3–5 ngày trước khởi hành) & tự hủy đơn quá hạn (< 3 ngày, hoàn chỗ) |
 | `POST` | `/bookings/:id/payments` | Auth | `U09` — Tạo yêu cầu cọc 30%, thanh toán 100% hoặc thanh toán 70% còn lại |
+| `POST` | `/bookings/:id/payments/mock-gateway` | Auth | Thanh toán tức thì qua Cổng thanh toán giả lập (VNPay/MoMo) — tự ký & xử lý qua Webhook HMAC-SHA256 |
 | `GET` | `/bookings/:id/payments` | Auth | `U10` — Lịch sử giao dịch thanh toán của đơn |
 | `POST` | `/payments/webhook/mock` | Public (HMAC) | `N04` — Mock Payment Webhook xác thực HMAC-SHA256 (`x-webhook-signature`) & Idempotency Key |
 | `PATCH` | `/admin/payments/:id/verify` | Admin | `A08` — Xác nhận giao dịch cọc/thanh toán trong Transaction + gửi email nền |
 | `PATCH` | `/admin/payments/:id/reject` | Admin | `A09` — Từ chối giao dịch thanh toán không hợp lệ |
 | `PATCH` | `/admin/payments/:id/refund` | Admin | `A10` — Xác nhận đã hoàn tiền (`REFUND → REFUNDED`) kèm `transactionRef` + gửi email nền |
 
-### 4.5. Thống kê & Vận hành (`Analytics` & `Health`)
+### 4.5. Thông báo Realtime, Thống kê & Vận hành (`Notifications`, `Analytics`, `Health`)
 | Method | Endpoint | Quyền | Chức năng |
 | :--- | :--- | :---: | :--- |
+| `WS` | `/notifications` (Socket.IO) | Auth (JWT) | Kênh WebSocket Realtime đẩy thông báo tức thì theo phòng `user:<id>` và `admins` |
+| `GET` | `/notifications` | Auth | Lấy danh sách thông báo đã lưu trong CSDL (kèm số lượng chưa đọc) |
+| `PATCH` | `/notifications/:id/read` | Auth | Đánh dấu 1 thông báo là đã đọc |
+| `PATCH` | `/notifications/read-all` | Auth | Đánh dấu tất cả thông báo là đã đọc |
+| `DELETE` | `/notifications` | Auth | Xóa toàn bộ thông báo cá nhân |
 | `GET` | `/admin/analytics/revenue` | Admin | `N06` — Doanh thu thực thu (`SUM(PAID) - SUM(REFUNDED)`) theo tháng & danh mục |
 | `GET` | `/admin/analytics/deposit-receivables` | Admin | `N06` — Công nợ đặt cọc đang chờ đóng nốt 70% |
 | `GET` | `/admin/analytics/occupancy` | Admin | `N06` — Tỷ lệ lấp đầy (`bookedCount / maxParticipants`) các đợt khởi hành |
-| `GET` | `/health` | Public | `N09` — Health Check kiểm tra kết nối thật của MySQL & Redis |
-| `GET` | `/` | Public | Service metadata & đường dẫn Swagger |
+| `GET` | `/health` | Public | `N09` — Health Check kiểm tra kết nối thật của MySQL & Redis (`service: "tournow-api"`) |
+| `GET` | `/` | Public | Service metadata (`TourNow API`) & đường dẫn Swagger |
+
+> **Postman Collection:** Đã xuất sẵn bộ sưu tập đầy đủ toàn bộ API tại [docs/TourNow_API.postman_collection.json](docs/TourNow_API.postman_collection.json) (import trực tiếp vào Postman).
 
 ---
 
@@ -195,8 +207,11 @@ cd nodejs-naitei16_tour-booking-system
   ```
 Mở file `backend/.env` và kiểm tra các thông số khớp với máy của bạn:
 ```env
+NODE_ENV=development
 PORT=3000
 API_PREFIX=api/v1
+# Danh sách domain Frontend được phép gọi API & WebSocket (ngăn bằng dấu phẩy)
+CORS_ORIGIN=http://localhost:5173,https://your-frontend.vercel.app
 
 DB_HOST=127.0.0.1
 DB_PORT=3306          # Đổi thành 3307 nếu dùng MariaDB/XAMPP port khác
@@ -207,12 +222,24 @@ DB_DATABASE=tour_booking
 REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
 
+# Bắt buộc đổi chuỗi bí mật mạnh khi NODE_ENV=production (chặn mọi giá trị change_me_*)
+JWT_ACCESS_SECRET=change_me_access_secret_key
+JWT_REFRESH_SECRET=change_me_refresh_secret_key
+PAYMENT_WEBHOOK_SECRET=change_me_hmac_webhook_secret
+
 # (Tùy chọn) Cấu hình Gmail App Password để gửi email kích hoạt & mã OTP quên mật khẩu thật
 MAIL_HOST=smtp.gmail.com
 MAIL_PORT=587
 MAIL_USER=your_email@gmail.com
 MAIL_PASS=your_gmail_app_password
-MAIL_FROM="Tour Booking System <your_email@gmail.com>"
+MAIL_FROM="TourNow <your_email@gmail.com>"
+
+# (Tùy chọn) Cloudflare R2 Object Storage — tự fallback về backend/public/uploads nếu để trống
+R2_ACCOUNT_ID=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+R2_BUCKET_NAME=
+R2_PUBLIC_URL=
 ```
 *(Nếu chưa cấu hình SMTP thật, hệ thống vẫn chạy bình thường — email sẽ được log/fallback an toàn không làm crash app.)*
 
@@ -324,3 +351,5 @@ npm run build      # Kiểm tra TypeScript (tsc -b) + Vite production build
    ```
 2. Đảm bảo `npm run lint`, `npm run build` và `npm run test` pass trước khi mở Pull Request vào `master` (gắn `Closes #<issue-id>` và Project `#100`).
 3. **Nhóm trưởng (`TV1`)** kiểm tra code (review PR), xác minh CI xanh và merge vào `master`.
+Admin: admin@tourbooking.local / Password123!
+User: user@tourbooking.local / Password123!

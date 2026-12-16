@@ -1,4 +1,4 @@
-import { Body, Controller, Param, ParseIntPipe, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Patch, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -13,7 +13,7 @@ import {
 import { UserRole } from '../../common/constants/enums';
 import { CurrentUser, Roles } from '../../common/decorators/auth.decorators';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto';
-import { ConfirmRefundDto, RejectPaymentDto } from './dto/payments.dto';
+import { AdminQueryPaymentDto, ConfirmRefundDto, RejectPaymentDto } from './dto/payments.dto';
 import { PaymentsService } from './payments.service';
 
 @ApiTags('Admin - Payments')
@@ -30,6 +30,18 @@ import { PaymentsService } from './payments.service';
 @Controller('admin/payments')
 export class AdminPaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Danh sách giao dịch thanh toán & hoàn tiền có phân trang/lọc/tìm kiếm (Admin)',
+  })
+  @ApiOkResponse({
+    description:
+      'Danh sách giao dịch kèm thông tin đơn, khách hàng, meta phân trang và summary chờ duyệt',
+  })
+  findAll(@Query() query: AdminQueryPaymentDto) {
+    return this.paymentsService.findAllForAdmin(query);
+  }
 
   @Patch(':id/verify')
   @ApiOperation({ summary: 'A08 — Xác nhận giao dịch đặt cọc / thanh toán (Admin)' })

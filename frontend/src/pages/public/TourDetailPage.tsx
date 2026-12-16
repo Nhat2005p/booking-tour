@@ -246,12 +246,6 @@ export const TourDetailPage: React.FC = () => {
       navigate(`/auth?redirect=${encodeURIComponent(checkoutPath)}`);
       return;
     }
-    if (user.role !== 'USER') {
-      setBookingError(
-        'Tài khoản Quản trị viên không thể đặt tour. Vui lòng đăng nhập tài khoản Khách hàng.',
-      );
-      return;
-    }
 
     navigate(checkoutPath);
   };
