@@ -1,4 +1,5 @@
 import * as bcrypt from 'bcryptjs';
+import Redis from 'ioredis';
 import {
   TourScheduleStatus,
   TourStatus,
@@ -9,6 +10,7 @@ import {
 } from '../../common/constants/enums';
 import { AppDataSource } from '../data-source';
 import { Category, Tour, TourSchedule, User, Voucher } from '../entities';
+import { seedRichDemoData } from './rich-demo-data.seed';
 
 async function seed() {
   await AppDataSource.initialize();
@@ -792,6 +794,30 @@ Lịch trình thiết kế khoa học cho cả gia đình nhiều thế hệ, nh
       await voucherRepo.save(voucherRepo.create(v));
       console.log(`+ Created voucher: ${v.code}`);
     }
+  }
+
+  // 5. Seed Rich Business Data (Customers, Bookings, Passengers, Payments, Reviews, Favorites, Notifications)
+  await seedRichDemoData(AppDataSource);
+
+  // Clear cached tour list/filters in Redis so newly seeded reviews & counts appear immediately
+  try {
+    const redis = new Redis({
+      host: process.env.REDIS_HOST || 'localhost',
+      port: Number(process.env.REDIS_PORT || 6379),
+      password: process.env.REDIS_PASSWORD || undefined,
+      db: Number(process.env.REDIS_DB || 0),
+      lazyConnect: true,
+      maxRetriesPerRequest: 1,
+    });
+    await redis.connect();
+    const keys = await redis.keys('tours:list:*');
+    if (keys.length > 0) {
+      await redis.del(...keys);
+      console.log(`~ Cleared ${keys.length} Redis tour cache keys`);
+    }
+    await redis.quit();
+  } catch {
+    // Redis cache invalidation is best-effort during seeding
   }
 
   await AppDataSource.destroy();
