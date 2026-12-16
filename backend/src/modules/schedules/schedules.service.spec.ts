@@ -60,10 +60,13 @@ describe('SchedulesService', () => {
     mockScheduleRepo.create.mockImplementation((data) => data);
     mockScheduleRepo.save.mockImplementation(async (data) => ({ id: 10, ...data }));
 
+    const futureStart = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+    const futureEnd = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000).toISOString();
+
     const result = await service.create({
       tourId: 1,
-      startDate: '2026-12-20T07:00:00.000Z',
-      endDate: '2026-12-22T18:00:00.000Z',
+      startDate: futureStart,
+      endDate: futureEnd,
       price: 4500000,
       maxParticipants: 20,
     });
@@ -71,6 +74,20 @@ describe('SchedulesService', () => {
     expect(result.price).toBe('4500000.00');
     expect(result.availableSlots).toBe(20);
     expect(result.status).toBe(TourScheduleStatus.OPEN);
+  });
+
+  it('should reject creating schedule with startDate in the past', async () => {
+    mockTourRepo.findOne.mockResolvedValue({ id: 1 });
+
+    await expect(
+      service.create({
+        tourId: 1,
+        startDate: '2020-01-01T07:00:00.000Z',
+        endDate: '2020-01-04T18:00:00.000Z',
+        price: 1000000,
+        maxParticipants: 10,
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 
   it('should throw NotFoundException when tour does not exist', async () => {
@@ -201,5 +218,49 @@ describe('SchedulesService', () => {
     expect(updated.availableSlots).toBe(20);
     expect(updated.status).toBe(TourScheduleStatus.CLOSED);
     expect(mockRedisService.delByPattern).toHaveBeenCalledWith(TOUR_LIST_CACHE_PATTERN);
+  });
+
+  it('should reopen FULL schedule to OPEN when maxParticipants increases above bookedCount', async () => {
+    const existing = {
+      id: 2,
+      startDate: new Date('2026-12-20T07:00:00.000Z'),
+      endDate: new Date('2026-12-22T18:00:00.000Z'),
+      maxParticipants: 10,
+      bookedCount: 10,
+      price: '3500000.00',
+      status: TourScheduleStatus.FULL,
+    };
+    mockScheduleRepo.findOne.mockResolvedValueOnce(existing);
+    mockScheduleRepo.save.mockImplementation(async (s) => s);
+
+    const updated = await service.update(2, { maxParticipants: 15 });
+
+    expect(updated.status).toBe(TourScheduleStatus.OPEN);
+    expect(updated.availableSlots).toBe(5);
+  });
+
+  it('should filter admin schedules by search keyword and date range and reject invalid range', async () => {
+    await expect(
+      service.findAllForAdmin({
+        page: 1,
+        limit: 10,
+        fromDate: '2026-12-31',
+        toDate: '2026-12-01',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    mockScheduleQb.getManyAndCount.mockResolvedValue([[], 0]);
+    await service.findAllForAdmin({
+      page: 1,
+      limit: 10,
+      search: 'Phú Quốc',
+      fromDate: '2026-12-01',
+      toDate: '2026-12-31',
+    });
+
+    expect(mockScheduleQb.andWhere).toHaveBeenCalledWith(
+      '(tour.title LIKE :keyword OR tour.destination LIKE :keyword)',
+      { keyword: '%Phú Quốc%' },
+    );
   });
 });

@@ -85,6 +85,7 @@ describe('CategoriesService', () => {
 
     const created = await service.create({ name: 'Du lịch Đà Nẵng & Biển Đảo' });
     expect(created.slug).toBe('du-lich-da-nang-bien-dao');
+    expect(mockRedisService.delByPattern).toHaveBeenCalledWith(TOUR_LIST_CACHE_PATTERN);
   });
 
   it('should throw ConflictException when creating duplicate name', async () => {
@@ -119,6 +120,7 @@ describe('CategoriesService', () => {
     const updated = await service.update(1, { name: 'Miền Núi' });
     expect(updated.name).toBe('Miền Núi');
     expect(updated.slug).toBe('mien-nui');
+    expect(mockRedisService.delByPattern).toHaveBeenCalledWith(TOUR_LIST_CACHE_PATTERN);
   });
 
   it('should block deletion when category still has tours (QT7)', async () => {

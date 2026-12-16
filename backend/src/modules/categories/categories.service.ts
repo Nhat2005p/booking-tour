@@ -125,7 +125,9 @@ export class CategoriesService {
       slug,
       description: dto.description ?? null,
     });
-    return this.categoryRepo.save(category);
+    const saved = await this.categoryRepo.save(category);
+    await this.invalidateTourListCache();
+    return saved;
   }
 
   async update(id: number, dto: UpdateCategoryDto): Promise<Category> {

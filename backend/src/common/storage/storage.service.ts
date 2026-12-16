@@ -1,5 +1,5 @@
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -13,11 +13,10 @@ export interface UploadedObjectResult {
   provider: 'r2' | 'local';
 }
 
-const MIME_TO_EXT: Record<string, string> = {
-  'image/jpeg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp',
-};
+export interface DetectedImageSignature {
+  mime: 'image/jpeg' | 'image/png' | 'image/webp';
+  ext: '.jpg' | '.png' | '.webp';
+}
 
 @Injectable()
 export class StorageService {
@@ -66,12 +65,41 @@ export class StorageService {
     return this.s3Client !== null;
   }
 
-  private resolveExtension(file: Express.Multer.File): string {
-    if (file.mimetype && MIME_TO_EXT[file.mimetype]) {
-      return MIME_TO_EXT[file.mimetype];
+  detectImageSignature(buffer: Buffer): DetectedImageSignature | null {
+    if (!buffer || buffer.length < 3) {
+      return null;
     }
-    const ext = path.extname(file.originalname || '').toLowerCase();
-    return ext || '.jpg';
+
+    // JPEG: FF D8 FF
+    if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+      return { mime: 'image/jpeg', ext: '.jpg' };
+    }
+
+    // PNG: 89 50 4E 47 0D 0A 1A 0A
+    if (
+      buffer.length >= 8 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a
+    ) {
+      return { mime: 'image/png', ext: '.png' };
+    }
+
+    // WEBP: "RIFF" + 4 bytes size + "WEBP"
+    if (
+      buffer.length >= 12 &&
+      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+    ) {
+      return { mime: 'image/webp', ext: '.webp' };
+    }
+
+    return null;
   }
 
   private resolveLocalDiskPath(publicUrl: string): string | null {
@@ -89,12 +117,19 @@ export class StorageService {
     folder: StorageFolder,
     file: Express.Multer.File,
   ): Promise<UploadedObjectResult> {
-    const ext = this.resolveExtension(file);
-    const filename = `${uuidv4()}${ext}`;
-    const key = `${folder}/${filename}`;
-
     const buffer =
       file.buffer ?? (file.path ? await fs.promises.readFile(file.path) : Buffer.alloc(0));
+
+    const detected = this.detectImageSignature(buffer);
+    if (!detected) {
+      throw new BadRequestException({
+        errorCode: 'INVALID_UPLOAD_FILE',
+        message: 'Invalid image file signature. Only genuine JPG, PNG, WEBP images are allowed',
+      });
+    }
+
+    const filename = `${uuidv4()}${detected.ext}`;
+    const key = `${folder}/${filename}`;
 
     if (this.s3Client) {
       await this.s3Client.send(
@@ -102,7 +137,7 @@ export class StorageService {
           Bucket: this.bucketName,
           Key: key,
           Body: buffer,
-          ContentType: file.mimetype || 'application/octet-stream',
+          ContentType: detected.mime,
           CacheControl: 'public, max-age=31536000, immutable',
         }),
       );

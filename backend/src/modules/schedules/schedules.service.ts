@@ -79,6 +79,20 @@ export class SchedulesService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
 
+    if (query.fromDate && query.toDate) {
+      const from = new Date(query.fromDate);
+      const to =
+        query.toDate.length === 10
+          ? new Date(`${query.toDate}T23:59:59.999Z`)
+          : new Date(query.toDate);
+      if (from > to) {
+        throw new BadRequestException({
+          errorCode: 'INVALID_DATE_RANGE',
+          message: 'fromDate cannot be after toDate',
+        });
+      }
+    }
+
     const qb = this.scheduleRepo
       .createQueryBuilder('schedule')
       .leftJoinAndSelect('schedule.tour', 'tour')
@@ -90,6 +104,23 @@ export class SchedulesService {
 
     if (query.status !== undefined) {
       qb.andWhere('schedule.status = :status', { status: query.status });
+    }
+
+    if (query.search?.trim()) {
+      const keyword = `%${query.search.trim()}%`;
+      qb.andWhere('(tour.title LIKE :keyword OR tour.destination LIKE :keyword)', { keyword });
+    }
+
+    if (query.fromDate) {
+      qb.andWhere('schedule.startDate >= :fromDate', { fromDate: new Date(query.fromDate) });
+    }
+
+    if (query.toDate) {
+      const toDate =
+        query.toDate.length === 10
+          ? new Date(`${query.toDate}T23:59:59.999Z`)
+          : new Date(query.toDate);
+      qb.andWhere('schedule.startDate <= :toDate', { toDate });
     }
 
     const [rows, totalItems] = await qb
@@ -138,6 +169,12 @@ export class SchedulesService {
     const startDate = new Date(dto.startDate);
     const endDate = new Date(dto.endDate);
     this.validateDateRange(startDate, endDate);
+    if (startDate.getTime() <= Date.now()) {
+      throw new BadRequestException({
+        errorCode: 'INVALID_SCHEDULE_DATES',
+        message: 'startDate must be in the future',
+      });
+    }
 
     const schedule = this.scheduleRepo.create({
       tourId: dto.tourId,
@@ -196,6 +233,18 @@ export class SchedulesService {
     }
     if (dto.status !== undefined) {
       schedule.status = dto.status;
+    } else if (dto.maxParticipants !== undefined) {
+      if (
+        schedule.status === TourScheduleStatus.FULL &&
+        schedule.maxParticipants > schedule.bookedCount
+      ) {
+        schedule.status = TourScheduleStatus.OPEN;
+      } else if (
+        schedule.status === TourScheduleStatus.OPEN &&
+        schedule.maxParticipants === schedule.bookedCount
+      ) {
+        schedule.status = TourScheduleStatus.FULL;
+      }
     }
 
     const saved = await this.scheduleRepo.save(schedule);
