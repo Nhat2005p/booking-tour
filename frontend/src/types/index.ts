@@ -239,6 +239,7 @@ export interface Payment {
   paidAt?: string | null;
   createdAt: string;
   updatedAt?: string;
+  booking?: Booking;
 }
 
 export interface Booking {

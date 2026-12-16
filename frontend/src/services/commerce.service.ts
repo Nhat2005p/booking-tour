@@ -10,6 +10,7 @@ import type {
   Payment,
   PaymentMethod,
   PaymentOption,
+  PaymentStatus,
   PaymentType,
   RevenueAnalyticsResponse,
   Review,
@@ -139,6 +140,9 @@ export const bookingsService = {
     limit?: number;
     tourId?: number;
     tourScheduleId?: number;
+    search?: string;
+    fromDate?: string;
+    toDate?: string;
   }): Promise<PaginatedResponse<Booking>> {
     const { data } = await apiClient.get<{
       items: Booking[];
@@ -216,6 +220,36 @@ export const paymentsService = {
   async listForBooking(bookingId: number): Promise<Payment[]> {
     const { data } = await apiClient.get<Payment[]>(`/bookings/${bookingId}/payments`);
     return data;
+  },
+
+  async listAdmin(params: {
+    page?: number;
+    limit?: number;
+    status?: PaymentStatus | '';
+    paymentType?: PaymentType | '';
+    paymentMethod?: PaymentMethod | '';
+    search?: string;
+  }): Promise<
+    PaginatedResponse<Payment> & {
+      summary: { pendingPaymentsCount: number; pendingRefundsCount: number };
+    }
+  > {
+    const { data } = await apiClient.get<{
+      items: Payment[];
+      meta: { total: number; page: number; limit: number; totalPages: number };
+      summary: { pendingPaymentsCount: number; pendingRefundsCount: number };
+    }>('/admin/payments', { params: cleanParams(params) });
+
+    return {
+      data: data.items,
+      meta: {
+        page: data.meta.page,
+        limit: data.meta.limit,
+        totalItems: data.meta.total,
+        totalPages: data.meta.totalPages,
+      },
+      summary: data.summary,
+    };
   },
 
   async adminVerify(paymentId: number): Promise<{ payment: Payment; booking: Booking }> {
