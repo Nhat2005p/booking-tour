@@ -52,5 +52,23 @@
   .badge-base {
     @apply inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium;
   }
+
+  .dropdown-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .dropdown-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .dropdown-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .dropdown-scroll::-webkit-scrollbar-thumb {
+    background-color: var(--border);
+    border-radius: 999px;
+  }
 }
 

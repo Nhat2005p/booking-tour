@@ -11,6 +11,7 @@ import {
 import React, { useCallback, useEffect, useState } from 'react';
 import { Modal } from '../../components/Modal';
 import { Pagination } from '../../components/Pagination';
+import { SelectDropdown } from '../../components/SelectDropdown';
 import { StatusBadge } from '../../components/StatusBadge';
 import { getErrorMessage } from '../../lib/api';
 import { formatDuration, formatVND } from '../../lib/format';
@@ -247,19 +248,21 @@ export const AdminToursPage: React.FC = () => {
             className="input-base pl-10"
           />
         </div>
-        <select
+        <SelectDropdown
           value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value as TourStatus | '');
+          onChange={(val) => {
+            setStatusFilter(val as TourStatus | '');
             setPage(1);
           }}
-          className="input-base w-48"
-        >
-          <option value="">Trạng thái: Tất cả</option>
-          <option value="PUBLISHED">Đang mở bán</option>
-          <option value="DRAFT">Bản nháp</option>
-          <option value="CLOSED">Ngừng mở bán</option>
-        </select>
+          options={[
+            { value: '', label: 'Trạng thái: Tất cả' },
+            { value: 'PUBLISHED', label: 'Đang mở bán' },
+            { value: 'DRAFT', label: 'Bản nháp' },
+            { value: 'CLOSED', label: 'Ngừng mở bán' },
+          ]}
+          ariaLabel="Lọc trạng thái tour"
+          className="w-52"
+        />
       </div>
 
       <div className="card-base overflow-hidden">
@@ -354,29 +357,26 @@ export const AdminToursPage: React.FC = () => {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-sm font-medium text-navy-900">Danh mục</label>
-              <select
-                value={categoryId}
-                onChange={(e) => setCategoryId(Number(e.target.value))}
-                className="input-base"
-              >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              <SelectDropdown
+                value={String(categoryId)}
+                onChange={(val) => setCategoryId(Number(val))}
+                options={categories.map((c) => ({ value: String(c.id), label: c.name }))}
+                placeholder="Chọn danh mục..."
+                ariaLabel="Danh mục tour"
+              />
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-navy-900">Trạng thái</label>
-              <select
+              <SelectDropdown
                 value={status}
-                onChange={(e) => setStatus(e.target.value as TourStatus)}
-                className="input-base"
-              >
-                <option value="DRAFT">Bản nháp</option>
-                <option value="PUBLISHED">Đang mở bán</option>
-                <option value="CLOSED">Ngừng mở bán</option>
-              </select>
+                onChange={(val) => setStatus(val as TourStatus)}
+                options={[
+                  { value: 'DRAFT', label: 'Bản nháp' },
+                  { value: 'PUBLISHED', label: 'Đang mở bán' },
+                  { value: 'CLOSED', label: 'Ngừng mở bán' },
+                ]}
+                ariaLabel="Trạng thái tour"
+              />
             </div>
           </div>
 

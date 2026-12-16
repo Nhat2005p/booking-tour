@@ -7,28 +7,38 @@ export const formatVND = (amount: number | string | null | undefined): string =>
   }).format(num);
 };
 
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+
 export const formatDate = (value: string | Date | null | undefined): string => {
   if (!value) return '—';
+  if (typeof value === 'string') {
+    const pureDate = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (pureDate) {
+      return `${pureDate[3]}/${pureDate[2]}/${pureDate[1]}`;
+    }
+  }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(date);
+  return `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`;
 };
 
 export const formatDateTime = (value: string | Date | null | undefined): string => {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
+  return `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()} ${pad2(
+    date.getHours(),
+  )}:${pad2(date.getMinutes())}`;
+};
+
+export const toIsoDateInput = (value: string | Date | null | undefined): string => {
+  if (!value) return '';
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+    return value.trim();
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 };
 
 export const formatDuration = (days: number): string => {

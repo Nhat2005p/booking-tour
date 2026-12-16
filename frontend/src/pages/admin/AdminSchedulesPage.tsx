@@ -1,10 +1,12 @@
 import { CheckCircle2, Download, FileSpreadsheet, Info, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
+import { DateInput } from '../../components/DateInput';
 import { Modal } from '../../components/Modal';
 import { Pagination } from '../../components/Pagination';
+import { SelectDropdown } from '../../components/SelectDropdown';
 import { StatusBadge } from '../../components/StatusBadge';
 import { getErrorMessage } from '../../lib/api';
-import { formatDate, formatVND } from '../../lib/format';
+import { formatDate, formatVND, toIsoDateInput } from '../../lib/format';
 import { BOOKING_STATUS, SCHEDULE_STATUS } from '../../lib/status';
 import { schedulesService, toursService } from '../../services/tours-schedules.service';
 import type {
@@ -67,7 +69,7 @@ export const AdminSchedulesPage: React.FC = () => {
     void load();
   }, [load]);
 
-  const toDateInput = (iso?: string) => (iso ? new Date(iso).toISOString().slice(0, 10) : '');
+  const toDateInput = (iso?: string) => toIsoDateInput(iso);
 
   const openCreate = () => {
     setEditing(null);
@@ -228,20 +230,22 @@ export const AdminSchedulesPage: React.FC = () => {
       )}
 
       <div className="card-base flex flex-wrap gap-3 p-4">
-        <select
+        <SelectDropdown
           value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value as TourScheduleStatus | '');
+          onChange={(val) => {
+            setStatusFilter(val as TourScheduleStatus | '');
             setPage(1);
           }}
-          className="input-base w-52"
-        >
-          <option value="">Trạng thái: Tất cả</option>
-          <option value="OPEN">Đang mở bán</option>
-          <option value="FULL">Hết chỗ</option>
-          <option value="CLOSED">Đã đóng</option>
-          <option value="COMPLETED">Đã hoàn thành</option>
-        </select>
+          options={[
+            { value: '', label: 'Trạng thái: Tất cả' },
+            { value: 'OPEN', label: 'Đang mở bán' },
+            { value: 'FULL', label: 'Hết chỗ' },
+            { value: 'CLOSED', label: 'Đã đóng' },
+            { value: 'COMPLETED', label: 'Đã hoàn thành' },
+          ]}
+          ariaLabel="Lọc trạng thái đợt khởi hành"
+          className="w-56"
+        />
       </div>
 
       <div className="card-base overflow-hidden">
@@ -349,38 +353,34 @@ export const AdminSchedulesPage: React.FC = () => {
           {!editing && (
             <div>
               <label className="mb-1.5 block text-sm font-medium text-navy-900">Chọn Tour</label>
-              <select
-                value={tourId}
-                onChange={(e) => setTourId(Number(e.target.value))}
-                className="input-base"
-              >
-                {tours.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.title}
-                  </option>
-                ))}
-              </select>
+              <SelectDropdown
+                value={String(tourId)}
+                onChange={(val) => setTourId(Number(val))}
+                options={tours.map((t) => ({ value: String(t.id), label: t.title }))}
+                placeholder="Chọn Tour..."
+                ariaLabel="Chọn Tour"
+              />
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1.5 block text-sm font-medium text-navy-900">Ngày khởi hành</label>
-              <input
-                type="date"
+              <DateInput
                 required
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="input-base"
+                onChange={setStartDate}
+                ariaLabel="Ngày khởi hành"
               />
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-navy-900">Ngày kết thúc</label>
-              <input
-                type="date"
+              <DateInput
                 required
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="input-base"
+                onChange={setEndDate}
+                minDate={startDate || undefined}
+                ariaLabel="Ngày kết thúc"
+                align="right"
               />
             </div>
             <div>
@@ -436,16 +436,18 @@ export const AdminSchedulesPage: React.FC = () => {
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-navy-900">Trạng thái</label>
-            <select
+            <SelectDropdown
               value={status}
-              onChange={(e) => setStatus(e.target.value as TourScheduleStatus)}
-              className="input-base"
-            >
-              <option value="OPEN">Đang mở bán</option>
-              <option value="FULL">Hết chỗ</option>
-              <option value="CLOSED">Đã đóng</option>
-              <option value="COMPLETED">Đã hoàn thành</option>
-            </select>
+              onChange={(val) => setStatus(val as TourScheduleStatus)}
+              options={[
+                { value: 'OPEN', label: 'Đang mở bán' },
+                { value: 'FULL', label: 'Hết chỗ' },
+                { value: 'CLOSED', label: 'Đã đóng' },
+                { value: 'COMPLETED', label: 'Đã hoàn thành' },
+              ]}
+              direction="up"
+              ariaLabel="Trạng thái đợt khởi hành"
+            />
           </div>
           <div className="flex justify-end gap-2.5 pt-2">
             <button type="button" onClick={() => setModalOpen(false)} className="btn-outline">

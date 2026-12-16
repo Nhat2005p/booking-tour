@@ -1,6 +1,7 @@
 import { CheckCircle2, Info, Lock, Search, Unlock } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pagination } from '../../components/Pagination';
+import { SelectDropdown } from '../../components/SelectDropdown';
 import { StatusBadge } from '../../components/StatusBadge';
 import { getErrorMessage } from '../../lib/api';
 import { formatDate } from '../../lib/format';
@@ -95,19 +96,21 @@ export const AdminUsersPage: React.FC = () => {
             className="input-base pl-10"
           />
         </div>
-        <select
+        <SelectDropdown
           value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value as UserStatus | '');
+          onChange={(val) => {
+            setStatusFilter(val as UserStatus | '');
             setPage(1);
           }}
-          className="input-base w-52"
-        >
-          <option value="">Trạng thái: Tất cả</option>
-          <option value="ACTIVE">Đang hoạt động</option>
-          <option value="INACTIVE">Chưa kích hoạt</option>
-          <option value="LOCKED">Đã khóa</option>
-        </select>
+          options={[
+            { value: '', label: 'Trạng thái: Tất cả' },
+            { value: 'ACTIVE', label: 'Đang hoạt động' },
+            { value: 'INACTIVE', label: 'Chưa kích hoạt' },
+            { value: 'LOCKED', label: 'Đã khóa' },
+          ]}
+          ariaLabel="Lọc trạng thái người dùng"
+          className="w-56"
+        />
       </div>
 
       <div className="card-base overflow-hidden">

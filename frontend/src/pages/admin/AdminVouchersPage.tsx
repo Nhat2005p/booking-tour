@@ -1,7 +1,9 @@
 import { CheckCircle2, Info, Plus, PowerOff } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
+import { DateInput } from '../../components/DateInput';
 import { Modal } from '../../components/Modal';
 import { Pagination } from '../../components/Pagination';
+import { SelectDropdown } from '../../components/SelectDropdown';
 import { StatusBadge } from '../../components/StatusBadge';
 import { getErrorMessage } from '../../lib/api';
 import { formatDate, formatVND } from '../../lib/format';
@@ -120,18 +122,20 @@ export const AdminVouchersPage: React.FC = () => {
       )}
 
       <div className="card-base p-4">
-        <select
+        <SelectDropdown
           value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value as VoucherStatus | '');
+          onChange={(val) => {
+            setStatusFilter(val as VoucherStatus | '');
             setPage(1);
           }}
-          className="input-base w-52"
-        >
-          <option value="">Trạng thái: Tất cả</option>
-          <option value="ACTIVE">Đang áp dụng</option>
-          <option value="INACTIVE">Ngừng áp dụng</option>
-        </select>
+          options={[
+            { value: '', label: 'Trạng thái: Tất cả' },
+            { value: 'ACTIVE', label: 'Đang áp dụng' },
+            { value: 'INACTIVE', label: 'Ngừng áp dụng' },
+          ]}
+          ariaLabel="Lọc trạng thái voucher"
+          className="w-56"
+        />
       </div>
 
       <div className="card-base overflow-hidden">
@@ -216,14 +220,15 @@ export const AdminVouchersPage: React.FC = () => {
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-navy-900">Loại giảm</label>
-              <select
+              <SelectDropdown
                 value={discountType}
-                onChange={(e) => setDiscountType(e.target.value as VoucherDiscountType)}
-                className="input-base"
-              >
-                <option value="PERCENT">Theo phần trăm (%)</option>
-                <option value="FIXED">Số tiền cố định (VNĐ)</option>
-              </select>
+                onChange={(val) => setDiscountType(val as VoucherDiscountType)}
+                options={[
+                  { value: 'PERCENT', label: 'Theo phần trăm (%)' },
+                  { value: 'FIXED', label: 'Số tiền cố định (VNĐ)' },
+                ]}
+                ariaLabel="Loại giảm giá"
+              />
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-navy-900">Giá trị giảm</label>
@@ -275,22 +280,24 @@ export const AdminVouchersPage: React.FC = () => {
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-navy-900">Ngày bắt đầu</label>
-              <input
-                type="date"
+              <DateInput
                 required
                 value={startAt}
-                onChange={(e) => setStartAt(e.target.value)}
-                className="input-base"
+                onChange={setStartAt}
+                direction="up"
+                ariaLabel="Ngày bắt đầu"
               />
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-navy-900">Ngày kết thúc</label>
-              <input
-                type="date"
+              <DateInput
                 required
                 value={endAt}
-                onChange={(e) => setEndAt(e.target.value)}
-                className="input-base"
+                onChange={setEndAt}
+                minDate={startAt || undefined}
+                align="right"
+                direction="up"
+                ariaLabel="Ngày kết thúc"
               />
             </div>
           </div>
