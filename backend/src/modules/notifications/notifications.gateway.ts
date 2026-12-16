@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import {
@@ -10,6 +10,7 @@ import {
 import { randomUUID } from 'crypto';
 import { Server, Socket } from 'socket.io';
 import { UserRole } from '../../common/constants/enums';
+import { NotificationsService } from './notifications.service';
 
 export type NotificationType =
   | 'BOOKING_CREATED'
@@ -48,6 +49,7 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
   constructor(
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async handleConnection(client: Socket) {
@@ -109,6 +111,11 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
       createdAt: new Date().toISOString(),
     };
     this.server?.to(`user:${userId}`).emit('notification', event);
+    if (this.notificationsService) {
+      void this.notificationsService.createForUser(userId, event).catch((err: Error) => {
+        this.logger.warn(`Failed to persist user notification: ${err.message}`);
+      });
+    }
     return event;
   }
 
@@ -119,6 +126,11 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
       createdAt: new Date().toISOString(),
     };
     this.server?.to('admins').emit('notification', event);
+    if (this.notificationsService) {
+      void this.notificationsService.createForAdmins(event).catch((err: Error) => {
+        this.logger.warn(`Failed to persist admin notification: ${err.message}`);
+      });
+    }
     return event;
   }
 }

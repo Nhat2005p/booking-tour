@@ -37,6 +37,8 @@ export const AdminToursPage: React.FC = () => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [itinerary, setItinerary] = useState('');
+  const [includedServices, setIncludedServices] = useState('');
+  const [excludedServices, setExcludedServices] = useState('');
   const [basePrice, setBasePrice] = useState('4500000');
   const [durationDays, setDurationDays] = useState('3');
   const [departureLocation, setDepartureLocation] = useState('TP. Hồ Chí Minh');
@@ -80,6 +82,8 @@ export const AdminToursPage: React.FC = () => {
     setTitle('');
     setDescription('');
     setItinerary('');
+    setIncludedServices('');
+    setExcludedServices('');
     setBasePrice('4500000');
     setDurationDays('3');
     setDepartureLocation('TP. Hồ Chí Minh');
@@ -95,6 +99,8 @@ export const AdminToursPage: React.FC = () => {
     setTitle(t.title);
     setDescription(t.description);
     setItinerary(t.itinerary);
+    setIncludedServices(t.includedServices || '');
+    setExcludedServices(t.excludedServices || '');
     setBasePrice(String(Number(t.basePrice)));
     setDurationDays(String(t.durationDays));
     setDepartureLocation(t.departureLocation);
@@ -118,6 +124,8 @@ export const AdminToursPage: React.FC = () => {
         title: title.trim(),
         description: description.trim(),
         itinerary: itinerary.trim(),
+        includedServices: includedServices.trim() ? includedServices.trim() : null,
+        excludedServices: excludedServices.trim() ? excludedServices.trim() : null,
         basePrice: Number(basePrice),
         durationDays: Number(durationDays),
         departureLocation: departureLocation.trim(),
@@ -130,7 +138,7 @@ export const AdminToursPage: React.FC = () => {
         setNotice({ type: 'success', text: 'Đã cập nhật thông tin Tour thành công.' });
       } else {
         await toursService.create(payload);
-        setNotice({ type: 'success', text: 'Đã tạo Tour mới và tự sinh slug duy nhất.' });
+        setNotice({ type: 'success', text: 'Đã tạo tour mới thành công.' });
       }
       setFormOpen(false);
       await load();
@@ -150,7 +158,7 @@ export const AdminToursPage: React.FC = () => {
     } catch (err) {
       setNotice({
         type: 'error',
-        text: getErrorMessage(err, 'Không thể xóa tour vẫn còn đơn đặt hiệu lực (QT7).'),
+        text: getErrorMessage(err, 'Không thể xóa tour vì vẫn còn đơn đặt hiệu lực.'),
       });
     }
   };
@@ -469,6 +477,33 @@ export const AdminToursPage: React.FC = () => {
               placeholder="Ngày 1: Đón sân bay...&#10;Ngày 2: Khám phá đảo..."
               className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
             />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                Dịch vụ bao gồm (mỗi mục 1 dòng, tùy chọn)
+              </label>
+              <textarea
+                rows={4}
+                value={includedServices}
+                onChange={(e) => setIncludedServices(e.target.value)}
+                placeholder="Xe du lịch đời mới đưa đón theo lịch trình&#10;Khách sạn 4 sao tiêu chuẩn (2 khách/phòng)&#10;Hướng dẫn viên suốt tuyến&#10;Bảo hiểm du lịch trọn gói"
+                className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                Dịch vụ không bao gồm (mỗi mục 1 dòng, tùy chọn)
+              </label>
+              <textarea
+                rows={4}
+                value={excludedServices}
+                onChange={(e) => setExcludedServices(e.target.value)}
+                placeholder="Vé máy bay / tàu xe đến điểm khởi hành&#10;Chi phí cá nhân, đồ uống ngoài chương trình&#10;Phụ thu phòng đơn&#10;Thuế VAT (nếu xuất hóa đơn)"
+                className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
+              />
+            </div>
           </div>
 
           <div className="flex justify-end gap-2.5 pt-2">

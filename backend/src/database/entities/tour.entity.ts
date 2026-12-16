@@ -38,6 +38,12 @@ export class Tour {
   @Column({ type: 'text' })
   itinerary: string;
 
+  @Column({ name: 'included_services', type: 'text', nullable: true, default: null })
+  includedServices: string | null;
+
+  @Column({ name: 'excluded_services', type: 'text', nullable: true, default: null })
+  excludedServices: string | null;
+
   @Index('idx_tours_base_price')
   @Column({ name: 'base_price', type: 'decimal', precision: 12, scale: 2 })
   basePrice: string;

@@ -188,6 +188,8 @@ export interface Tour {
   slug: string;
   description: string;
   itinerary: string;
+  includedServices?: string | null;
+  excludedServices?: string | null;
   basePrice: string;
   durationDays: number;
   maxAdvanceBookingDays?: number | null;

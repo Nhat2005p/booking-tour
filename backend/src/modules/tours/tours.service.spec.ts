@@ -11,6 +11,8 @@ describe('ToursService', () => {
   let service: ToursService;
 
   const mockTourQb = {
+    select: jest.fn().mockReturnThis(),
+    addSelect: jest.fn().mockReturnThis(),
     leftJoinAndSelect: jest.fn().mockReturnThis(),
     where: jest.fn().mockReturnThis(),
     orderBy: jest.fn().mockReturnThis(),
@@ -19,6 +21,7 @@ describe('ToursService', () => {
     skip: jest.fn().mockReturnThis(),
     take: jest.fn().mockReturnThis(),
     getManyAndCount: jest.fn(),
+    getRawMany: jest.fn(),
   };
 
   const mockBookingQb = {
@@ -380,6 +383,27 @@ describe('ToursService', () => {
         totalReviews: 2,
         averageRating: 4.5,
       });
+    });
+  });
+
+  describe('getPublicFilterOptions', () => {
+    it('should return deduplicated sorted departure locations and destinations', async () => {
+      mockTourQb.getRawMany.mockResolvedValue([
+        { departureLocation: 'TP. Hồ Chí Minh', destination: 'Phú Quốc' },
+        { departureLocation: 'Hà Nội', destination: 'Sapa' },
+        { departureLocation: 'TP. Hồ Chí Minh', destination: 'Nha Trang' },
+        { departureLocation: 'Cần Thơ', destination: 'Phú Quốc' },
+      ]);
+
+      const result = await service.getPublicFilterOptions();
+
+      expect(result.departureLocations).toEqual(['Cần Thơ', 'Hà Nội', 'TP. Hồ Chí Minh']);
+      expect(result.destinations).toEqual(['Nha Trang', 'Phú Quốc', 'Sapa']);
+      expect(mockRedisService.setWithTtl).toHaveBeenCalledWith(
+        'tours:list:filters',
+        JSON.stringify(result),
+        TOUR_LIST_CACHE_TTL_SECONDS,
+      );
     });
   });
 });

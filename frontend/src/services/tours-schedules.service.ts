@@ -35,6 +35,14 @@ export const toursService = {
     return data;
   },
 
+  async getPublicFilters(): Promise<{ departureLocations: string[]; destinations: string[] }> {
+    const { data } = await apiClient.get<{
+      departureLocations: string[];
+      destinations: string[];
+    }>('/tours/filters');
+    return data;
+  },
+
   /**
    * Fetch tour detail by slug. Uses GET /tours/:slug (G05) and gracefully falls back
    * to GET /tours + GET /tours/:tourId/reviews when running on a branch before G05 merges.
@@ -102,6 +110,8 @@ export const toursService = {
     slug?: string;
     description: string;
     itinerary: string;
+    includedServices?: string | null;
+    excludedServices?: string | null;
     basePrice: number;
     durationDays: number;
     maxAdvanceBookingDays?: number | null;
@@ -112,6 +122,12 @@ export const toursService = {
     const body: Record<string, unknown> = cleanParams(payload);
     if (payload.maxAdvanceBookingDays === null) {
       body.maxAdvanceBookingDays = null;
+    }
+    if (payload.includedServices === null) {
+      body.includedServices = null;
+    }
+    if (payload.excludedServices === null) {
+      body.excludedServices = null;
     }
     const { data } = await apiClient.post<Tour>('/admin/tours', body);
     return data;
@@ -125,6 +141,8 @@ export const toursService = {
       slug: string;
       description: string;
       itinerary: string;
+      includedServices: string | null;
+      excludedServices: string | null;
       basePrice: number;
       durationDays: number;
       maxAdvanceBookingDays: number | null;
@@ -136,6 +154,12 @@ export const toursService = {
     const body: Record<string, unknown> = cleanParams(payload);
     if (payload.maxAdvanceBookingDays === null) {
       body.maxAdvanceBookingDays = null;
+    }
+    if (payload.includedServices === null) {
+      body.includedServices = null;
+    }
+    if (payload.excludedServices === null) {
+      body.excludedServices = null;
     }
     const { data } = await apiClient.patch<Tour>(`/admin/tours/${id}`, body);
     return data;

@@ -207,6 +207,41 @@ export const TourDetailPage: React.FC = () => {
     return lines.length > 0 ? lines : [tour.itinerary];
   }, [tour?.itinerary]);
 
+  const includedServiceItems = useMemo(() => {
+    if (tour?.includedServices?.trim()) {
+      return tour.includedServices
+        .replace(/\r\n/g, '\n')
+        .split('\n')
+        .map((line) => line.replace(/^[\s•\-*]+/, '').trim())
+        .filter(Boolean);
+    }
+    if (!tour) return [];
+    const defaults = [
+      'Xe du lịch đưa đón theo lịch trình và vé tham quan các điểm chính.',
+      'Hướng dẫn viên chuyên nghiệp đồng hành và hỗ trợ suốt tuyến.',
+      'Bảo hiểm du lịch trọn gói theo danh sách hành khách đăng ký.',
+    ];
+    if (tour.durationDays > 1) {
+      defaults.splice(
+        1,
+        0,
+        'Lưu trú khách sạn/resort tiêu chuẩn (2 khách/phòng) và các bữa ăn theo chương trình.',
+      );
+    } else {
+      defaults.splice(1, 0, 'Bữa ăn theo chương trình và nước uống phục vụ trên xe.');
+    }
+    return defaults;
+  }, [tour]);
+
+  const excludedServiceItems = useMemo(() => {
+    if (!tour?.excludedServices?.trim()) return [];
+    return tour.excludedServices
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .map((line) => line.replace(/^[\s•\-*]+/, '').trim())
+      .filter(Boolean);
+  }, [tour?.excludedServices]);
+
   // Open all days by default so user sees full day-by-day schedule clearly
   useEffect(() => {
     if (itineraryDays.length > 0) {
@@ -264,7 +299,7 @@ export const TourDetailPage: React.FC = () => {
       }
       const hasAdult = passengers.some((p) => p.passengerType === 'ADULT');
       if (!hasAdult) {
-        setBookingError('Mỗi đơn đặt tour phải có ít nhất 1 hành khách Người lớn (ADULT).');
+        setBookingError('Mỗi đơn đặt tour phải có ít nhất 1 hành khách Người lớn.');
         return;
       }
     }
@@ -447,10 +482,10 @@ export const TourDetailPage: React.FC = () => {
               </div>
               <div className="rounded-md border border-border bg-ivory p-3">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
-                  Thanh toán & Giữ chỗ
+                  Thanh toán
                 </p>
                 <p className="mt-1 text-xs font-semibold text-teal-800">
-                  Cọc 30% · Giữ chỗ 24h
+                  Hỗ trợ đặt cọc trước
                 </p>
               </div>
             </div>
@@ -470,16 +505,30 @@ export const TourDetailPage: React.FC = () => {
 
             {/* Included / Excluded & Age Policy */}
             <div className="grid grid-cols-1 gap-4 border-t border-border pt-5 sm:grid-cols-2">
-              <div className="rounded-md border border-border bg-teal-100/40 p-4">
-                <h3 className="font-heading text-sm font-semibold text-teal-800">
-                  Dịch vụ bao gồm trong tour
-                </h3>
-                <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-navy-900">
-                  <li>• Xe du lịch đời mới đưa đón theo lịch trình & vé tham quan các điểm chính.</li>
-                  <li>• Lưu trú khách sạn/resort tiêu chuẩn (2 khách/phòng) và các bữa ăn theo chương trình.</li>
-                  <li>• Hướng dẫn viên chuyên nghiệp đồng hành và hỗ trợ suốt tuyến.</li>
-                  <li>• Bảo hiểm du lịch trọn gói theo danh sách hành khách đăng ký khi đặt tour.</li>
-                </ul>
+              <div className="space-y-4 rounded-md border border-border bg-teal-100 p-4">
+                <div>
+                  <h3 className="font-heading text-sm font-semibold text-teal-800">
+                    Dịch vụ bao gồm trong tour
+                  </h3>
+                  <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-navy-900">
+                    {includedServiceItems.map((item, idx) => (
+                      <li key={idx}>• {item}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                {excludedServiceItems.length > 0 && (
+                  <div className="border-t border-border pt-3">
+                    <h4 className="font-heading text-xs font-semibold text-navy-900">
+                      Không bao gồm
+                    </h4>
+                    <ul className="mt-1.5 space-y-1 text-xs leading-relaxed text-body">
+                      {excludedServiceItems.map((item, idx) => (
+                        <li key={idx}>• {item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
 
               <div className="rounded-md border border-border bg-ivory p-4">
@@ -488,11 +537,11 @@ export const TourDetailPage: React.FC = () => {
                 </h3>
                 <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-body">
                   <li>• <strong>Người lớn (≥ 12 tuổi):</strong> 100% giá vé đợt khởi hành.</li>
-                  <li>• <strong>Trẻ em (2 – 11 tuổi):</strong> Giá ưu đãi theo từng đợt (mặc định 75%).</li>
+                  <li>• <strong>Trẻ em (2 – 11 tuổi):</strong> Giá ưu đãi theo từng đợt (mặc định 70%).</li>
                   <li>• <strong>Em bé (&lt; 2 tuổi):</strong> Miễn phí hoặc phụ thu nhẹ theo lịch khởi hành.</li>
                   <li>
-                    • Quý khách mang theo CCCD/Hộ chiếu bản gốc khi khởi hành; phần cọc 70% còn lại
-                    cần hoàn tất trước ngày đi ít nhất 3 ngày.
+                    • Quý khách mang theo CCCD/Hộ chiếu bản gốc khi khởi hành; nếu chọn đặt cọc, phần
+                    còn lại cần hoàn tất trước ngày đi ít nhất 3 ngày.
                     {tour.maxAdvanceBookingDays
                       ? ` Tour hỗ trợ đặt trước tối đa ${tour.maxAdvanceBookingDays} ngày.`
                       : ''}
@@ -508,7 +557,7 @@ export const TourDetailPage: React.FC = () => {
               Chọn đợt khởi hành
             </h2>
             <p className="mt-1 text-sm text-body">
-              Mỗi đợt khởi hành có ngày đi/về, đơn giá và số chỗ trống thực tế độc lập.
+              Chọn ngày khởi hành phù hợp với lịch trình của bạn.
             </p>
 
             {schedules.length === 0 ? (
@@ -662,7 +711,7 @@ export const TourDetailPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setOpenDays((prev) => ({ ...prev, [index]: !prev[index] }))}
-                      className="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left hover:bg-ivory/60"
+                      className="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left hover:bg-ivory"
                     >
                       <div className="flex flex-wrap items-center gap-2.5">
                         <span className="inline-flex h-6 items-center rounded bg-navy-900 px-2 text-xs font-semibold text-ivory">
@@ -687,7 +736,7 @@ export const TourDetailPage: React.FC = () => {
                     {isOpen && (
                       <div className="border-t border-border bg-ivory px-4 py-4 text-sm leading-relaxed text-body">
                         {timeBlocks.length > 1 ? (
-                          <div className="space-y-3 border-l-2 border-navy-900/20 pl-4">
+                          <div className="space-y-3 border-l-2 border-border pl-4">
                             {timeBlocks.map((block, bIdx) => {
                               const colonIdx = block.indexOf(':');
                               const label = colonIdx > -1 ? block.slice(0, colonIdx).trim() : '';
@@ -695,7 +744,7 @@ export const TourDetailPage: React.FC = () => {
                                 colonIdx > -1 ? block.slice(colonIdx + 1).trim() : block;
                               return (
                                 <div key={bIdx} className="relative">
-                                  <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-teal-600 ring-4 ring-ivory" />
+                                  <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-teal-500 ring-4 ring-ivory" />
                                   {label && (
                                     <span className="mb-0.5 inline-block rounded bg-white px-2 py-0.5 text-xs font-semibold text-navy-900 shadow-sm ring-1 ring-border">
                                       {label}
@@ -722,7 +771,7 @@ export const TourDetailPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-teal-800" />
               <h2 className="font-heading text-xl font-semibold text-navy-900">
-                Chính sách hủy & hoàn tiền minh bạch
+                Chính sách hủy & hoàn tiền
               </h2>
             </div>
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -753,13 +802,13 @@ export const TourDetailPage: React.FC = () => {
               <span className="tabular inline-flex items-center gap-1.5 text-sm font-semibold text-navy-900">
                 <Star className="h-4 w-4 fill-current text-gold-star" />
                 {reviewSummary.averageRating > 0 ? reviewSummary.averageRating.toFixed(1) : '—'} ·{' '}
-                {reviewSummary.totalReviews} đánh giá đã duyệt
+                {reviewSummary.totalReviews} đánh giá
               </span>
             </div>
 
             {reviews.length === 0 ? (
               <p className="mt-4 text-sm text-body">
-                Chưa có đánh giá nào được hiển thị cho tour này.
+                Chưa có đánh giá nào cho tour này.
               </p>
             ) : (
               <div className="mt-4 divide-y divide-border">
@@ -801,7 +850,7 @@ export const TourDetailPage: React.FC = () => {
                   {formatVND(unitPrice)}
                 </p>
               </div>
-              <span className="badge-base bg-teal-100 text-teal-800">Cọc trước 30%</span>
+              <span className="badge-base bg-teal-100 text-teal-800">Hỗ trợ đặt cọc</span>
             </div>
 
             {selectedSchedule && (
@@ -1098,7 +1147,7 @@ export const TourDetailPage: React.FC = () => {
             </button>
 
             <p className="mt-3 text-center text-xs text-body">
-              Giữ chỗ tự động trong 24 giờ sau khi tạo đơn.
+              Đơn đặt tour được giữ chỗ trong 24 giờ sau khi tạo.
             </p>
           </div>
         </aside>
