@@ -31,6 +31,7 @@ describe('HealthController (N09)', () => {
     const res = await controller.check();
 
     expect(res.status).toBe('ok');
+    expect(res.service).toBe('tournow-api');
     expect(res.checks.database.status).toBe('up');
     expect(res.checks.redis.status).toBe('up');
   });

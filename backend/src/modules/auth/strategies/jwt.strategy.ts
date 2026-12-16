@@ -21,10 +21,24 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
   ) {
+    const nodeEnv = configService.get<string>('NODE_ENV', 'development');
+    const accessSecret = configService.get<string>(
+      'JWT_ACCESS_SECRET',
+      'change_me_access_secret_key',
+    );
+    if (
+      nodeEnv === 'production' &&
+      (!accessSecret.trim() || accessSecret.toLowerCase().startsWith('change_me'))
+    ) {
+      throw new Error(
+        '[SECURITY] JWT_ACCESS_SECRET must not use default change_me_* value in production',
+      );
+    }
+
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('JWT_ACCESS_SECRET', 'change_me_access_secret_key'),
+      secretOrKey: accessSecret,
     });
   }
 

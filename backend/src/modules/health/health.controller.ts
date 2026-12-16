@@ -49,7 +49,7 @@ export class HealthController {
     const isHealthy = checks.database.status === 'up' && checks.redis.status === 'up';
     const payload = {
       status: isHealthy ? 'ok' : 'error',
-      service: 'tour-booking-system',
+      service: 'tournow-api',
       uptimeSeconds: Math.floor(process.uptime()),
       timestamp: new Date().toISOString(),
       checks,

@@ -10,6 +10,7 @@ import {
 import { randomUUID } from 'crypto';
 import { Server, Socket } from 'socket.io';
 import { UserRole } from '../../common/constants/enums';
+import { buildCorsOriginMatcher } from '../../common/utils/security.util';
 import { NotificationsService } from './notifications.service';
 
 export type NotificationType =
@@ -36,7 +37,8 @@ export interface RealtimeNotification {
 @WebSocketGateway({
   namespace: '/notifications',
   cors: {
-    origin: '*',
+    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) =>
+      buildCorsOriginMatcher(process.env.CORS_ORIGIN)(origin, callback),
     credentials: true,
   },
 })
