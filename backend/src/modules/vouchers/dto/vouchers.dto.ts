@@ -8,8 +8,10 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { VoucherDiscountType, VoucherStatus } from '../../../common/constants/enums';
 
@@ -28,6 +30,8 @@ export class CreateVoucherDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0.01)
+  @ValidateIf((o: CreateVoucherDto) => o.discountType === VoucherDiscountType.PERCENT)
+  @Max(100, { message: 'Phần trăm giảm giá không được vượt quá 100%' })
   discountValue: number;
 
   @ApiPropertyOptional({ example: 500000 })

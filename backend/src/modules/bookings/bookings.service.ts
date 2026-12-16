@@ -7,7 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Brackets, DataSource, Repository } from 'typeorm';
 import {
   BookingStatus,
   PassengerType,
@@ -373,6 +373,18 @@ export class BookingsService {
     }
     if (query.userId) {
       qb.andWhere('booking.userId = :userId', { userId: query.userId });
+    }
+    if (query.search?.trim()) {
+      const kw = `%${query.search.trim().toLowerCase()}%`;
+      qb.andWhere(
+        new Brackets((subQb) => {
+          subQb
+            .where('LOWER(booking.bookingCode) LIKE :kw', { kw })
+            .orWhere("LOWER(COALESCE(user.fullName, '')) LIKE :kw", { kw })
+            .orWhere("LOWER(COALESCE(user.email, '')) LIKE :kw", { kw })
+            .orWhere("LOWER(COALESCE(tour.title, '')) LIKE :kw", { kw });
+        }),
+      );
     }
     if (query.fromDate) {
       qb.andWhere('booking.createdAt >= :fromDate', { fromDate: new Date(query.fromDate) });

@@ -91,6 +91,33 @@ describe('VouchersService (QT5)', () => {
       expect(res.code).toBe('NEWCODE');
       expect(mockRepo.save).toHaveBeenCalled();
     });
+
+    it('should reject PERCENT voucher > 100%', async () => {
+      await expect(
+        service.create({
+          code: 'OVER100',
+          discountType: VoucherDiscountType.PERCENT,
+          discountValue: 150,
+          usageLimit: 10,
+          startAt: '2026-06-01T00:00:00Z',
+          endAt: '2026-06-30T00:00:00Z',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('update validation (Việc 3)', () => {
+    it('should reject updating PERCENT voucher discountValue > 100', async () => {
+      mockRepo.findOne.mockResolvedValueOnce(
+        baseVoucher({ discountType: VoucherDiscountType.PERCENT, discountValue: '10' }),
+      );
+      await expect(service.update(1, { discountValue: 120 })).rejects.toThrow(BadRequestException);
+    });
+
+    it('should reject updating usageLimit below usedCount', async () => {
+      mockRepo.findOne.mockResolvedValueOnce(baseVoucher({ usedCount: 5, usageLimit: 10 }));
+      await expect(service.update(1, { usageLimit: 3 })).rejects.toThrow(BadRequestException);
+    });
   });
 
   describe('findAll', () => {
