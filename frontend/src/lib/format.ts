@@ -55,23 +55,93 @@ export const FALLBACK_TOUR_IMAGES = [
   '/images/home-7.jpg',
 ];
 
+const CATEGORY_COVER_MAP: Record<string, string> = {
+  'tour-bien-dao': '/images/home-6.jpg',
+  'tour-du-thuyen-vinh': '/images/home-3.jpg',
+  'tour-nui-kham-pha': '/images/home-4.jpg',
+  'tour-trekking-trai-nghiem': '/images/home-4.jpg',
+  'tour-van-hoa-di-san': '/images/home-5.jpg',
+  'tour-dong-nam-a': '/images/home-5.jpg',
+  'tour-dong-bac-a': '/images/home-5.jpg',
+  'tour-nghi-duong-cao-nguyen': '/images/home-7.jpg',
+  'tour-mien-tay-song-nuoc': '/images/home-7.jpg',
+  'tour-tam-linh-le-hoi': '/images/home-7.jpg',
+};
+
 export const getTourCoverImage = (tour: {
   id: number;
   slug?: string;
   images?: { url: string }[];
+  category?: { slug?: string; name?: string } | null;
 }): string => {
   if (tour.images && tour.images.length > 0 && tour.images[0].url) {
     return tour.images[0].url;
   }
+
   const slug = (tour.slug || '').toLowerCase();
-  if (slug.includes('phu-quoc')) return '/images/home-2.jpg';
-  if (slug.includes('ha-long')) return '/images/home-3.jpg';
-  if (slug.includes('sapa') || slug.includes('fansipan')) return '/images/home-4.jpg';
-  if (slug.includes('da-nang') || slug.includes('hoi-an') || slug.includes('hue')) {
+  if (
+    slug.includes('phu-quoc') ||
+    slug.includes('phan-thiet') ||
+    slug.includes('mui-ne') ||
+    slug.includes('con-dao')
+  ) {
+    return '/images/home-2.jpg';
+  }
+  if (
+    slug.includes('nha-trang') ||
+    slug.includes('quy-nhon') ||
+    slug.includes('ky-co') ||
+    slug.includes('ly-son') ||
+    slug.includes('phu-quy') ||
+    slug.includes('bali')
+  ) {
+    return '/images/home-6.jpg';
+  }
+  if (slug.includes('ha-long') || slug.includes('lan-ha') || slug.includes('cat-ba')) {
+    return '/images/home-3.jpg';
+  }
+  if (
+    slug.includes('sapa') ||
+    slug.includes('fansipan') ||
+    slug.includes('ha-giang') ||
+    slug.includes('moc-chau') ||
+    slug.includes('cao-bang') ||
+    slug.includes('ta-nang') ||
+    slug.includes('phong-nha')
+  ) {
+    return '/images/home-4.jpg';
+  }
+  if (
+    slug.includes('da-nang') ||
+    slug.includes('hoi-an') ||
+    slug.includes('hue') ||
+    slug.includes('ha-noi') ||
+    slug.includes('dai-loan') ||
+    slug.includes('nhat-ban') ||
+    slug.includes('han-quoc') ||
+    slug.includes('thai-lan') ||
+    slug.includes('singapore')
+  ) {
     return '/images/home-5.jpg';
   }
-  const idx = Math.abs(Number(tour.id || 1) - 1) % FALLBACK_TOUR_IMAGES.length;
-  return FALLBACK_TOUR_IMAGES[idx];
+  if (
+    slug.includes('da-lat') ||
+    slug.includes('mang-den') ||
+    slug.includes('buon-ma-thuot') ||
+    slug.includes('mien-tay') ||
+    slug.includes('ca-mau') ||
+    slug.includes('ninh-binh') ||
+    slug.includes('yen-tu')
+  ) {
+    return '/images/home-7.jpg';
+  }
+
+  const catSlug = (tour.category?.slug || '').toLowerCase();
+  if (catSlug && CATEGORY_COVER_MAP[catSlug]) {
+    return CATEGORY_COVER_MAP[catSlug];
+  }
+
+  return '/images/home-1.jpg';
 };
 
 export const calculateRefundPreview = (
