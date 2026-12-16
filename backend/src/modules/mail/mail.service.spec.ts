@@ -36,4 +36,32 @@ describe('MailService (N02)', () => {
       }),
     );
   });
+
+  it('should enqueue reset password, deposit, payment, refund, reminder and overdue emails', async () => {
+    const startDate = new Date('2026-12-25T07:00:00Z');
+    const deadlineDate = new Date('2026-12-22T07:00:00Z');
+
+    await service.sendResetPasswordEmail('u@example.com', 'User A', '123456');
+    await service.sendDepositConfirmedEmail('u@example.com', 'User A', 'BK-01', 1500000, 3500000);
+    await service.sendPaymentCompletedEmail('u@example.com', 'User A', 'BK-01', 5000000);
+    await service.sendRefundConfirmedEmail('u@example.com', 'User A', 'BK-01', 1200000, 'REF-99');
+    await service.sendFinalPaymentReminderEmail(
+      'u@example.com',
+      'User A',
+      'BK-01',
+      3500000,
+      deadlineDate,
+      startDate,
+    );
+    await service.sendDepositOverdueCancelledEmail('u@example.com', 'User A', 'BK-01', startDate);
+
+    expect(mailQueue.add).toHaveBeenCalledTimes(6);
+  });
+
+  it('should swallow queue errors gracefully without throwing', async () => {
+    mailQueue.add.mockRejectedValueOnce(new Error('Redis queue offline'));
+    await expect(
+      service.sendActivationEmail('u@example.com', 'User A', 'tok'),
+    ).resolves.toBeUndefined();
+  });
 });

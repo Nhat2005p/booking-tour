@@ -20,7 +20,8 @@ export type NotificationType =
   | 'PAYMENT_VERIFIED'
   | 'PAYMENT_REJECTED'
   | 'PAYMENT_REFUNDED'
-  | 'SCHEDULE_COMPLETED';
+  | 'SCHEDULE_COMPLETED'
+  | 'REVIEW_CREATED';
 
 export interface RealtimeNotification {
   id: string;
