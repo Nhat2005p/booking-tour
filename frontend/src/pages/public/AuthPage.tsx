@@ -308,7 +308,17 @@ export const AuthPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResendEmail(email);
+                    switchTab("activate");
+                  }}
+                  className="text-xs font-medium text-body hover:text-navy-900 hover:underline"
+                >
+                  Kích hoạt bằng mã email
+                </button>
                 <button
                   type="button"
                   onClick={() => {

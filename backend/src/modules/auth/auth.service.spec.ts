@@ -83,7 +83,7 @@ describe('AuthService', () => {
       expect(res.email).toBe('test@example.com');
       expect(res.status).toBe(UserStatus.INACTIVE);
       expect(res.activationToken).toBeDefined();
-      expect(res.activationToken.length).toBe(64);
+      expect(res.activationToken?.length).toBe(64);
       expect(userRepo.save).toHaveBeenCalledTimes(1);
       expect(mailService.sendActivationEmail).toHaveBeenCalledWith(
         'test@example.com',

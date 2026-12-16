@@ -146,7 +146,7 @@ export class AuthService {
       phone: saved.phone,
       role: saved.role,
       status: saved.status,
-      activationToken,
+      ...(process.env.NODE_ENV === 'test' ? { activationToken } : {}),
       activationTokenExpiresAt,
       createdAt: saved.createdAt,
     };
@@ -317,7 +317,7 @@ export class AuthService {
     return {
       message: 'Activation email resent successfully',
       email: user.email,
-      activationToken,
+      ...(process.env.NODE_ENV === 'test' ? { activationToken } : {}),
       activationTokenExpiresAt,
     };
   }

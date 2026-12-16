@@ -34,10 +34,15 @@ export class MailService {
       to,
       subject: '[TourNow] Kích hoạt tài khoản của bạn',
       html: `
-        <h2>Xin chào ${fullName},</h2>
-        <p>Cảm ơn bạn đã đăng ký tài khoản tại TourNow.</p>
-        <p>Mã kích hoạt của bạn là: <strong>${token}</strong></p>
-        <p>Mã có hiệu lực trong vòng 24 giờ.</p>
+        <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #0f172a;">
+          <h2>Xin chào ${fullName},</h2>
+          <p>Cảm ơn bạn đã đăng ký tài khoản tại <strong>TourNow</strong>.</p>
+          <p>Vui lòng sao chép mã kích hoạt bên dưới và dán vào trang kích hoạt tài khoản:</p>
+          <div style="font-family: monospace; font-size: 14px; font-weight: bold; padding: 12px 16px; background: #f0fdfa; border: 1px solid #0f766e; color: #0f766e; border-radius: 8px; word-break: break-all;">
+            ${token}
+          </div>
+          <p>Mã kích hoạt có hiệu lực trong vòng <strong>24 giờ</strong> và chỉ sử dụng một lần.</p>
+        </div>
       `,
     });
   }
