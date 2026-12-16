@@ -1,6 +1,8 @@
 import { InjectQueue } from '@nestjs/bull';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bull';
+import { escapeHtml, renderInfoRow, renderTourNowEmailLayout } from './mail-templates';
 
 export interface MailJobData {
   to: string;
@@ -12,7 +14,15 @@ export interface MailJobData {
 export class MailService {
   private readonly logger = new Logger(MailService.name);
 
-  constructor(@InjectQueue('mail') private readonly mailQueue: Queue<MailJobData>) {}
+  constructor(
+    @InjectQueue('mail') private readonly mailQueue: Queue<MailJobData>,
+    @Optional() private readonly configService?: ConfigService,
+  ) {}
+
+  private getFrontendUrl(): string {
+    const raw = this.configService?.get<string>('FRONTEND_URL', 'http://localhost:5173');
+    return (raw || 'http://localhost:5173').replace(/\/+$/, '');
+  }
 
   private async enqueueMail(data: MailJobData): Promise<void> {
     try {
@@ -30,34 +40,70 @@ export class MailService {
   }
 
   async sendActivationEmail(to: string, fullName: string, token: string): Promise<void> {
+    const activationUrl = `${this.getFrontendUrl()}/auth?tab=activate&token=${encodeURIComponent(token)}`;
+    const safeName = escapeHtml(fullName);
+    const safeToken = escapeHtml(token);
+
+    const html = renderTourNowEmailLayout({
+      title: 'Kích hoạt tài khoản TourNow',
+      badge: 'XÁC THỰC TÀI KHOẢN',
+      badgeColor: '#0B5757',
+      badgeBg: '#D6F1F1',
+      bodyHtml: `
+        <p style="margin: 0 0 12px 0;">Xin chào <strong style="color: #0B1F3A;">${safeName}</strong>,</p>
+        <p style="margin: 0 0 18px 0;">Cảm ơn bạn đã đăng ký tài khoản tại <strong>TourNow</strong>. Nhấn nút bên dưới để kích hoạt tài khoản chỉ với 1 chạm:</p>
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin: 20px 0;">
+          <tr>
+            <td align="center" style="border-radius: 8px; background-color: #0B1F3A;">
+              <a href="${activationUrl}" target="_blank" style="display: inline-block; padding: 13px 26px; font-size: 15px; font-weight: 700; color: #D4B483; text-decoration: none; border-radius: 8px;">
+                Kích hoạt tài khoản ngay
+              </a>
+            </td>
+          </tr>
+        </table>
+        <p style="margin: 0 0 8px 0; font-size: 13px; color: #4A5568;">Hoặc nhập trực tiếp mã kích hoạt dưới đây nếu nút không hoạt động:</p>
+        <div style="padding: 12px 16px; background-color: #F8F5EF; border: 1px dashed #D4B483; border-radius: 8px; font-family: monospace; font-size: 14px; color: #0B1F3A; word-break: break-all;">
+          ${safeToken}
+        </div>
+        <p style="margin: 16px 0 0 0; font-size: 13px; color: #7A5B1E; background-color: #FBF3E4; padding: 10px 14px; border-radius: 8px;">
+          Lưu ý: Liên kết và mã kích hoạt có hiệu lực trong vòng <strong>24 giờ</strong>.
+        </p>
+      `,
+    });
+
     await this.enqueueMail({
       to,
-      subject: '[Tour Booking] Kích hoạt tài khoản của bạn',
-      html: `
-        <h2>Xin chào ${fullName},</h2>
-        <p>Cảm ơn bạn đã đăng ký tài khoản tại Tour Booking System.</p>
-        <p>Mã kích hoạt của bạn là: <strong>${token}</strong></p>
-        <p>Mã có hiệu lực trong vòng 24 giờ.</p>
-      `,
+      subject: '[TourNow] Kích hoạt tài khoản của bạn',
+      html,
     });
   }
 
   async sendResetPasswordEmail(to: string, fullName: string, otp: string): Promise<void> {
+    const safeName = escapeHtml(fullName);
+    const safeOtp = escapeHtml(otp);
+
+    const html = renderTourNowEmailLayout({
+      title: 'Đặt lại mật khẩu tài khoản',
+      badge: 'BẢO MẬT TÀI KHOẢN',
+      badgeColor: '#7A5B1E',
+      badgeBg: '#FBF3E4',
+      bodyHtml: `
+        <p style="margin: 0 0 12px 0;">Xin chào <strong style="color: #0B1F3A;">${safeName}</strong>,</p>
+        <p style="margin: 0 0 16px 0;">Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn tại <strong>TourNow</strong>. Mã OTP xác thực của bạn là:</p>
+        <div style="margin: 16px 0; text-align: center;">
+          <span style="display: inline-block; font-size: 28px; font-weight: 800; letter-spacing: 6px; padding: 12px 24px; background-color: #D6F1F1; border: 1px solid #1FA3A3; color: #0B5757; border-radius: 8px;">
+            ${safeOtp}
+          </span>
+        </div>
+        <p style="margin: 0 0 8px 0;">Mã OTP có hiệu lực trong vòng <strong>15 phút</strong>, tối đa 5 lần nhập sai và chỉ sử dụng một lần.</p>
+        <p style="margin: 0; font-size: 13px; color: #8A93A3;">Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email này.</p>
+      `,
+    });
+
     await this.enqueueMail({
       to,
-      subject: '[Tour Booking] Mã OTP đặt lại mật khẩu của bạn',
-      html: `
-        <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #0f172a;">
-          <h2>Xin chào ${fullName},</h2>
-          <p>Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn tại <strong>Tour Booking System</strong>.</p>
-          <p>Mã OTP xác thực của bạn là:</p>
-          <div style="font-size: 28px; font-weight: bold; letter-spacing: 6px; padding: 12px 20px; background: #f0fdfa; border: 1px solid #0f766e; color: #0f766e; display: inline-block; border-radius: 8px;">
-            ${otp}
-          </div>
-          <p>Mã OTP có hiệu lực trong vòng <strong>15 phút</strong>, tối đa 5 lần nhập sai và chỉ sử dụng một lần.</p>
-          <p>Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email này.</p>
-        </div>
-      `,
+      subject: '[TourNow] Mã OTP đặt lại mật khẩu của bạn',
+      html,
     });
   }
 
@@ -68,15 +114,32 @@ export class MailService {
     depositAmount: number,
     remainingAmount: number,
   ): Promise<void> {
+    const safeName = escapeHtml(fullName);
+    const safeCode = escapeHtml(bookingCode);
+
+    const html = renderTourNowEmailLayout({
+      title: `Xác nhận đặt cọc đơn ${bookingCode}`,
+      badge: 'ĐÃ ĐẶT CỌC 30%',
+      badgeColor: '#0B5757',
+      badgeBg: '#D6F1F1',
+      bodyHtml: `
+        <p style="margin: 0 0 12px 0;">Xin chào <strong style="color: #0B1F3A;">${safeName}</strong>,</p>
+        <p style="margin: 0 0 16px 0;">Giao dịch đặt cọc cho đơn đặt tour của bạn đã được xác nhận thành công.</p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 16px 0;">
+          ${renderInfoRow('Mã đơn đặt tour', safeCode)}
+          ${renderInfoRow('Số tiền đã cọc (30%)', `${depositAmount.toLocaleString('vi-VN')} VNĐ`, '#0B5757')}
+          ${renderInfoRow('Số tiền còn lại (70%)', `${remainingAmount.toLocaleString('vi-VN')} VNĐ`, '#0B1F3A')}
+        </table>
+        <p style="margin: 12px 0 0 0; font-size: 13px; color: #7A5B1E; background-color: #FBF3E4; padding: 10px 14px; border-radius: 8px;">
+          Vui lòng hoàn tất thanh toán phần còn lại trước ngày khởi hành ít nhất <strong>3 ngày</strong>.
+        </p>
+      `,
+    });
+
     await this.enqueueMail({
       to,
-      subject: `[Tour Booking] Xác nhận đặt cọc đơn ${bookingCode}`,
-      html: `
-        <h2>Xin chào ${fullName},</h2>
-        <p>Giao dịch đặt cọc cho đơn <strong>${bookingCode}</strong> đã được xác nhận.</p>
-        <p>Số tiền đã cọc: <strong>${depositAmount.toLocaleString('vi-VN')} VNĐ</strong></p>
-        <p>Số tiền còn lại cần thanh toán trước ngày khởi hành ít nhất 3 ngày: <strong>${remainingAmount.toLocaleString('vi-VN')} VNĐ</strong></p>
-      `,
+      subject: `[TourNow] Xác nhận đặt cọc đơn ${bookingCode}`,
+      html,
     });
   }
 
@@ -86,15 +149,29 @@ export class MailService {
     bookingCode: string,
     totalAmount: number,
   ): Promise<void> {
+    const safeName = escapeHtml(fullName);
+    const safeCode = escapeHtml(bookingCode);
+
+    const html = renderTourNowEmailLayout({
+      title: `Thanh toán hoàn tất đơn ${bookingCode}`,
+      badge: 'ĐÃ THANH TOÁN ĐỦ 100%',
+      badgeColor: '#1F5A34',
+      badgeBg: '#E3F1E7',
+      bodyHtml: `
+        <p style="margin: 0 0 12px 0;">Xin chào <strong style="color: #0B1F3A;">${safeName}</strong>,</p>
+        <p style="margin: 0 0 16px 0;">Đơn đặt tour của bạn đã được thanh toán đủ <strong>100%</strong>. Vé điện tử và chỗ của bạn đã được giữ chắc chắn.</p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 16px 0;">
+          ${renderInfoRow('Mã đơn đặt tour', safeCode)}
+          ${renderInfoRow('Tổng số tiền đã thanh toán', `${totalAmount.toLocaleString('vi-VN')} VNĐ`, '#1F5A34')}
+        </table>
+        <p style="margin: 12px 0 0 0;">Chúc bạn có một chuyến đi thật nhiều trải nghiệm đáng nhớ cùng <strong>TourNow</strong>!</p>
+      `,
+    });
+
     await this.enqueueMail({
       to,
-      subject: `[Tour Booking] Xác nhận thanh toán đủ đơn ${bookingCode}`,
-      html: `
-        <h2>Xin chào ${fullName},</h2>
-        <p>Đơn đặt tour <strong>${bookingCode}</strong> của bạn đã được thanh toán đủ 100%.</p>
-        <p>Tổng số tiền đã thanh toán: <strong>${totalAmount.toLocaleString('vi-VN')} VNĐ</strong></p>
-        <p>Chúc bạn có một chuyến đi tuyệt vời!</p>
-      `,
+      subject: `[TourNow] Xác nhận thanh toán đủ đơn ${bookingCode}`,
+      html,
     });
   }
 
@@ -105,15 +182,31 @@ export class MailService {
     refundAmount: number,
     transactionRef: string,
   ): Promise<void> {
+    const safeName = escapeHtml(fullName);
+    const safeCode = escapeHtml(bookingCode);
+    const safeTxRef = escapeHtml(transactionRef);
+
+    const html = renderTourNowEmailLayout({
+      title: `Xác nhận hoàn tiền đơn ${bookingCode}`,
+      badge: 'ĐÃ HOÀN TIỀN',
+      badgeColor: '#4A4437',
+      badgeBg: '#E8E4DA',
+      bodyHtml: `
+        <p style="margin: 0 0 12px 0;">Xin chào <strong style="color: #0B1F3A;">${safeName}</strong>,</p>
+        <p style="margin: 0 0 16px 0;">Yêu cầu hoàn tiền cho đơn đặt tour của bạn đã được xử lý thành công.</p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 16px 0;">
+          ${renderInfoRow('Mã đơn đặt tour', safeCode)}
+          ${renderInfoRow('Số tiền hoàn lại', `${refundAmount.toLocaleString('vi-VN')} VNĐ`, '#0B5757')}
+          ${renderInfoRow('Mã tham chiếu giao dịch', safeTxRef)}
+        </table>
+        <p style="margin: 12px 0 0 0; font-size: 13px; color: #4A5568;">Nếu có thắc mắc về giao dịch, vui lòng liên hệ bộ phận hỗ trợ TourNow kèm mã tham chiếu trên.</p>
+      `,
+    });
+
     await this.enqueueMail({
       to,
-      subject: `[Tour Booking] Xác nhận hoàn tiền đơn ${bookingCode}`,
-      html: `
-        <h2>Xin chào ${fullName},</h2>
-        <p>Yêu cầu hoàn tiền cho đơn <strong>${bookingCode}</strong> đã được xử lý.</p>
-        <p>Số tiền hoàn: <strong>${refundAmount.toLocaleString('vi-VN')} VNĐ</strong></p>
-        <p>Mã tham chiếu giao dịch: <strong>${transactionRef}</strong></p>
-      `,
+      subject: `[TourNow] Xác nhận hoàn tiền đơn ${bookingCode}`,
+      html,
     });
   }
 
@@ -125,16 +218,33 @@ export class MailService {
     deadlineDate: Date,
     startDate: Date,
   ): Promise<void> {
+    const safeName = escapeHtml(fullName);
+    const safeCode = escapeHtml(bookingCode);
+
+    const html = renderTourNowEmailLayout({
+      title: `Nhắc hạn thanh toán 70% — Đơn ${bookingCode}`,
+      badge: 'SẮP ĐẾN HẠN THANH TOÁN',
+      badgeColor: '#7A5B1E',
+      badgeBg: '#FBF3E4',
+      bodyHtml: `
+        <p style="margin: 0 0 12px 0;">Xin chào <strong style="color: #0B1F3A;">${safeName}</strong>,</p>
+        <p style="margin: 0 0 16px 0;">Đơn đặt tour của bạn sắp đến hạn chót thanh toán 70% còn lại (trước ngày khởi hành 3 ngày).</p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 16px 0;">
+          ${renderInfoRow('Mã đơn đặt tour', safeCode)}
+          ${renderInfoRow('Ngày khởi hành', startDate.toLocaleDateString('vi-VN'))}
+          ${renderInfoRow('Số tiền cần thanh toán', `${remainingAmount.toLocaleString('vi-VN')} VNĐ`, '#B4403A')}
+          ${renderInfoRow('Hạn chót thanh toán', deadlineDate.toLocaleString('vi-VN'))}
+        </table>
+        <p style="margin: 12px 0 0 0; font-size: 13px; color: #8A2F2A; background-color: #F8E6E4; padding: 10px 14px; border-radius: 8px;">
+          Vui lòng hoàn tất thanh toán đúng hạn để tránh hệ thống tự động hủy đơn và mất cọc theo chính sách.
+        </p>
+      `,
+    });
+
     await this.enqueueMail({
       to,
-      subject: `[Tour Booking] Nhắc hạn thanh toán 70% còn lại cho đơn ${bookingCode}`,
-      html: `
-        <h2>Xin chào ${fullName},</h2>
-        <p>Đơn đặt tour <strong>${bookingCode}</strong> của bạn (khởi hành ngày <strong>${startDate.toLocaleDateString('vi-VN')}</strong>) sắp đến hạn thanh toán phần tiền 70% còn lại.</p>
-        <p>Số tiền cần thanh toán: <strong>${remainingAmount.toLocaleString('vi-VN')} VNĐ</strong></p>
-        <p>Hạn chót thanh toán (trước ngày khởi hành 3 ngày): <strong>${deadlineDate.toLocaleString('vi-VN')}</strong></p>
-        <p>Vui lòng hoàn tất thanh toán đúng hạn để tránh hệ thống tự động hủy đơn và mất cọc theo chính sách.</p>
-      `,
+      subject: `[TourNow] Nhắc hạn thanh toán 70% còn lại cho đơn ${bookingCode}`,
+      html,
     });
   }
 
@@ -144,14 +254,27 @@ export class MailService {
     bookingCode: string,
     startDate: Date,
   ): Promise<void> {
+    const safeName = escapeHtml(fullName);
+    const safeCode = escapeHtml(bookingCode);
+
+    const html = renderTourNowEmailLayout({
+      title: `Thông báo hủy đơn ${bookingCode} do quá hạn`,
+      badge: 'ĐÃ HỦY TỰ ĐỘNG',
+      badgeColor: '#8A2F2A',
+      badgeBg: '#F8E6E4',
+      bodyHtml: `
+        <p style="margin: 0 0 12px 0;">Xin chào <strong style="color: #0B1F3A;">${safeName}</strong>,</p>
+        <p style="margin: 0 0 16px 0;">Đơn đặt tour <strong>${safeCode}</strong> (khởi hành ngày <strong>${startDate.toLocaleDateString('vi-VN')}</strong>) đã bị hệ thống tự động hủy do quá hạn thanh toán 70% còn lại.</p>
+        <p style="margin: 0; font-size: 13px; color: #4A5568; background-color: #F8F5EF; padding: 10px 14px; border-radius: 8px;">
+          Số chỗ của đơn đã được hoàn lại cho đợt khởi hành. Theo chính sách hoàn tiền (&lt; 3 ngày trước khởi hành), khoản tiền đặt cọc không được hoàn lại.
+        </p>
+      `,
+    });
+
     await this.enqueueMail({
       to,
-      subject: `[Tour Booking] Thông báo tự động hủy đơn ${bookingCode} do quá hạn thanh toán 70%`,
-      html: `
-        <h2>Xin chào ${fullName},</h2>
-        <p>Đơn đặt tour <strong>${bookingCode}</strong> (khởi hành ngày <strong>${startDate.toLocaleDateString('vi-VN')}</strong>) đã bị hệ thống <strong>tự động hủy</strong> do quá hạn thanh toán 70% còn lại (trước ngày khởi hành 3 ngày).</p>
-        <p>Số chỗ của đơn đã được hoàn lại cho đợt khởi hành. Theo chính sách QT4 (&lt; 3 ngày trước khởi hành), khoản tiền đặt cọc không được hoàn lại.</p>
-      `,
+      subject: `[TourNow] Thông báo tự động hủy đơn ${bookingCode} do quá hạn thanh toán 70%`,
+      html,
     });
   }
 }

@@ -13,6 +13,10 @@ export class BookingExpirationProcessor implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
+    if (process.env.NODE_ENV === 'test') {
+      return;
+    }
+
     await this.expirationQueue.add(
       'expire-overdue',
       {},
