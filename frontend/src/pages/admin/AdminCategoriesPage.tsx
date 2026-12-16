@@ -84,7 +84,7 @@ export const AdminCategoriesPage: React.FC = () => {
     } catch (err) {
       setNotice({
         type: 'error',
-        text: getErrorMessage(err, 'Không thể xóa danh mục vẫn còn tour liên kết (QT7).'),
+        text: getErrorMessage(err, 'Không thể xóa danh mục vì vẫn còn tour thuộc danh mục này.'),
       });
     }
   };
@@ -95,7 +95,7 @@ export const AdminCategoriesPage: React.FC = () => {
         <div>
           <h1 className="font-heading text-2xl font-bold text-navy-900">Danh mục Tour</h1>
           <p className="mt-1 text-sm text-body">
-            Quản lý phân loại tour du lịch. Hệ thống tự động chặn xóa danh mục khi vẫn còn tour.
+            Quản lý các nhóm danh mục tour du lịch.
           </p>
         </div>
         <button type="button" onClick={openCreate} className="btn-cta">
@@ -127,7 +127,7 @@ export const AdminCategoriesPage: React.FC = () => {
             <thead className="border-b border-border bg-ivory text-xs font-medium text-navy-900">
               <tr>
                 <th className="px-5 py-3">Tên danh mục</th>
-                <th className="px-5 py-3">Đường dẫn (Slug)</th>
+                <th className="px-5 py-3">Đường dẫn</th>
                 <th className="px-5 py-3">Mô tả</th>
                 <th className="px-5 py-3 text-right">Số tour</th>
                 <th className="px-5 py-3 text-right">Thao tác</th>
@@ -198,7 +198,7 @@ export const AdminCategoriesPage: React.FC = () => {
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-navy-900">
-              Slug (để trống để tự sinh)
+              Đường dẫn (tự động tạo nếu để trống)
             </label>
             <input
               type="text"

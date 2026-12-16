@@ -1,6 +1,6 @@
 import { Heart, LayoutDashboard, LogOut, Receipt, User as UserIcon } from 'lucide-react';
 import React, { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '../components/Logo';
 import { NotificationBell } from '../components/NotificationBell';
 import { useAuth } from '../contexts/AuthContext';
@@ -8,6 +8,7 @@ import { useAuth } from '../contexts/AuthContext';
 export const MainLayout: React.FC = () => {
   const { user, favoriteIds, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const handleLogout = async () => {
@@ -16,6 +17,32 @@ export const MainLayout: React.FC = () => {
     navigate('/');
   };
 
+  const handleGoHome = (e: React.MouseEvent) => {
+    if (location.pathname === '/') {
+      e.preventDefault();
+      if (location.hash) {
+        navigate('/', { replace: true });
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleGoDestinations = (e: React.MouseEvent) => {
+    if (location.pathname === '/') {
+      e.preventDefault();
+      if (location.hash !== '#danh-muc') {
+        navigate('/#danh-muc', { replace: true });
+      }
+      const el = document.getElementById('danh-muc');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  };
+
+  const isHomeRootActive = location.pathname === '/' && location.hash !== '#danh-muc';
+  const isDestinationsActive = location.pathname === '/' && location.hash === '#danh-muc';
+
   return (
     <div className="flex min-h-screen flex-col bg-ivory">
       <header className="sticky top-0 z-40 border-b border-border bg-white">
@@ -23,9 +50,30 @@ export const MainLayout: React.FC = () => {
           <div className="flex items-center gap-10">
             <Logo variant="light" />
             <nav className="hidden items-center gap-6 md:flex">
-              <NavLink
+              <Link
                 to="/"
-                end
+                onClick={handleGoHome}
+                className={`py-1 text-sm font-medium transition-colors ${
+                  isHomeRootActive
+                    ? 'border-b-2 border-navy-900 text-navy-900'
+                    : 'text-body hover:text-navy-900'
+                }`}
+              >
+                Khám phá Tour
+              </Link>
+              <Link
+                to="/#danh-muc"
+                onClick={handleGoDestinations}
+                className={`py-1 text-sm font-medium transition-colors ${
+                  isDestinationsActive
+                    ? 'border-b-2 border-navy-900 text-navy-900'
+                    : 'text-body hover:text-navy-900'
+                }`}
+              >
+                Điểm đến
+              </Link>
+              <NavLink
+                to="/chinh-sach"
                 className={({ isActive }) =>
                   `py-1 text-sm font-medium transition-colors ${
                     isActive
@@ -34,20 +82,8 @@ export const MainLayout: React.FC = () => {
                   }`
                 }
               >
-                Khám phá Tour
+                Chính sách & Hỗ trợ
               </NavLink>
-              <a
-                href="/#danh-muc"
-                className="py-1 text-sm font-medium text-body transition-colors hover:text-navy-900"
-              >
-                Điểm đến
-              </a>
-              <a
-                href="/#chinh-sach"
-                className="py-1 text-sm font-medium text-body transition-colors hover:text-navy-900"
-              >
-                Chính sách cọc 30%
-              </a>
             </nav>
           </div>
 
@@ -169,19 +205,30 @@ export const MainLayout: React.FC = () => {
         <Outlet />
       </main>
 
-      <footer id="chinh-sach" className="mt-16 border-t border-border bg-white">
+      <footer className="mt-16 border-t border-border bg-white">
         <div className="mx-auto flex max-w-[1280px] flex-col items-start justify-between gap-6 px-6 py-10 md:flex-row md:items-center">
           <div>
             <Logo variant="light" />
             <p className="mt-2 text-sm text-body">
-              Nền tảng đặt tour chọn lọc tại Việt Nam — Cọc nhẹ 30%, giữ chỗ 24 giờ, hoàn tiền minh
-              bạch.
+              Khám phá những hành trình chọn lọc khắp Việt Nam cùng TourNow.
+            </p>
+            <p className="tabular mt-1.5 text-xs text-muted">
+              Hotline: 1900 6868 (08:00 – 21:00) · Email: hotro@tournow.vn
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-6 text-sm text-navy-900">
-            <span>Giữ chỗ 24 giờ</span>
-            <span>Đặt cọc 30% · Đóng nốt 70% trước 3 ngày</span>
-            <span>Hoàn 80% khi hủy trước ≥ 7 ngày</span>
+          <div className="flex flex-wrap items-center gap-6 text-sm font-medium text-navy-900">
+            <Link to="/chinh-sach#dat-coc" className="transition-colors hover:text-teal-800 hover:underline">
+              Chính sách đặt cọc
+            </Link>
+            <Link to="/chinh-sach#hoan-huy" className="transition-colors hover:text-teal-800 hover:underline">
+              Chính sách hoàn hủy
+            </Link>
+            <Link to="/chinh-sach#ho-tro" className="transition-colors hover:text-teal-800 hover:underline">
+              Hỗ trợ khách hàng
+            </Link>
+            <Link to="/chinh-sach#dieu-khoan" className="transition-colors hover:text-teal-800 hover:underline">
+              Điều khoản & Bảo mật
+            </Link>
           </div>
         </div>
       </footer>

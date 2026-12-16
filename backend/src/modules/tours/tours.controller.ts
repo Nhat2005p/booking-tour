@@ -34,6 +34,18 @@ export class ToursController {
   }
 
   @Public()
+  @Get('filters')
+  @ApiOperation({
+    summary: 'Lấy danh sách điểm khởi hành và điểm đến đang có tour mở bán',
+  })
+  @ApiOkResponse({
+    description: 'Danh sách điểm khởi hành và điểm đến duy nhất từ các tour đang mở bán',
+  })
+  getFilters() {
+    return this.toursService.getPublicFilterOptions();
+  }
+
+  @Public()
   @Get(':slug')
   @ApiOperation({
     summary: 'G05 — Chi tiết Tour theo slug (lịch trình, album ảnh, lịch còn chỗ & review)',

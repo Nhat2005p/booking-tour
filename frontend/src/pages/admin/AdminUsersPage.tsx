@@ -60,7 +60,7 @@ export const AdminUsersPage: React.FC = () => {
       <div>
         <h1 className="font-heading text-2xl font-bold text-navy-900">Quản lý người dùng</h1>
         <p className="mt-1 text-sm text-body">
-          Tra cứu tài khoản khách hàng, khóa hoặc mở khóa quyền truy cập hệ thống (QT8).
+          Tra cứu tài khoản khách hàng, khóa hoặc mở khóa quyền truy cập hệ thống.
         </p>
       </div>
 

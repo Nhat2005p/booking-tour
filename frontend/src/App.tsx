@@ -16,6 +16,7 @@ import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { AdminVouchersPage } from './pages/admin/AdminVouchersPage';
 import { AuthPage } from './pages/public/AuthPage';
 import { HomePage } from './pages/public/HomePage';
+import { PoliciesPage } from './pages/public/PoliciesPage';
 import { TourDetailPage } from './pages/public/TourDetailPage';
 import { FavoritesPage } from './pages/user/FavoritesPage';
 import { MyBookingsPage } from './pages/user/MyBookingsPage';
@@ -59,6 +60,7 @@ export const App: React.FC = () => {
           <Route element={<MainLayout />}>
             <Route path="/" element={<HomePage />} />
             <Route path="/tours/:slug" element={<TourDetailPage />} />
+            <Route path="/chinh-sach" element={<PoliciesPage />} />
 
             <Route
               path="/account"

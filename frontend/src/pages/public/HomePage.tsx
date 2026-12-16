@@ -1,5 +1,6 @@
 import { Calendar, Compass, Search, SlidersHorizontal, X } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Pagination } from '../../components/Pagination';
 import { TourCard } from '../../components/TourCard';
 import { formatVND } from '../../lib/format';
@@ -15,7 +16,10 @@ const PRICE_PRESETS = [
 ];
 
 export const HomePage: React.FC = () => {
+  const location = useLocation();
   const [categories, setCategories] = useState<Category[]>([]);
+  const [departureOptions, setDepartureOptions] = useState<string[]>([]);
+  const [destinationOptions, setDestinationOptions] = useState<string[]>([]);
   const [tours, setTours] = useState<Tour[]>([]);
   const [meta, setMeta] = useState({ page: 1, limit: 9, totalItems: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
@@ -40,6 +44,16 @@ export const HomePage: React.FC = () => {
       setCategories(data);
     } catch {
       // Categories list stays empty on failure
+    }
+  }, []);
+
+  const loadFilterOptions = useCallback(async () => {
+    try {
+      const filters = await toursService.getPublicFilters();
+      setDepartureOptions(filters.departureLocations);
+      setDestinationOptions(filters.destinations);
+    } catch {
+      // Fallback handled from loaded tours
     }
   }, []);
 
@@ -102,11 +116,28 @@ export const HomePage: React.FC = () => {
 
   useEffect(() => {
     void loadCategories();
-  }, [loadCategories]);
+    void loadFilterOptions();
+  }, [loadCategories, loadFilterOptions]);
+
+  useEffect(() => {
+    if (location.hash === '#danh-muc') {
+      const el = document.getElementById('danh-muc');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  }, [location.hash]);
 
   useEffect(() => {
     void loadTours();
   }, [loadTours]);
+
+  const effectiveDepartureOptions =
+    departureOptions.length > 0
+      ? departureOptions
+      : Array.from(new Set(tours.map((t) => t.departureLocation).filter(Boolean))).sort((a, b) =>
+          a.localeCompare(b, 'vi'),
+        );
 
   const totalCatalogCount = categories.reduce((sum, c) => sum + Number(c.tourCount ?? 0), 0);
 
@@ -143,11 +174,11 @@ export const HomePage: React.FC = () => {
         <div className="relative mx-auto max-w-[1280px] px-6 pb-16 pt-16 md:pb-20 md:pt-24">
           <div className="max-w-2xl">
             <h1 className="font-heading text-4xl font-bold leading-tight text-ivory md:text-5xl">
-              Hành trình trọn vẹn, cọc nhẹ chỉ 30%
+              Khám phá Việt Nam theo cách trọn vẹn nhất
             </h1>
             <p className="mt-4 text-base text-navy-100 md:text-lg">
-              Chọn tour, giữ chỗ 24 giờ, thanh toán minh bạch và hoàn tiền rõ ràng theo mốc khởi
-              hành.
+              Trải nghiệm các tour chọn lọc từ biển đảo đến vùng cao, lịch khởi hành đa dạng và đặt
+              chỗ linh hoạt.
             </p>
           </div>
 
@@ -189,9 +220,11 @@ export const HomePage: React.FC = () => {
                   className="input-base"
                 >
                   <option value="">Tất cả điểm đi</option>
-                  <option value="TP. Hồ Chí Minh">TP. Hồ Chí Minh</option>
-                  <option value="Hà Nội">Hà Nội</option>
-                  <option value="Đà Nẵng">Đà Nẵng</option>
+                  {effectiveDepartureOptions.map((loc) => (
+                    <option key={loc} value={loc}>
+                      {loc}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -225,7 +258,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* Horizontal Category Pills */}
-      <section id="danh-muc" className="mx-auto max-w-[1280px] px-6 pt-8">
+      <section id="danh-muc" className="mx-auto max-w-[1280px] scroll-mt-24 px-6 pt-8">
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
@@ -315,6 +348,7 @@ export const HomePage: React.FC = () => {
                   <label className="mb-1.5 block text-sm font-medium text-navy-900">Điểm đến</label>
                   <input
                     type="text"
+                    list="tour-destinations-list"
                     value={destination}
                     onChange={(e) => {
                       setDestination(e.target.value);
@@ -323,6 +357,13 @@ export const HomePage: React.FC = () => {
                     placeholder="VD: Phú Quốc, Sapa, Huế..."
                     className="input-base"
                   />
+                  {destinationOptions.length > 0 && (
+                    <datalist id="tour-destinations-list">
+                      {destinationOptions.map((dest) => (
+                        <option key={dest} value={dest} />
+                      ))}
+                    </datalist>
+                  )}
                 </div>
 
                 <div>

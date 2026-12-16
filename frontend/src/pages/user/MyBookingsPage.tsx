@@ -170,7 +170,7 @@ export const MyBookingsPage: React.FC = () => {
         setPayModalBooking(null);
         setFeedback({
           type: 'success',
-          text: `Thanh toán qua cổng ${gatewayProvider} thành công (Mã GD: ${res.payment.transactionRef})! Đơn ${res.booking.bookingCode} đã tự động xác nhận qua Webhook HMAC-SHA256.`,
+          text: `Thanh toán qua ${gatewayProvider} thành công (Mã GD: ${res.payment.transactionRef})! Đơn ${res.booking.bookingCode} đã được xác nhận.`,
         });
       } else {
         await paymentsService.createForBooking(Number(payModalBooking.id), {
@@ -183,7 +183,7 @@ export const MyBookingsPage: React.FC = () => {
         setPayModalBooking(null);
         setFeedback({
           type: 'success',
-          text: 'Đã gửi yêu cầu thanh toán thành công! Giao dịch đang chờ Quản trị viên xác nhận.',
+          text: 'Đã ghi nhận thông tin thanh toán! Chúng tôi sẽ xác nhận giao dịch trong thời gian sớm nhất.',
         });
       }
       await loadBookings();
@@ -208,7 +208,7 @@ export const MyBookingsPage: React.FC = () => {
         text:
           res.refundAmount > 0
             ? `Đã hủy đơn ${res.booking.bookingCode}. Yêu cầu hoàn tiền ${formatVND(res.refundAmount)} đã được tạo.`
-            : `Đã hủy đơn ${res.booking.bookingCode} và nhả lại chỗ trống.`,
+            : `Đã hủy đơn ${res.booking.bookingCode} thành công.`,
       });
       await loadBookings();
     } catch (err) {
@@ -235,7 +235,7 @@ export const MyBookingsPage: React.FC = () => {
       setRating(5);
       setFeedback({
         type: 'success',
-        text: 'Đã gửi đánh giá thành công! Đánh giá sẽ hiển thị sau khi Quản trị viên duyệt.',
+        text: 'Cảm ơn bạn đã chia sẻ đánh giá! Đánh giá của bạn sẽ hiển thị sau khi được xét duyệt.',
       });
     } catch (err) {
       setFeedback({ type: 'error', text: getErrorMessage(err) });
@@ -249,7 +249,7 @@ export const MyBookingsPage: React.FC = () => {
       <div className="mb-6">
         <h1 className="font-heading text-2xl font-bold text-navy-900">Đơn đặt tour của tôi</h1>
         <p className="mt-1 text-sm text-body">
-          Theo dõi thanh toán cọc 30%, hạn giữ chỗ 24 giờ và lịch sử giao dịch của bạn.
+          Quản lý các chuyến đi, tiến độ thanh toán và lịch sử giao dịch của bạn.
         </p>
       </div>
 
@@ -307,7 +307,7 @@ export const MyBookingsPage: React.FC = () => {
             Chưa có đơn đặt tour nào
           </h3>
           <p className="mt-1 text-sm text-body">
-            Khám phá các hành trình đang mở bán và đặt cọc nhẹ nhàng chỉ 30%.
+            Khám phá các hành trình hấp dẫn và lên kế hoạch cho chuyến đi tiếp theo.
           </p>
           <Link to="/" className="btn-cta mt-5">
             Khám phá Tour ngay
@@ -678,7 +678,7 @@ export const MyBookingsPage: React.FC = () => {
                 className="input-base"
               >
                 <option value="BANK_TRANSFER">Chuyển khoản ngân hàng (VietQR)</option>
-                <option value="MOCK_GATEWAY">Cổng thanh toán VNPay / MoMo (Tự động duyệt)</option>
+                <option value="MOCK_GATEWAY">Thanh toán trực tuyến (VNPay / MoMo)</option>
                 <option value="CASH">Tiền mặt tại văn phòng</option>
               </select>
             </div>
@@ -693,7 +693,7 @@ export const MyBookingsPage: React.FC = () => {
                   <img
                     src={`https://img.vietqr.io/image/MB-0901234567-compact2.png?amount=${Math.round(
                       computedPayAmount(payModalBooking, paymentType),
-                    )}&addInfo=${encodeURIComponent(`TT ${payModalBooking.bookingCode}`)}&accountName=${encodeURIComponent('TOUR BOOKING SYSTEM')}`}
+                    )}&addInfo=${encodeURIComponent(`TT ${payModalBooking.bookingCode}`)}&accountName=${encodeURIComponent('CONG TY DU LICH TOURNOW')}`}
                     alt="Mã VietQR chuyển khoản"
                     className="h-44 w-44 rounded-md border border-border bg-white object-contain p-1"
                   />
@@ -704,7 +704,7 @@ export const MyBookingsPage: React.FC = () => {
                     </div>
                     <div>
                       <p className="text-muted">Chủ tài khoản</p>
-                      <p className="font-semibold text-navy-900">TOUR BOOKING SYSTEM</p>
+                      <p className="font-semibold text-navy-900">CONG TY DU LICH TOURNOW</p>
                     </div>
                     <div className="flex items-center justify-between gap-2 rounded border border-border bg-white px-2.5 py-1.5">
                       <div>
@@ -721,7 +721,7 @@ export const MyBookingsPage: React.FC = () => {
                         ) : (
                           <Copy className="h-3.5 w-3.5" />
                         )}
-                        {copiedField === 'stk' ? 'Đã chép' : 'Chép'}
+                        {copiedField === 'stk' ? 'Đã sao chép' : 'Sao chép'}
                       </button>
                     </div>
                     <div className="flex items-center justify-between gap-2 rounded border border-border bg-white px-2.5 py-1.5">
@@ -741,7 +741,7 @@ export const MyBookingsPage: React.FC = () => {
                         ) : (
                           <Copy className="h-3.5 w-3.5" />
                         )}
-                        {copiedField === 'nd' ? 'Đã chép' : 'Chép'}
+                        {copiedField === 'nd' ? 'Đã sao chép' : 'Sao chép'}
                       </button>
                     </div>
                   </div>
@@ -750,10 +750,10 @@ export const MyBookingsPage: React.FC = () => {
             )}
 
             {paymentMethod === 'MOCK_GATEWAY' && (
-              <div className="space-y-3 rounded-md border border-teal-500 bg-teal-100/50 p-4">
+              <div className="space-y-3 rounded-md border border-teal-500 bg-teal-100 p-4">
                 <div className="flex items-center gap-2 text-sm font-semibold text-teal-800">
                   <ShieldCheck className="h-4 w-4" />
-                  Cổng thanh toán tức thì (Xác thực HMAC-SHA256 & Idempotency Key)
+                  Thanh toán trực tuyến an toàn
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   {(['VNPAY', 'MOMO'] as const).map((p) => (
@@ -772,9 +772,8 @@ export const MyBookingsPage: React.FC = () => {
                   ))}
                 </div>
                 <p className="text-xs leading-relaxed text-navy-900">
-                  Bấm xác nhận để giả lập thanh toán thành công qua <strong>{gatewayProvider}</strong>.
-                  Hệ thống sẽ tự ký chữ ký <code>HMAC-SHA256</code> và xử lý qua Webhook để cập nhật
-                  trạng thái đơn ngay lập tức (không cần Admin duyệt tay).
+                  Xác nhận thanh toán nhanh qua <strong>{gatewayProvider}</strong>. Trạng thái đơn
+                  đặt tour sẽ được cập nhật tự động ngay sau khi giao dịch thành công.
                 </p>
               </div>
             )}

@@ -280,7 +280,7 @@ export const AdminSchedulesPage: React.FC = () => {
                         {formatVND(
                           sch.effectiveChildPrice ??
                             sch.childPrice ??
-                            Math.round(Number(sch.price) * 0.75),
+                            Math.round(Number(sch.price) * 0.7),
                         )}{' '}
                         · EB:{' '}
                         {Number(sch.effectiveInfantPrice ?? sch.infantPrice ?? 0) === 0
@@ -416,7 +416,7 @@ export const AdminSchedulesPage: React.FC = () => {
                 min={0}
                 value={childPrice}
                 onChange={(e) => setChildPrice(e.target.value)}
-                placeholder="Mặc định 75% giá NL"
+                placeholder="Mặc định 70% giá người lớn"
                 className="input-base tabular"
               />
             </div>

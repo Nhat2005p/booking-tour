@@ -92,7 +92,7 @@ export class PaymentsService {
       if (booking.status !== BookingStatus.PENDING_PAYMENT) {
         throw new BadRequestException({
           errorCode: 'INVALID_BOOKING_STATUS',
-          message: 'Chỉ có thể đặt cọc cho đơn ở trạng thái PENDING_PAYMENT',
+          message: 'Chỉ có thể đặt cọc cho đơn đang chờ thanh toán',
         });
       }
       if (Math.round(amount) !== Math.round(depositAmount)) {
@@ -105,7 +105,7 @@ export class PaymentsService {
       if (booking.status !== BookingStatus.PENDING_PAYMENT) {
         throw new BadRequestException({
           errorCode: 'INVALID_BOOKING_STATUS',
-          message: 'Chỉ có thể thanh toán toàn bộ cho đơn ở trạng thái PENDING_PAYMENT',
+          message: 'Chỉ có thể thanh toán toàn bộ cho đơn đang chờ thanh toán',
         });
       }
       if (Math.round(amount) !== Math.round(totalAmount)) {
@@ -118,7 +118,7 @@ export class PaymentsService {
       if (booking.status !== BookingStatus.DEPOSITED) {
         throw new BadRequestException({
           errorCode: 'INVALID_BOOKING_STATUS',
-          message: 'Chỉ có thể thanh toán phần còn lại cho đơn ở trạng thái DEPOSITED',
+          message: 'Chỉ có thể thanh toán phần còn lại cho đơn đã đặt cọc',
         });
       }
       // QT3: Thanh toán 70% còn lại trước ngày khởi hành ít nhất 3 ngày
@@ -227,7 +227,7 @@ export class PaymentsService {
         this.notificationsGateway?.notifyAdmins({
           type: 'PAYMENT_CREATED',
           title: 'Yêu cầu thanh toán mới',
-          message: `Giao dịch ${savedPayment.paymentCode} (${Number(savedPayment.amount).toLocaleString('vi-VN')}đ) đang chờ Admin xác nhận.`,
+          message: `Giao dịch ${savedPayment.paymentCode} (${Number(savedPayment.amount).toLocaleString('vi-VN')}đ) đang chờ xác nhận.`,
           bookingId: Number(savedPayment.bookingId),
         });
         return savedPayment;
@@ -549,7 +549,7 @@ export class PaymentsService {
     });
     this.notificationsGateway?.notifyAdmins({
       type: 'PAYMENT_VERIFIED',
-      title: 'Thanh toán cổng tự động (Webhook)',
+      title: 'Thanh toán trực tuyến thành công',
       message: `Đơn ${result.booking.bookingCode} vừa thanh toán ${Number(result.payment.amount).toLocaleString('vi-VN')}đ qua cổng thanh toán (Mã GD: ${result.payment.transactionRef}).`,
       bookingId: Number(result.booking.id),
       bookingCode: result.booking.bookingCode,

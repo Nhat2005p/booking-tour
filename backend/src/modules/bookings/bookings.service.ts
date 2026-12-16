@@ -164,7 +164,7 @@ export class BookingsService {
           if (!hasAdult) {
             throw new BadRequestException({
               errorCode: 'ADULT_PASSENGER_REQUIRED',
-              message: 'Mỗi đơn đặt tour phải có ít nhất 1 hành khách Người lớn (ADULT)',
+              message: 'Mỗi đơn đặt tour phải có ít nhất 1 hành khách Người lớn',
             });
           }
 
@@ -256,7 +256,7 @@ export class BookingsService {
         this.notificationsGateway?.notifyUser(Number(userId), {
           type: 'BOOKING_CREATED',
           title: 'Đặt tour thành công',
-          message: `Đơn ${savedBooking.bookingCode} đã được giữ chỗ 24h. Vui lòng thanh toán cọc 30% đúng hạn.`,
+          message: `Đơn ${savedBooking.bookingCode} đã được tạo và giữ chỗ trong 24 giờ. Vui lòng hoàn tất thanh toán đúng hạn.`,
           bookingId: Number(savedBooking.id),
           bookingCode: savedBooking.bookingCode,
         });

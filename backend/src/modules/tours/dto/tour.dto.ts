@@ -58,6 +58,31 @@ export class CreateTourDto {
   @IsNotEmpty()
   itinerary: string;
 
+  @ApiPropertyOptional({
+    description: 'Included services in tour (one item per line)',
+    example:
+      'Xe du lịch đưa đón theo lịch trình\nKhách sạn 4 sao tiêu chuẩn\nHướng dẫn viên suốt tuyến',
+    nullable: true,
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === null || value === undefined ? value : String(value).trim() || null,
+  )
+  @IsString()
+  includedServices?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Excluded services in tour (one item per line)',
+    example: 'Vé máy bay khứ hồi\nChi phí cá nhân ngoài chương trình\nThuế VAT',
+    nullable: true,
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === null || value === undefined ? value : String(value).trim() || null,
+  )
+  @IsString()
+  excludedServices?: string | null;
+
   @ApiProperty({ description: 'Base price in VND', example: 4500000 })
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })

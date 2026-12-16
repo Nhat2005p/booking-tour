@@ -53,7 +53,7 @@ export const AdminReviewsPage: React.FC = () => {
       <div>
         <h1 className="font-heading text-2xl font-bold text-navy-900">Kiểm duyệt đánh giá</h1>
         <p className="mt-1 text-sm text-body">
-          Duyệt hoặc ẩn đánh giá từ khách hàng đã hoàn thành chuyến đi (QT6).
+          Duyệt hoặc ẩn đánh giá từ khách hàng đã hoàn thành chuyến đi.
         </p>
       </div>
 

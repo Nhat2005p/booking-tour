@@ -2,6 +2,7 @@ export * from './attachment.entity';
 export * from './booking-passenger.entity';
 export * from './booking.entity';
 export * from './category.entity';
+export * from './notification.entity';
 export * from './payment.entity';
 export * from './refresh-token.entity';
 export * from './review.entity';

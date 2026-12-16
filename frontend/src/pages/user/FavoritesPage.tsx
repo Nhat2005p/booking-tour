@@ -32,7 +32,7 @@ export const FavoritesPage: React.FC = () => {
       <div className="mb-6">
         <h1 className="font-heading text-2xl font-bold text-navy-900">Tour yêu thích</h1>
         <p className="mt-1 text-sm text-body">
-          Danh sách những hành trình bạn đã lưu để dễ dàng so sánh và đặt cọc sau.
+          Danh sách những hành trình bạn đã lưu để dễ dàng xem lại sau.
         </p>
       </div>
 

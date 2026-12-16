@@ -85,7 +85,7 @@ export const TourCard: React.FC<TourCardProps> = ({ tour }) => {
                 {tour.reviewSummary.averageRating.toFixed(1)}
               </span>
             ) : (
-              <span className="badge-base bg-teal-100 text-teal-800">Cọc trước 30%</span>
+              <span className="text-xs font-medium text-muted">Mới ra mắt</span>
             )}
           </div>
         </div>
@@ -97,7 +97,9 @@ export const TourCard: React.FC<TourCardProps> = ({ tour }) => {
               {formatVND(tour.basePrice)}
             </p>
           </div>
-          <span className="badge-base bg-teal-100 text-teal-800">Cọc 30%</span>
+          <span className="text-sm font-medium text-teal-800 group-hover:underline">
+            Xem chi tiết →
+          </span>
         </div>
       </div>
     </Link>

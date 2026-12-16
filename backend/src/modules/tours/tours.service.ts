@@ -518,6 +518,53 @@ export class ToursService {
     };
   }
 
+  async getPublicFilterOptions(): Promise<{
+    departureLocations: string[];
+    destinations: string[];
+  }> {
+    const cacheKey = 'tours:list:filters';
+    try {
+      const cached = await this.redisService.get(cacheKey);
+      if (cached) {
+        return JSON.parse(cached) as {
+          departureLocations: string[];
+          destinations: string[];
+        };
+      }
+    } catch (error) {
+      this.logger.warn(`Redis GET failed for ${cacheKey}: ${(error as Error).message}`);
+    }
+
+    const rows = await this.tourRepo
+      .createQueryBuilder('tour')
+      .select('tour.departureLocation', 'departureLocation')
+      .addSelect('tour.destination', 'destination')
+      .where('tour.status = :status', { status: TourStatus.PUBLISHED })
+      .getRawMany<{ departureLocation: string; destination: string }>();
+
+    const departureLocations = Array.from(
+      new Set(rows.map((r) => (r.departureLocation || '').trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b, 'vi'));
+
+    const destinations = Array.from(
+      new Set(rows.map((r) => (r.destination || '').trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b, 'vi'));
+
+    const result = { departureLocations, destinations };
+
+    try {
+      await this.redisService.setWithTtl(
+        cacheKey,
+        JSON.stringify(result),
+        TOUR_LIST_CACHE_TTL_SECONDS,
+      );
+    } catch (error) {
+      this.logger.warn(`Redis SET failed for ${cacheKey}: ${(error as Error).message}`);
+    }
+
+    return result;
+  }
+
   async findOneForAdmin(id: number): Promise<Tour> {
     const tour = await this.tourRepo.findOne({
       where: { id },
@@ -545,6 +592,8 @@ export class ToursService {
       slug,
       description: dto.description.trim(),
       itinerary: dto.itinerary.trim(),
+      includedServices: dto.includedServices?.trim() || null,
+      excludedServices: dto.excludedServices?.trim() || null,
       basePrice: dto.basePrice.toFixed(2),
       durationDays: dto.durationDays,
       maxAdvanceBookingDays: dto.maxAdvanceBookingDays ?? null,
@@ -584,6 +633,12 @@ export class ToursService {
     }
     if (dto.itinerary !== undefined) {
       tour.itinerary = dto.itinerary.trim();
+    }
+    if (dto.includedServices !== undefined) {
+      tour.includedServices = dto.includedServices ? dto.includedServices.trim() : null;
+    }
+    if (dto.excludedServices !== undefined) {
+      tour.excludedServices = dto.excludedServices ? dto.excludedServices.trim() : null;
     }
     if (dto.basePrice !== undefined) {
       tour.basePrice = dto.basePrice.toFixed(2);
