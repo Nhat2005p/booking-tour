@@ -1,6 +1,7 @@
 import { CheckCircle2, Info, Search, X } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal } from '../../components/Modal';
+import { SelectDropdown } from '../../components/SelectDropdown';
 import { StatusBadge } from '../../components/StatusBadge';
 import { getErrorMessage } from '../../lib/api';
 import { formatDateTime, formatVND } from '../../lib/format';
@@ -185,28 +186,32 @@ export const AdminPaymentsPage: React.FC = () => {
             className="input-base pl-10"
           />
         </div>
-        <select
+        <SelectDropdown
           value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value as PaymentType | '')}
-          className="input-base w-48"
-        >
-          <option value="">Loại: Tất cả</option>
-          <option value="DEPOSIT">Đặt cọc 30%</option>
-          <option value="FINAL_PAYMENT">Đóng nốt 70%</option>
-          <option value="FULL_PAYMENT">Thanh toán 100%</option>
-          <option value="REFUND">Hoàn tiền</option>
-        </select>
-        <select
+          onChange={(val) => setTypeFilter(val as PaymentType | '')}
+          options={[
+            { value: '', label: 'Loại: Tất cả' },
+            { value: 'DEPOSIT', label: 'Đặt cọc 30%' },
+            { value: 'FINAL_PAYMENT', label: 'Đóng nốt 70%' },
+            { value: 'FULL_PAYMENT', label: 'Thanh toán 100%' },
+            { value: 'REFUND', label: 'Hoàn tiền' },
+          ]}
+          ariaLabel="Lọc loại giao dịch"
+          className="w-48"
+        />
+        <SelectDropdown
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as PaymentStatus | '')}
-          className="input-base w-44"
-        >
-          <option value="">Trạng thái: Tất cả</option>
-          <option value="PENDING">Chờ duyệt</option>
-          <option value="PAID">Đã duyệt</option>
-          <option value="REFUNDED">Đã hoàn tiền</option>
-          <option value="FAILED">Từ chối</option>
-        </select>
+          onChange={(val) => setStatusFilter(val as PaymentStatus | '')}
+          options={[
+            { value: '', label: 'Trạng thái: Tất cả' },
+            { value: 'PENDING', label: 'Chờ duyệt' },
+            { value: 'PAID', label: 'Đã duyệt' },
+            { value: 'REFUNDED', label: 'Đã hoàn tiền' },
+            { value: 'FAILED', label: 'Từ chối' },
+          ]}
+          ariaLabel="Lọc trạng thái giao dịch"
+          className="w-48"
+        />
         {(search || typeFilter || statusFilter) && (
           <button
             type="button"

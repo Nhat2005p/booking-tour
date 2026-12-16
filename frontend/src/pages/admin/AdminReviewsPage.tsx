@@ -1,6 +1,7 @@
 import { CheckCircle2, EyeOff, Info, Star } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pagination } from '../../components/Pagination';
+import { SelectDropdown } from '../../components/SelectDropdown';
 import { StatusBadge } from '../../components/StatusBadge';
 import { getErrorMessage } from '../../lib/api';
 import { formatDate } from '../../lib/format';
@@ -75,19 +76,21 @@ export const AdminReviewsPage: React.FC = () => {
       )}
 
       <div className="card-base p-4">
-        <select
+        <SelectDropdown
           value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value as ReviewStatus | '');
+          onChange={(val) => {
+            setStatusFilter(val as ReviewStatus | '');
             setPage(1);
           }}
-          className="input-base w-52"
-        >
-          <option value="">Trạng thái: Tất cả</option>
-          <option value="PENDING">Chờ duyệt</option>
-          <option value="APPROVED">Đã hiển thị</option>
-          <option value="HIDDEN">Đã ẩn</option>
-        </select>
+          options={[
+            { value: '', label: 'Trạng thái: Tất cả' },
+            { value: 'PENDING', label: 'Chờ duyệt' },
+            { value: 'APPROVED', label: 'Đã hiển thị' },
+            { value: 'HIDDEN', label: 'Đã ẩn' },
+          ]}
+          ariaLabel="Lọc trạng thái đánh giá"
+          className="w-56"
+        />
       </div>
 
       <div className="card-base overflow-hidden">

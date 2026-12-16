@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   Calendar,
   Check,
   ChevronDown,
@@ -12,7 +13,6 @@ import {
   Plus,
   ShieldCheck,
   Star,
-  Tag,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -27,16 +27,9 @@ import {
   getTourCoverImage,
 } from '../../lib/format';
 import { SCHEDULE_STATUS } from '../../lib/status';
-import { bookingsService, reviewsService, vouchersService } from '../../services/commerce.service';
+import { reviewsService } from '../../services/commerce.service';
 import { toursService } from '../../services/tours-schedules.service';
-import type {
-  CreateBookingPassengerInput,
-  PassengerType,
-  PaymentOption,
-  Review,
-  Tour,
-  TourSchedule,
-} from '../../types';
+import type { Review, Tour, TourSchedule } from '../../types';
 
 export const TourDetailPage: React.FC = () => {
   const { slug = '' } = useParams();
@@ -50,22 +43,9 @@ export const TourDetailPage: React.FC = () => {
   const [error, setError] = useState('');
 
   const [selectedScheduleId, setSelectedScheduleId] = useState<number | null>(null);
-  const [numPeople, setNumPeople] = useState(2);
-  const [paymentOption, setPaymentOption] = useState<PaymentOption>('DEPOSIT');
-  const [voucherCode, setVoucherCode] = useState('');
-  const [appliedVoucher, setAppliedVoucher] = useState<{
-    code: string;
-    discountAmount: number;
-  } | null>(null);
-  const [voucherMsg, setVoucherMsg] = useState('');
-  const [voucherErr, setVoucherErr] = useState('');
-  const [note, setNote] = useState('');
-  const [usePassengers, setUsePassengers] = useState(false);
-  const [passengers, setPassengers] = useState<CreateBookingPassengerInput[]>([
-    { fullName: '', dateOfBirth: '', idNumber: '', passengerType: 'ADULT', specialNote: '' },
-    { fullName: '', dateOfBirth: '', idNumber: '', passengerType: 'ADULT', specialNote: '' },
-  ]);
-  const [bookingLoading, setBookingLoading] = useState(false);
+  const [adultCount, setAdultCount] = useState(2);
+  const [childCount, setChildCount] = useState(0);
+  const [infantCount, setInfantCount] = useState(0);
   const [bookingError, setBookingError] = useState('');
 
   const [openDays, setOpenDays] = useState<Record<number, boolean>>({ 0: true });
@@ -139,46 +119,43 @@ export const TourDetailPage: React.FC = () => {
     return 0;
   }, [selectedSchedule]);
 
-  useEffect(() => {
-    setPassengers((prev) => {
-      if (prev.length === numPeople) return prev;
-      if (prev.length > numPeople) return prev.slice(0, numPeople);
-      const extra = Array.from({ length: numPeople - prev.length }, () => ({
-        fullName: '',
-        dateOfBirth: '',
-        idNumber: '',
-        passengerType: 'ADULT' as PassengerType,
-        specialNote: '',
-      }));
-      return [...prev, ...extra];
-    });
-  }, [numPeople]);
-
-  const getPassengerPrice = useCallback(
-    (type: PassengerType) => {
-      if (type === 'CHILD') return childUnitPrice;
-      if (type === 'INFANT') return infantUnitPrice;
-      return unitPrice;
-    },
-    [childUnitPrice, infantUnitPrice, unitPrice],
+  const maxSelectableGuests = useMemo(
+    () =>
+      selectedSchedule
+        ? Math.min(
+            10,
+            Math.max(
+              1,
+              selectedSchedule.availableSlots ??
+                selectedSchedule.maxParticipants - selectedSchedule.bookedCount,
+            ),
+          )
+        : 10,
+    [selectedSchedule],
   );
 
-  const subtotal = useMemo(() => {
-    if (!usePassengers) return unitPrice * numPeople;
-    return passengers.reduce((sum, p) => sum + getPassengerPrice(p.passengerType), 0);
-  }, [usePassengers, unitPrice, numPeople, passengers, getPassengerPrice]);
-
-  const discountAmount = appliedVoucher?.discountAmount ?? 0;
-  const totalAmount = Math.max(0, subtotal - discountAmount);
-  const depositAmount = Math.round(totalAmount * 0.3);
-  const payNowAmount = paymentOption === 'DEPOSIT' ? depositAmount : totalAmount;
-
-  // Reset applied voucher if subtotal changes
+  // Clamp guest counts if user picks a schedule with fewer remaining slots
   useEffect(() => {
-    setAppliedVoucher(null);
-    setVoucherMsg('');
-    setVoucherErr('');
-  }, [subtotal]);
+    const total = adultCount + childCount + infantCount;
+    if (total <= maxSelectableGuests) return;
+    let overflow = total - maxSelectableGuests;
+    const nextInfants = Math.max(0, infantCount - overflow);
+    overflow -= infantCount - nextInfants;
+    const nextChildren = Math.max(0, childCount - overflow);
+    overflow -= childCount - nextChildren;
+    const nextAdults = Math.max(1, adultCount - overflow);
+    if (nextInfants !== infantCount) setInfantCount(nextInfants);
+    if (nextChildren !== childCount) setChildCount(nextChildren);
+    if (nextAdults !== adultCount) setAdultCount(nextAdults);
+  }, [maxSelectableGuests, adultCount, childCount, infantCount]);
+
+  const totalGuests = adultCount + childCount + infantCount;
+
+  const subtotal = useMemo(
+    () => adultCount * unitPrice + childCount * childUnitPrice + infantCount * infantUnitPrice,
+    [adultCount, childCount, infantCount, unitPrice, childUnitPrice, infantUnitPrice],
+  );
+  const depositPreview = Math.round(subtotal * 0.3);
 
   const galleryImages = useMemo(() => {
     if (!tour) return [];
@@ -248,67 +225,29 @@ export const TourDetailPage: React.FC = () => {
     }
   }, [itineraryDays]);
 
-  const handleApplyVoucher = async () => {
-    setVoucherErr('');
-    setVoucherMsg('');
-    if (!voucherCode.trim()) return;
-    if (!user) {
-      setVoucherErr('Vui lòng đăng nhập để kiểm tra mã giảm giá.');
-      return;
-    }
-    try {
-      const res = await vouchersService.validate({
-        code: voucherCode.trim(),
-        orderAmount: subtotal,
-      });
-      setAppliedVoucher({ code: res.code, discountAmount: res.discountAmount });
-      setVoucherMsg(`Áp dụng mã ${res.code} thành công — giảm ${formatVND(res.discountAmount)}`);
-    } catch (err) {
-      setAppliedVoucher(null);
-      setVoucherErr(getErrorMessage(err, 'Mã giảm giá không hợp lệ hoặc chưa đủ điều kiện.'));
-    }
-  };
-
-  const handleBookTour = async () => {
+  const handleProceedToCheckout = () => {
     setBookingError('');
-    if (!user) {
-      navigate('/auth');
-      return;
-    }
+    if (!tour) return;
     if (!selectedScheduleId) {
-      setBookingError('Vui lòng chọn một đợt khởi hành còn chỗ.');
+      setBookingError('Vui lòng chọn một đợt khởi hành còn chỗ ở bên trái.');
       return;
     }
 
-    if (usePassengers) {
-      const missingName = passengers.some((p) => !p.fullName.trim());
-      if (missingName) {
-        setBookingError('Vui lòng nhập đầy đủ họ tên cho tất cả hành khách đi cùng.');
-        return;
-      }
-      const hasAdult = passengers.some((p) => p.passengerType === 'ADULT');
-      if (!hasAdult) {
-        setBookingError('Mỗi đơn đặt tour phải có ít nhất 1 hành khách Người lớn.');
-        return;
-      }
+    const params = new URLSearchParams({
+      tour: tour.slug,
+      scheduleId: String(selectedScheduleId),
+      adults: String(adultCount),
+      children: String(childCount),
+      infants: String(infantCount),
+    });
+    const checkoutPath = `/checkout?${params.toString()}`;
+
+    if (!user) {
+      navigate(`/auth?redirect=${encodeURIComponent(checkoutPath)}`);
+      return;
     }
 
-    setBookingLoading(true);
-    try {
-      await bookingsService.create({
-        tourScheduleId: selectedScheduleId,
-        numPeople,
-        paymentOption,
-        voucherCode: appliedVoucher?.code,
-        note: note.trim() || undefined,
-        passengers: usePassengers ? passengers : undefined,
-      });
-      navigate('/account/bookings');
-    } catch (err) {
-      setBookingError(getErrorMessage(err, 'Không thể tạo đơn đặt tour. Vui lòng kiểm tra lại.'));
-    } finally {
-      setBookingLoading(false);
-    }
+    navigate(checkoutPath);
   };
 
   if (loading) {
@@ -325,7 +264,7 @@ export const TourDetailPage: React.FC = () => {
         <h2 className="font-heading text-2xl font-semibold text-navy-900">
           {error || 'Không tìm thấy tour'}
         </h2>
-        <Link to="/" className="btn-primary mt-6">
+        <Link to="/tours" className="btn-primary mt-6">
           Quay lại danh sách tour
         </Link>
       </div>
@@ -333,16 +272,6 @@ export const TourDetailPage: React.FC = () => {
   }
 
   const isFavorited = favoriteIds.has(Number(tour.id));
-  const maxSelectableGuests = selectedSchedule
-    ? Math.min(
-        10,
-        Math.max(
-          1,
-          selectedSchedule.availableSlots ??
-            selectedSchedule.maxParticipants - selectedSchedule.bookedCount,
-        ),
-      )
-    : 10;
 
   return (
     <div className="mx-auto max-w-[1280px] px-6 py-8">
@@ -352,9 +281,22 @@ export const TourDetailPage: React.FC = () => {
           Trang chủ
         </Link>
         <span>/</span>
+        <Link to="/tours" className="hover:text-navy-900">
+          Khám phá Tour
+        </Link>
+        <span>/</span>
         {tour.category?.name && (
           <>
-            <span>{tour.category.name}</span>
+            {tour.category.id ? (
+              <Link
+                to={`/tours?categoryId=${tour.category.id}`}
+                className="hover:text-navy-900"
+              >
+                {tour.category.name}
+              </Link>
+            ) : (
+              <span>{tour.category.name}</span>
+            )}
             <span>/</span>
           </>
         )}
@@ -687,12 +629,7 @@ export const TourDetailPage: React.FC = () => {
                       key={sch.id}
                       type="button"
                       disabled={!isAvailable}
-                      onClick={() => {
-                        setSelectedScheduleId(Number(sch.id));
-                        if (numPeople > Math.min(10, slots)) {
-                          setNumPeople(Math.max(1, Math.min(10, slots)));
-                        }
-                      }}
+                      onClick={() => setSelectedScheduleId(Number(sch.id))}
                       className={`flex w-full flex-col justify-between gap-3 rounded-md border p-4 text-left transition-colors sm:flex-row sm:items-center ${
                         isSelected
                           ? 'border-navy-900 bg-navy-100'
@@ -810,9 +747,12 @@ export const TourDetailPage: React.FC = () => {
                 }
 
                 const timeBlocks = dayBody
-                  .split(/(?=\b(?:Sáng|Trưa|Chiều|Tối)(?:\s*\([^)]*\))?\s*:)/g)
+                  .split(/(?:^|(?<=[\s.;]))(?=(?:Sáng|Trưa|Chiều|Tối)(?:\s*\([^)]*\))?\s*:)/g)
                   .map((s) => s.trim())
                   .filter(Boolean);
+                const hasStructuredTimeBlocks = timeBlocks.some((b) =>
+                  /^(?:Sáng|Trưa|Chiều|Tối)(?:\s*\([^)]*\))?\s*:/.test(b),
+                );
 
                 return (
                   <div
@@ -846,18 +786,19 @@ export const TourDetailPage: React.FC = () => {
                     </button>
                     {isOpen && (
                       <div className="border-t border-border bg-ivory px-4 py-4 text-sm leading-relaxed text-body">
-                        {timeBlocks.length > 1 ? (
+                        {hasStructuredTimeBlocks ? (
                           <div className="space-y-3 border-l-2 border-border pl-4">
                             {timeBlocks.map((block, bIdx) => {
-                              const colonIdx = block.indexOf(':');
-                              const label = colonIdx > -1 ? block.slice(0, colonIdx).trim() : '';
-                              const content =
-                                colonIdx > -1 ? block.slice(colonIdx + 1).trim() : block;
+                              const blockMatch = block.match(
+                                /^((?:Sáng|Trưa|Chiều|Tối)(?:\s*\([^)]*\))?)\s*:\s*([\s\S]*)$/,
+                              );
+                              const label = blockMatch ? blockMatch[1].trim() : '';
+                              const content = blockMatch ? blockMatch[2].trim() : block;
                               return (
                                 <div key={bIdx} className="relative">
                                   <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-teal-500 ring-4 ring-ivory" />
                                   {label && (
-                                    <span className="mb-0.5 inline-block rounded bg-white px-2 py-0.5 text-xs font-semibold text-navy-900 shadow-sm ring-1 ring-border">
+                                    <span className="tabular mb-0.5 inline-block rounded-sm border border-border bg-white px-2.5 py-0.5 text-xs font-semibold text-navy-900">
                                       {label}
                                     </span>
                                   )}
@@ -964,281 +905,151 @@ export const TourDetailPage: React.FC = () => {
               <span className="badge-base bg-teal-100 text-teal-800">Hỗ trợ đặt cọc</span>
             </div>
 
-            {selectedSchedule && (
-              <div className="mt-4 flex items-center gap-2 rounded-md border border-border bg-ivory px-3.5 py-2.5 text-sm text-navy-900">
-                <Calendar className="h-4 w-4 text-teal-800" />
-                <span className="tabular font-medium">
-                  {formatDate(selectedSchedule.startDate)} → {formatDate(selectedSchedule.endDate)}
+            {selectedSchedule ? (
+              <div className="mt-4 flex items-center justify-between gap-2 rounded-md border border-border bg-ivory px-3.5 py-2.5 text-sm text-navy-900">
+                <span className="inline-flex items-center gap-2 font-medium">
+                  <Calendar className="h-4 w-4 text-teal-800" />
+                  <span className="tabular">
+                    {formatDate(selectedSchedule.startDate)} →{' '}
+                    {formatDate(selectedSchedule.endDate)}
+                  </span>
                 </span>
+                <span className="tabular text-xs font-medium text-teal-800">
+                  Còn{' '}
+                  {selectedSchedule.availableSlots ??
+                    selectedSchedule.maxParticipants - selectedSchedule.bookedCount}{' '}
+                  chỗ
+                </span>
+              </div>
+            ) : (
+              <div className="mt-4 rounded-md border border-border bg-ivory px-3.5 py-2.5 text-xs text-body">
+                Tour hiện chưa có đợt khởi hành còn chỗ.
               </div>
             )}
 
-            {/* Guest Counter */}
-            <div className="mt-5 flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-navy-900">Số lượng khách</p>
-                <p className="text-xs text-muted">Tối đa {maxSelectableGuests} khách / đơn</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setNumPeople((n) => Math.max(1, n - 1))}
-                  disabled={numPeople <= 1}
-                  aria-label="Giảm số khách"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-sm border border-border text-navy-900 hover:bg-ivory disabled:opacity-40"
-                >
-                  <Minus className="h-4 w-4" />
-                </button>
-                <span className="tabular w-6 text-center text-base font-semibold text-navy-900">
-                  {numPeople}
+            {/* Clean Age-Group Guest Selectors */}
+            <div className="mt-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium text-navy-900">Chọn số lượng khách</p>
+                <span className="tabular text-xs text-muted">
+                  {totalGuests} / {maxSelectableGuests} khách
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setNumPeople((n) => Math.min(maxSelectableGuests, n + 1))}
-                  disabled={numPeople >= maxSelectableGuests}
-                  aria-label="Tăng số khách"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-sm border border-border text-navy-900 hover:bg-ivory disabled:opacity-40"
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
               </div>
-            </div>
 
-            {/* Passenger Details & Age-based Pricing Toggle */}
-            <div className="mt-4 rounded-md border border-border bg-ivory p-3.5">
-              <label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-medium text-navy-900">
-                <span>Nhập chi tiết hành khách &amp; giá theo độ tuổi</span>
-                <input
-                  type="checkbox"
-                  checked={usePassengers}
-                  onChange={(e) => setUsePassengers(e.target.checked)}
-                  className="h-4 w-4 accent-navy-900"
-                />
-              </label>
-              <p className="mt-1 text-[11px] text-muted">
-                Người lớn: {formatVND(unitPrice)} · Trẻ em: {formatVND(childUnitPrice)} · Em bé:{' '}
-                {formatVND(infantUnitPrice)}
-              </p>
-
-              {usePassengers && (
-                <div className="mt-3 max-h-64 space-y-2.5 overflow-y-auto pr-1">
-                  {passengers.map((p, idx) => (
-                    <div
-                      key={idx}
-                      className="space-y-2 rounded-md border border-border bg-white p-2.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between font-semibold text-navy-900">
-                        <span>Hành khách #{idx + 1}</span>
-                        <span className="tabular text-teal-800">
-                          {formatVND(getPassengerPrice(p.passengerType))}
-                        </span>
-                      </div>
-                      <input
-                        type="text"
-                        placeholder="Họ và tên *"
-                        value={p.fullName}
-                        onChange={(e) =>
-                          setPassengers((prev) =>
-                            prev.map((item, i) =>
-                              i === idx ? { ...item, fullName: e.target.value } : item,
-                            ),
-                          )
-                        }
-                        className="input-base h-8 text-xs"
-                      />
-                      <div className="grid grid-cols-2 gap-2">
-                        <select
-                          value={p.passengerType}
-                          onChange={(e) =>
-                            setPassengers((prev) =>
-                              prev.map((item, i) =>
-                                i === idx
-                                  ? { ...item, passengerType: e.target.value as PassengerType }
-                                  : item,
-                              ),
-                            )
-                          }
-                          className="input-base h-8 text-xs"
-                        >
-                          <option value="ADULT">Người lớn</option>
-                          <option value="CHILD">Trẻ em</option>
-                          <option value="INFANT">Em bé</option>
-                        </select>
-                        <input
-                          type="date"
-                          value={p.dateOfBirth || ''}
-                          onChange={(e) =>
-                            setPassengers((prev) =>
-                              prev.map((item, i) =>
-                                i === idx ? { ...item, dateOfBirth: e.target.value } : item,
-                              ),
-                            )
-                          }
-                          className="input-base h-8 text-xs"
-                        />
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <input
-                          type="text"
-                          placeholder="CCCD / Passport"
-                          value={p.idNumber || ''}
-                          onChange={(e) =>
-                            setPassengers((prev) =>
-                              prev.map((item, i) =>
-                                i === idx ? { ...item, idNumber: e.target.value } : item,
-                              ),
-                            )
-                          }
-                          className="input-base h-8 text-xs"
-                        />
-                        <input
-                          type="text"
-                          placeholder="Ghi chú ăn uống/dị ứng"
-                          value={p.specialNote || ''}
-                          onChange={(e) =>
-                            setPassengers((prev) =>
-                              prev.map((item, i) =>
-                                i === idx ? { ...item, specialNote: e.target.value } : item,
-                              ),
-                            )
-                          }
-                          className="input-base h-8 text-xs"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Voucher Input */}
-            <div className="mt-5">
-              <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-navy-900">
-                <Tag className="h-4 w-4" />
-                Mã giảm giá (Voucher)
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={voucherCode}
-                  onChange={(e) => setVoucherCode(e.target.value.toUpperCase())}
-                  placeholder="VD: SUMMER10"
-                  className="input-base uppercase"
-                />
-                <button
-                  type="button"
-                  onClick={handleApplyVoucher}
-                  className="btn-outline shrink-0 px-4"
+              {(
+                [
+                  {
+                    label: 'Người lớn',
+                    hint: 'Từ 12 tuổi',
+                    priceLabel: formatVND(unitPrice),
+                    value: adultCount,
+                    min: 1,
+                    onDec: () => setAdultCount((n) => Math.max(1, n - 1)),
+                    onInc: () => setAdultCount((n) => (totalGuests < maxSelectableGuests ? n + 1 : n)),
+                  },
+                  {
+                    label: 'Trẻ em',
+                    hint: '2 – 11 tuổi',
+                    priceLabel: formatVND(childUnitPrice),
+                    value: childCount,
+                    min: 0,
+                    onDec: () => setChildCount((n) => Math.max(0, n - 1)),
+                    onInc: () => setChildCount((n) => (totalGuests < maxSelectableGuests ? n + 1 : n)),
+                  },
+                  {
+                    label: 'Em bé',
+                    hint: 'Dưới 2 tuổi',
+                    priceLabel: infantUnitPrice > 0 ? formatVND(infantUnitPrice) : 'Miễn phí',
+                    value: infantCount,
+                    min: 0,
+                    onDec: () => setInfantCount((n) => Math.max(0, n - 1)),
+                    onInc: () =>
+                      setInfantCount((n) => (totalGuests < maxSelectableGuests ? n + 1 : n)),
+                  },
+                ] as const
+              ).map((row) => (
+                <div
+                  key={row.label}
+                  className="flex items-center justify-between rounded-md border border-border bg-ivory px-3.5 py-2.5"
                 >
-                  Áp dụng
-                </button>
-              </div>
-              {voucherMsg && <p className="mt-1.5 text-xs font-medium text-teal-800">{voucherMsg}</p>}
-              {voucherErr && <p className="mt-1.5 text-xs text-red-600">{voucherErr}</p>}
-            </div>
-
-            {/* Payment Option Radio Cards */}
-            <div className="mt-5">
-              <p className="mb-2 text-sm font-medium text-navy-900">Phương án thanh toán</p>
-              <div className="space-y-2.5">
-                <label
-                  className={`flex cursor-pointer items-start gap-3 rounded-md border p-3.5 transition-colors ${
-                    paymentOption === 'DEPOSIT'
-                      ? 'border-navy-900 bg-navy-100'
-                      : 'border-border bg-white'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="paymentOption"
-                    checked={paymentOption === 'DEPOSIT'}
-                    onChange={() => setPaymentOption('DEPOSIT')}
-                    className="mt-1 h-4 w-4 accent-navy-900"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-navy-900">
-                        Đặt cọc 30% giữ chỗ
-                      </span>
-                      <span className="tabular text-sm font-bold text-teal-800">
-                        {formatVND(depositAmount)}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-body">
-                      Thanh toán 70% còn lại trước ngày khởi hành tối thiểu 3 ngày.
+                  <div>
+                    <p className="text-sm font-medium text-navy-900">
+                      {row.label}{' '}
+                      <span className="text-xs font-normal text-muted">({row.hint})</span>
                     </p>
+                    <p className="tabular text-xs font-semibold text-teal-800">{row.priceLabel}</p>
                   </div>
-                </label>
-
-                <label
-                  className={`flex cursor-pointer items-start gap-3 rounded-md border p-3.5 transition-colors ${
-                    paymentOption === 'FULL'
-                      ? 'border-navy-900 bg-navy-100'
-                      : 'border-border bg-white'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="paymentOption"
-                    checked={paymentOption === 'FULL'}
-                    onChange={() => setPaymentOption('FULL')}
-                    className="mt-1 h-4 w-4 accent-navy-900"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-navy-900">Thanh toán 100%</span>
-                      <span className="tabular text-sm font-bold text-navy-900">
-                        {formatVND(totalAmount)}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-body">Hoàn tất toàn bộ chi phí trong một lần.</p>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={row.onDec}
+                      disabled={row.value <= row.min}
+                      aria-label={`Giảm số ${row.label}`}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-border bg-white text-navy-900 transition-colors hover:bg-navy-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="tabular w-5 text-center text-sm font-semibold text-navy-900">
+                      {row.value}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={row.onInc}
+                      disabled={totalGuests >= maxSelectableGuests}
+                      aria-label={`Tăng số ${row.label}`}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-border bg-white text-navy-900 transition-colors hover:bg-navy-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
                   </div>
-                </label>
-              </div>
+                </div>
+              ))}
             </div>
 
-            {/* Optional Note */}
-            <div className="mt-4">
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">
-                Ghi chú (không bắt buộc)
-              </label>
-              <input
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Yêu cầu ăn chay, đón tại khách sạn..."
-                className="input-base"
-              />
-            </div>
-
-            {/* Price Breakdown */}
+            {/* Compact Price Preview */}
             <div className="mt-5 space-y-2 border-t border-border pt-4 text-sm">
-              <div className="flex justify-between text-body">
-                <span>
-                  {usePassengers
-                    ? `Tạm tính (${numPeople} hành khách theo độ tuổi)`
-                    : `Tạm tính (${numPeople} khách × ${formatVND(unitPrice)})`}
-                </span>
-                <span className="tabular font-medium text-navy-900">{formatVND(subtotal)}</span>
-              </div>
-              {discountAmount > 0 && (
-                <div className="flex justify-between text-teal-800">
-                  <span>Giảm giá ({appliedVoucher?.code})</span>
-                  <span className="tabular font-medium">− {formatVND(discountAmount)}</span>
+              {adultCount > 0 && (
+                <div className="flex justify-between text-body">
+                  <span className="tabular">
+                    {adultCount} Người lớn × {formatVND(unitPrice)}
+                  </span>
+                  <span className="tabular font-medium text-navy-900">
+                    {formatVND(adultCount * unitPrice)}
+                  </span>
                 </div>
               )}
-              <div className="flex justify-between text-navy-900">
-                <span className="font-medium">Tổng giá trị đơn</span>
-                <span className="tabular font-semibold">{formatVND(totalAmount)}</span>
-              </div>
+              {childCount > 0 && (
+                <div className="flex justify-between text-body">
+                  <span className="tabular">
+                    {childCount} Trẻ em × {formatVND(childUnitPrice)}
+                  </span>
+                  <span className="tabular font-medium text-navy-900">
+                    {formatVND(childCount * childUnitPrice)}
+                  </span>
+                </div>
+              )}
+              {infantCount > 0 && (
+                <div className="flex justify-between text-body">
+                  <span className="tabular">
+                    {infantCount} Em bé ×{' '}
+                    {infantUnitPrice > 0 ? formatVND(infantUnitPrice) : 'Miễn phí'}
+                  </span>
+                  <span className="tabular font-medium text-navy-900">
+                    {formatVND(infantCount * infantUnitPrice)}
+                  </span>
+                </div>
+              )}
+
               <div className="flex items-baseline justify-between border-t border-border pt-3">
-                <span className="font-heading text-base font-semibold text-navy-900">
-                  Cần thanh toán ngay
-                </span>
+                <span className="font-heading text-base font-semibold text-navy-900">Tạm tính</span>
                 <span className="tabular font-heading text-xl font-bold text-navy-900">
-                  {formatVND(payNowAmount)}
+                  {formatVND(subtotal)}
                 </span>
               </div>
+              <p className="tabular text-xs text-teal-800">
+                Hoặc đặt cọc trước 30% chỉ từ{' '}
+                <strong className="font-semibold">{formatVND(depositPreview)}</strong>
+              </p>
             </div>
 
             {bookingError && (
@@ -1250,15 +1061,16 @@ export const TourDetailPage: React.FC = () => {
 
             <button
               type="button"
-              onClick={handleBookTour}
-              disabled={bookingLoading || schedules.length === 0}
+              onClick={handleProceedToCheckout}
+              disabled={!selectedScheduleId}
               className="btn-cta mt-5 w-full"
             >
-              {bookingLoading ? 'Đang tạo đơn...' : 'Đặt tour ngay'}
+              <span>Tiếp tục đặt tour</span>
+              <ArrowRight className="h-4 w-4" />
             </button>
 
-            <p className="mt-3 text-center text-xs text-body">
-              Đơn đặt tour được giữ chỗ trong 24 giờ sau khi tạo.
+            <p className="mt-3 text-center text-xs leading-relaxed text-body">
+              Điền danh sách hành khách, nhập mã giảm giá &amp; chọn thanh toán ở bước tiếp theo.
             </p>
           </div>
         </aside>

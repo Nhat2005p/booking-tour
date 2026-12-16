@@ -76,10 +76,10 @@ export const PoliciesPage: React.FC = () => {
 
         <div className="mt-6 flex flex-wrap gap-2.5">
           {[
-            { id: 'dat-coc', label: 'Đặt cọc & Thanh toán' },
-            { id: 'hoan-huy', label: 'Hủy tour & Hoàn tiền' },
-            { id: 'ho-tro', label: 'Hỗ trợ & Liên hệ' },
-            { id: 'dieu-khoan', label: 'Điều khoản & Bảo mật' },
+            { id: 'deposit', label: 'Đặt cọc & Thanh toán' },
+            { id: 'cancellation', label: 'Hủy tour & Hoàn tiền' },
+            { id: 'support', label: 'Hỗ trợ & Liên hệ' },
+            { id: 'terms', label: 'Điều khoản & Bảo mật' },
           ].map((item) => (
             <button
               key={item.id}
@@ -95,7 +95,7 @@ export const PoliciesPage: React.FC = () => {
 
       <div className="mt-8 space-y-8">
         {/* Section 1: Deposit & Payment */}
-        <section id="dat-coc" className="card-base scroll-mt-24 p-6 md:p-8">
+        <section id="deposit" className="card-base scroll-mt-24 p-6 md:p-8">
           <div className="flex items-center gap-2.5">
             <CreditCard className="h-5 w-5 text-teal-800" />
             <h2 className="font-heading text-xl font-semibold text-navy-900">
@@ -145,7 +145,7 @@ export const PoliciesPage: React.FC = () => {
         </section>
 
         {/* Section 2: Cancellation & Refund */}
-        <section id="hoan-huy" className="card-base scroll-mt-24 p-6 md:p-8">
+        <section id="cancellation" className="card-base scroll-mt-24 p-6 md:p-8">
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="h-5 w-5 text-teal-800" />
             <h2 className="font-heading text-xl font-semibold text-navy-900">
@@ -188,7 +188,7 @@ export const PoliciesPage: React.FC = () => {
         </section>
 
         {/* Section 3: Support & FAQ */}
-        <section id="ho-tro" className="card-base scroll-mt-24 p-6 md:p-8">
+        <section id="support" className="card-base scroll-mt-24 p-6 md:p-8">
           <div className="flex items-center gap-2.5">
             <Headphones className="h-5 w-5 text-teal-800" />
             <h2 className="font-heading text-xl font-semibold text-navy-900">
@@ -264,7 +264,7 @@ export const PoliciesPage: React.FC = () => {
         </section>
 
         {/* Section 4: Terms & Privacy */}
-        <section id="dieu-khoan" className="card-base scroll-mt-24 p-6 md:p-8">
+        <section id="terms" className="card-base scroll-mt-24 p-6 md:p-8">
           <div className="flex items-center gap-2.5">
             <FileText className="h-5 w-5 text-teal-800" />
             <h2 className="font-heading text-xl font-semibold text-navy-900">
@@ -288,7 +288,7 @@ export const PoliciesPage: React.FC = () => {
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
             <p className="text-sm text-body">Sẵn sàng chọn chuyến đi tiếp theo cùng TourNow?</p>
-            <Link to="/" className="btn-cta">
+            <Link to="/tours" className="btn-cta">
               Khám phá Tour ngay
             </Link>
           </div>

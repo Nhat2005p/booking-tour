@@ -2,6 +2,7 @@ import { BellRing, CheckCircle2, Download, Eye, Info } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Modal } from '../../components/Modal';
 import { Pagination } from '../../components/Pagination';
+import { SelectDropdown } from '../../components/SelectDropdown';
 import { StatusBadge } from '../../components/StatusBadge';
 import { getErrorMessage } from '../../lib/api';
 import { formatDate, formatDateTime, formatVND } from '../../lib/format';
@@ -100,22 +101,24 @@ export const AdminBookingsPage: React.FC = () => {
       )}
 
       <div className="card-base p-4">
-        <select
+        <SelectDropdown
           value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value as BookingStatus | '');
+          onChange={(val) => {
+            setStatusFilter(val as BookingStatus | '');
             setPage(1);
           }}
-          className="input-base w-56"
-        >
-          <option value="">Trạng thái đơn: Tất cả</option>
-          <option value="PENDING_PAYMENT">Chờ thanh toán</option>
-          <option value="DEPOSITED">Đã cọc 30%</option>
-          <option value="PAID">Đã thanh toán đủ</option>
-          <option value="COMPLETED">Hoàn thành</option>
-          <option value="CANCELLED">Đã hủy</option>
-          <option value="EXPIRED">Hết hạn</option>
-        </select>
+          options={[
+            { value: '', label: 'Trạng thái đơn: Tất cả' },
+            { value: 'PENDING_PAYMENT', label: 'Chờ thanh toán' },
+            { value: 'DEPOSITED', label: 'Đã cọc 30%' },
+            { value: 'PAID', label: 'Đã thanh toán đủ' },
+            { value: 'COMPLETED', label: 'Hoàn thành' },
+            { value: 'CANCELLED', label: 'Đã hủy' },
+            { value: 'EXPIRED', label: 'Hết hạn' },
+          ]}
+          ariaLabel="Lọc trạng thái đơn"
+          className="w-60"
+        />
       </div>
 
       <div className="card-base overflow-hidden">

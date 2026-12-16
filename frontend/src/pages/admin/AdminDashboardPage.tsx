@@ -1,6 +1,7 @@
-import { ArrowRight, Calendar, CheckCircle2, Info, Search } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Info, Search } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { DateInput } from '../../components/DateInput';
 import { NotificationBell } from '../../components/NotificationBell';
 import { StatusBadge } from '../../components/StatusBadge';
 import { getErrorMessage } from '../../lib/api';
@@ -132,24 +133,29 @@ export const AdminDashboardPage: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-md border border-border bg-white px-2.5 py-1.5 text-xs">
-            <Calendar className="h-3.5 w-3.5 text-teal-800" />
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              aria-label="Từ ngày"
-              className="bg-transparent text-navy-900 focus:outline-none"
-            />
-            <span className="text-muted">→</span>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              aria-label="Đến ngày"
-              className="bg-transparent text-navy-900 focus:outline-none"
-            />
-          </div>
+          <DateInput
+            value={fromDate}
+            onChange={(val) => {
+              setFromDate(val);
+              if (val && toDate && val > toDate) setToDate('');
+            }}
+            placeholder="Từ (dd/mm/yyyy)"
+            ariaLabel="Từ ngày"
+            size="sm"
+            align="right"
+            className="w-[168px]"
+          />
+          <span className="text-sm text-muted">→</span>
+          <DateInput
+            value={toDate}
+            onChange={setToDate}
+            minDate={fromDate || undefined}
+            placeholder="Đến (dd/mm/yyyy)"
+            ariaLabel="Đến ngày"
+            size="sm"
+            align="right"
+            className="w-[168px]"
+          />
           {(fromDate || toDate) && (
             <button
               type="button"
@@ -157,7 +163,7 @@ export const AdminDashboardPage: React.FC = () => {
                 setFromDate('');
                 setToDate('');
               }}
-              className="btn-outline h-9 px-3 text-xs"
+              className="btn-outline h-10 px-3 text-xs"
             >
               Xóa lọc
             </button>
