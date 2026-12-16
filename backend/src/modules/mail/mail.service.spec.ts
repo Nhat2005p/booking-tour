@@ -26,8 +26,8 @@ describe('MailService (N02)', () => {
     service = module.get<MailService>(MailService);
   });
 
-  it('should enqueue TourNow activation email with 1-tap link, 24h notice and retry options', async () => {
-    await service.sendActivationEmail('user@example.com', 'Nguyen Van A', 'token-123');
+  it('should enqueue TourNow activation email with 6-digit code, verify link, 24h notice and retry options', async () => {
+    await service.sendActivationEmail('user@example.com', 'Nguyen Van A', '123456');
 
     expect(mailQueue.add).toHaveBeenCalledTimes(1);
     const [jobName, payload, options] = mailQueue.add.mock.calls[0];
@@ -36,9 +36,11 @@ describe('MailService (N02)', () => {
     expect(payload.subject).toContain('[TourNow]');
     expect(payload.subject).toContain('Kích hoạt tài khoản');
     expect(payload.html).toContain('TourNow');
-    expect(payload.html).toContain('http://localhost:5173/auth?tab=activate&token=token-123');
+    expect(payload.html).toContain(
+      'http://localhost:5173/auth/verify?email=user%40example.com&token=123456',
+    );
     expect(payload.html).toContain('Nguyen Van A');
-    expect(payload.html).toContain('token-123');
+    expect(payload.html).toContain('123456');
     expect(payload.html).toContain('24 giờ');
     expect(options).toEqual(
       expect.objectContaining({
