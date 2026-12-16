@@ -130,4 +130,36 @@ describe('ExportsService', () => {
     expect(Buffer.isBuffer(buffer)).toBe(true);
     expect(buffer.subarray(0, 4).toString('utf8')).toBe('%PDF');
   });
+
+  it('should generate a valid XLSX buffer for revenue analytics report', async () => {
+    const buffer = await service.generateRevenueReportExcel(
+      {
+        summary: {
+          grossPaid: 25000000,
+          totalRefunded: 3000000,
+          netRevenue: 22000000,
+          paidTransactionsCount: 8,
+          refundedTransactionsCount: 1,
+        },
+        byMonth: [
+          { month: '2026-11', grossPaid: 10000000, totalRefunded: 0, netRevenue: 10000000 },
+          { month: '2026-12', grossPaid: 15000000, totalRefunded: 3000000, netRevenue: 12000000 },
+        ],
+        byCategory: [
+          {
+            categoryId: 1,
+            categoryName: 'Tour Biển Đảo',
+            grossPaid: 15000000,
+            totalRefunded: 3000000,
+            netRevenue: 12000000,
+          },
+        ],
+      },
+      { year: 2026 },
+    );
+
+    expect(Buffer.isBuffer(buffer)).toBe(true);
+    expect(buffer.length).toBeGreaterThan(1000);
+    expect(buffer.subarray(0, 2).toString('utf8')).toBe('PK');
+  });
 });

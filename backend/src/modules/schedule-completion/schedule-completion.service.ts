@@ -8,8 +8,10 @@ import {
 } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
 import { BookingStatus, TourScheduleStatus } from '../../common/constants/enums';
+import { RedisService } from '../../common/redis/redis.service';
 import { Booking, TourSchedule } from '../../database/entities';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
+import { TOUR_LIST_CACHE_PATTERN } from '../tours/tour-cache.constants';
 
 export interface CompleteScheduleResult {
   scheduleId: number;
@@ -25,10 +27,20 @@ export class ScheduleCompletionService {
   constructor(
     private readonly dataSource: DataSource,
     @Optional() private readonly notificationsGateway?: NotificationsGateway,
+    @Optional() private readonly redisService?: RedisService,
   ) {}
 
+  private async invalidateTourListCache(): Promise<void> {
+    if (!this.redisService) return;
+    try {
+      await this.redisService.delByPattern(TOUR_LIST_CACHE_PATTERN);
+    } catch (err) {
+      this.logger.warn(`Failed to invalidate tour list cache: ${(err as Error).message}`);
+    }
+  }
+
   async completeSchedule(scheduleId: number): Promise<CompleteScheduleResult> {
-    return this.dataSource.transaction(async (manager) => {
+    const { result, paidBookings } = await this.dataSource.transaction(async (manager) => {
       const scheduleRepo = manager.getRepository(TourSchedule);
       const bookingRepo = manager.getRepository(Booking);
 
@@ -90,23 +102,30 @@ export class ScheduleCompletionService {
         },
       );
 
-      for (const b of paidBookings) {
-        this.notificationsGateway?.notifyUser(Number(b.userId), {
-          type: 'SCHEDULE_COMPLETED',
-          title: 'Chuyến đi đã hoàn thành',
-          message: `Đơn ${b.bookingCode} đã hoàn tất! Hãy để lại đánh giá trải nghiệm Tour của bạn nhé.`,
-          bookingId: Number(b.id),
-          bookingCode: b.bookingCode,
-          scheduleId: Number(schedule.id),
-        });
-      }
-
       return {
-        scheduleId: Number(schedule.id),
-        tourId: Number(schedule.tourId),
-        status: TourScheduleStatus.COMPLETED,
-        completedBookingsCount: updateResult.affected ?? 0,
+        result: {
+          scheduleId: Number(schedule.id),
+          tourId: Number(schedule.tourId),
+          status: TourScheduleStatus.COMPLETED,
+          completedBookingsCount: updateResult.affected ?? 0,
+        },
+        paidBookings,
       };
     });
+
+    for (const b of paidBookings) {
+      this.notificationsGateway?.notifyUser(Number(b.userId), {
+        type: 'SCHEDULE_COMPLETED',
+        title: 'Chuyến đi đã hoàn thành',
+        message: `Đơn ${b.bookingCode} đã hoàn tất! Hãy để lại đánh giá trải nghiệm Tour của bạn nhé.`,
+        bookingId: Number(b.id),
+        bookingCode: b.bookingCode,
+        scheduleId: result.scheduleId,
+      });
+    }
+
+    await this.invalidateTourListCache();
+
+    return result;
   }
 }
