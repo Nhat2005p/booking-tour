@@ -1,10 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
-import * as fs from 'fs';
-import * as path from 'path';
 import { In, IsNull, Repository } from 'typeorm';
 import { AttachableType, UserStatus } from '../../common/constants/enums';
+import { StorageService } from '../../common/storage/storage.service';
 import { Attachment, RefreshToken, User } from '../../database/entities';
 import {
   AdminUsersQueryDto,
@@ -24,6 +23,7 @@ export class UsersService {
     private readonly refreshTokenRepository: Repository<RefreshToken>,
     @InjectRepository(Attachment)
     private readonly attachmentRepository: Repository<Attachment>,
+    private readonly storageService: StorageService,
   ) {}
 
   private sanitizeUser(user: User, avatarUrl: string | null = null) {
@@ -126,30 +126,31 @@ export class UsersService {
       });
     }
 
-    // Remove previous avatar records & files if present
     const oldAvatars = await this.attachmentRepository.find({
       where: { attachableType: AttachableType.USER, attachableId: userId },
     });
-    for (const old of oldAvatars) {
-      const oldDiskPath = path.join(process.cwd(), 'public', old.url.replace(/^\/+/, ''));
-      if (fs.existsSync(oldDiskPath)) {
-        fs.unlinkSync(oldDiskPath);
-      }
-    }
-    if (oldAvatars.length > 0) {
-      await this.attachmentRepository.remove(oldAvatars);
+
+    const uploaded = await this.storageService.uploadImage('avatars', file);
+    let saved: Attachment;
+    try {
+      const attachment = this.attachmentRepository.create({
+        attachableType: AttachableType.USER,
+        attachableId: userId,
+        url: uploaded.url,
+        fileName: file.originalname,
+        fileType: file.mimetype,
+        fileSize: file.size,
+      });
+      saved = await this.attachmentRepository.save(attachment);
+    } catch (error) {
+      await this.storageService.deleteByUrl(uploaded.url);
+      throw error;
     }
 
-    const publicUrl = `/uploads/avatars/${file.filename}`;
-    const attachment = this.attachmentRepository.create({
-      attachableType: AttachableType.USER,
-      attachableId: userId,
-      url: publicUrl,
-      fileName: file.originalname,
-      fileType: file.mimetype,
-      fileSize: file.size,
-    });
-    const saved = await this.attachmentRepository.save(attachment);
+    if (oldAvatars.length > 0) {
+      await this.attachmentRepository.remove(oldAvatars);
+      await Promise.all(oldAvatars.map((old) => this.storageService.deleteByUrl(old.url)));
+    }
 
     return {
       id: saved.id,

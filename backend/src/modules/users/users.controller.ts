@@ -20,10 +20,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import * as fs from 'fs';
-import { diskStorage } from 'multer';
-import * as path from 'path';
-import { v4 as uuidv4 } from 'uuid';
+import { memoryStorage } from 'multer';
 import { CurrentUser } from '../../common/decorators/auth.decorators';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto';
 import { ChangePasswordDto, UpdateProfileDto } from './dto/users.dto';
@@ -33,17 +30,7 @@ const ALLOWED_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024; // 5MB
 
 const avatarMulterOptions = {
-  storage: diskStorage({
-    destination: (_req, _file, cb) => {
-      const uploadDir = path.join(process.cwd(), 'public', 'uploads', 'avatars');
-      fs.mkdirSync(uploadDir, { recursive: true });
-      cb(null, uploadDir);
-    },
-    filename: (_req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
-      cb(null, `${uuidv4()}${ext}`);
-    },
-  }),
+  storage: memoryStorage(),
   limits: { fileSize: MAX_AVATAR_BYTES },
   fileFilter: (
     _req: unknown,

@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 import { UserRole, UserStatus } from '../../common/constants/enums';
+import { StorageService } from '../../common/storage/storage.service';
 import { Attachment, RefreshToken, User } from '../../database/entities';
 import { UsersService } from './users.service';
 
@@ -11,6 +12,7 @@ describe('UsersService', () => {
   let userRepo: Record<string, jest.Mock>;
   let refreshRepo: Record<string, jest.Mock>;
   let attachmentRepo: Record<string, jest.Mock>;
+  let storageService: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     userRepo = {
@@ -28,6 +30,14 @@ describe('UsersService', () => {
       save: jest.fn(async (v) => v),
       remove: jest.fn().mockResolvedValue([]),
     };
+    storageService = {
+      uploadImage: jest.fn().mockResolvedValue({
+        url: 'https://cdn.tournow.vn/avatars/new-av.png',
+        key: 'avatars/new-av.png',
+        provider: 'r2',
+      }),
+      deleteByUrl: jest.fn().mockResolvedValue(undefined),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -35,6 +45,7 @@ describe('UsersService', () => {
         { provide: getRepositoryToken(User), useValue: userRepo },
         { provide: getRepositoryToken(RefreshToken), useValue: refreshRepo },
         { provide: getRepositoryToken(Attachment), useValue: attachmentRepo },
+        { provide: StorageService, useValue: storageService },
       ],
     }).compile();
 
@@ -234,8 +245,12 @@ describe('UsersService', () => {
 
       const res = await service.uploadAvatar(1, fakeFile);
 
+      expect(storageService.uploadImage).toHaveBeenCalledWith('avatars', fakeFile);
       expect(attachmentRepo.remove).toHaveBeenCalledTimes(1);
-      expect(res.avatarUrl).toBe('/uploads/avatars/new-av.png');
+      expect(storageService.deleteByUrl).toHaveBeenCalledWith(
+        '/uploads/avatars/non-existent-old.png',
+      );
+      expect(res.avatarUrl).toBe('https://cdn.tournow.vn/avatars/new-av.png');
       expect(res.fileSize).toBe(2048);
     });
   });

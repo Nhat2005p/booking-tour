@@ -25,10 +25,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import * as fs from 'fs';
-import { diskStorage } from 'multer';
-import * as path from 'path';
-import { v4 as uuidv4 } from 'uuid';
+import { memoryStorage } from 'multer';
 import { UserRole } from '../../common/constants/enums';
 import { Roles } from '../../common/decorators/auth.decorators';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto';
@@ -39,17 +36,7 @@ const MAX_TOUR_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB
 const MAX_FILES_PER_UPLOAD = 10;
 
 const tourImagesMulterOptions = {
-  storage: diskStorage({
-    destination: (_req, _file, cb) => {
-      const uploadDir = path.join(process.cwd(), 'public', 'uploads', 'tours');
-      fs.mkdirSync(uploadDir, { recursive: true });
-      cb(null, uploadDir);
-    },
-    filename: (_req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
-      cb(null, `${uuidv4()}${ext}`);
-    },
-  }),
+  storage: memoryStorage(),
   limits: { fileSize: MAX_TOUR_IMAGE_BYTES },
   fileFilter: (
     _req: unknown,
