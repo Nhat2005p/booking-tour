@@ -1,5 +1,5 @@
-import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { NotificationProvider } from './contexts/NotificationContext';
 import { AccountLayout } from './layouts/AccountLayout';
@@ -15,15 +15,18 @@ import { AdminToursPage } from './pages/admin/AdminToursPage';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { AdminVouchersPage } from './pages/admin/AdminVouchersPage';
 import { AuthPage } from './pages/public/AuthPage';
+import { CheckoutPage } from './pages/public/CheckoutPage';
 import { HomePage } from './pages/public/HomePage';
 import { PoliciesPage } from './pages/public/PoliciesPage';
 import { TourDetailPage } from './pages/public/TourDetailPage';
+import { ToursPage } from './pages/public/ToursPage';
 import { FavoritesPage } from './pages/user/FavoritesPage';
 import { MyBookingsPage } from './pages/user/MyBookingsPage';
 import { ProfilePage } from './pages/user/ProfilePage';
 
 const RequireAuth: React.FC<{ children: React.ReactElement }> = ({ children }) => {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center text-sm text-body">
@@ -31,7 +34,10 @@ const RequireAuth: React.FC<{ children: React.ReactElement }> = ({ children }) =
       </div>
     );
   }
-  if (!user) return <Navigate to="/auth" replace />;
+  if (!user) {
+    const target = `${location.pathname}${location.search}${location.hash}`;
+    return <Navigate to={`/auth?redirect=${encodeURIComponent(target)}`} replace />;
+  }
   return children;
 };
 
@@ -49,9 +55,26 @@ const RequireAdmin: React.FC<{ children: React.ReactElement }> = ({ children }) 
   return children;
 };
 
+const RedirectToTours: React.FC = () => {
+  const location = useLocation();
+  return <Navigate to={`/tours${location.search}${location.hash}`} replace />;
+};
+
+const ScrollToTop: React.FC = () => {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [pathname, hash]);
+
+  return null;
+};
+
 export const App: React.FC = () => {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <AuthProvider>
         <NotificationProvider>
           <Routes>
@@ -59,8 +82,19 @@ export const App: React.FC = () => {
 
           <Route element={<MainLayout />}>
             <Route path="/" element={<HomePage />} />
+            <Route path="/tours" element={<ToursPage />} />
+            <Route path="/tour" element={<RedirectToTours />} />
             <Route path="/tours/:slug" element={<TourDetailPage />} />
-            <Route path="/chinh-sach" element={<PoliciesPage />} />
+            <Route
+              path="/checkout"
+              element={
+                <RequireAuth>
+                  <CheckoutPage />
+                </RequireAuth>
+              }
+            />
+            <Route path="/policies" element={<PoliciesPage />} />
+            <Route path="/chinh-sach" element={<Navigate to="/policies" replace />} />
 
             <Route
               path="/account"

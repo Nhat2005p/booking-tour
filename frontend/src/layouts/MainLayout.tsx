@@ -1,4 +1,12 @@
-import { Heart, LayoutDashboard, LogOut, Receipt, User as UserIcon } from 'lucide-react';
+import {
+  Heart,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Receipt,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
 import React, { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '../components/Logo';
@@ -10,38 +18,26 @@ export const MainLayout: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const handleLogout = async () => {
     setMenuOpen(false);
+    setMobileNavOpen(false);
     await logout();
     navigate('/');
   };
 
   const handleGoHome = (e: React.MouseEvent) => {
+    setMobileNavOpen(false);
     if (location.pathname === '/') {
       e.preventDefault();
-      if (location.hash) {
-        navigate('/', { replace: true });
-      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
-  const handleGoDestinations = (e: React.MouseEvent) => {
-    if (location.pathname === '/') {
-      e.preventDefault();
-      if (location.hash !== '#danh-muc') {
-        navigate('/#danh-muc', { replace: true });
-      }
-      const el = document.getElementById('danh-muc');
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }
-  };
-
-  const isHomeRootActive = location.pathname === '/' && location.hash !== '#danh-muc';
-  const isDestinationsActive = location.pathname === '/' && location.hash === '#danh-muc';
+  const isHomeActive = location.pathname === '/';
+  const isToursActive =
+    location.pathname === '/tours' || location.pathname.startsWith('/tours/');
 
   return (
     <div className="flex min-h-screen flex-col bg-ivory">
@@ -54,26 +50,25 @@ export const MainLayout: React.FC = () => {
                 to="/"
                 onClick={handleGoHome}
                 className={`py-1 text-sm font-medium transition-colors ${
-                  isHomeRootActive
+                  isHomeActive
+                    ? 'border-b-2 border-navy-900 text-navy-900'
+                    : 'text-body hover:text-navy-900'
+                }`}
+              >
+                Trang chủ
+              </Link>
+              <Link
+                to="/tours"
+                className={`py-1 text-sm font-medium transition-colors ${
+                  isToursActive
                     ? 'border-b-2 border-navy-900 text-navy-900'
                     : 'text-body hover:text-navy-900'
                 }`}
               >
                 Khám phá Tour
               </Link>
-              <Link
-                to="/#danh-muc"
-                onClick={handleGoDestinations}
-                className={`py-1 text-sm font-medium transition-colors ${
-                  isDestinationsActive
-                    ? 'border-b-2 border-navy-900 text-navy-900'
-                    : 'text-body hover:text-navy-900'
-                }`}
-              >
-                Điểm đến
-              </Link>
               <NavLink
-                to="/chinh-sach"
+                to="/policies"
                 className={({ isActive }) =>
                   `py-1 text-sm font-medium transition-colors ${
                     isActive
@@ -87,7 +82,7 @@ export const MainLayout: React.FC = () => {
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             {user && <NotificationBell />}
             <Link
               to={user ? '/account/favorites' : '/auth'}
@@ -110,7 +105,7 @@ export const MainLayout: React.FC = () => {
                 >
                   Đăng ký
                 </Link>
-                <Link to="/auth" className="btn-primary h-10 px-5">
+                <Link to="/auth" className="btn-primary h-10 px-4 sm:px-5">
                   Đăng nhập
                 </Link>
               </>
@@ -119,7 +114,7 @@ export const MainLayout: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setMenuOpen((o) => !o)}
-                  className="inline-flex h-10 items-center gap-2.5 rounded-full border border-border bg-white pl-1.5 pr-4 text-sm font-medium text-navy-900 transition-colors hover:bg-ivory"
+                  className="inline-flex h-10 items-center gap-2.5 rounded-full border border-border bg-white pl-1.5 pr-3 text-sm font-medium text-navy-900 transition-colors hover:bg-ivory sm:pr-4"
                 >
                   {user.avatarUrl ? (
                     <img
@@ -132,7 +127,7 @@ export const MainLayout: React.FC = () => {
                       {user.fullName.charAt(0).toUpperCase()}
                     </span>
                   )}
-                  <span className="max-w-[140px] truncate">{user.fullName}</span>
+                  <span className="hidden max-w-[140px] truncate sm:inline">{user.fullName}</span>
                 </button>
 
                 {menuOpen && (
@@ -197,8 +192,63 @@ export const MainLayout: React.FC = () => {
                 )}
               </div>
             )}
+
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen((o) => !o)}
+              aria-label={mobileNavOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-white text-navy-900 transition-colors hover:bg-ivory md:hidden"
+            >
+              {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
           </div>
         </div>
+
+        {/* Mobile Navigation Drawer */}
+        {mobileNavOpen && (
+          <nav className="border-t border-border bg-white px-6 py-4 md:hidden">
+            <div className="flex flex-col gap-1">
+              <Link
+                to="/"
+                onClick={handleGoHome}
+                className={`rounded-md px-3 py-2.5 text-sm font-medium ${
+                  isHomeActive ? 'bg-navy-100 text-navy-900' : 'text-body hover:bg-ivory'
+                }`}
+              >
+                Trang chủ
+              </Link>
+              <Link
+                to="/tours"
+                onClick={() => setMobileNavOpen(false)}
+                className={`rounded-md px-3 py-2.5 text-sm font-medium ${
+                  isToursActive ? 'bg-navy-100 text-navy-900' : 'text-body hover:bg-ivory'
+                }`}
+              >
+                Khám phá Tour
+              </Link>
+              <NavLink
+                to="/policies"
+                onClick={() => setMobileNavOpen(false)}
+                className={({ isActive }) =>
+                  `rounded-md px-3 py-2.5 text-sm font-medium ${
+                    isActive ? 'bg-navy-100 text-navy-900' : 'text-body hover:bg-ivory'
+                  }`
+                }
+              >
+                Chính sách & Hỗ trợ
+              </NavLink>
+              {!user && (
+                <Link
+                  to="/auth?tab=register"
+                  onClick={() => setMobileNavOpen(false)}
+                  className="mt-1 rounded-md border border-border px-3 py-2.5 text-center text-sm font-medium text-navy-900 hover:bg-ivory sm:hidden"
+                >
+                  Đăng ký tài khoản
+                </Link>
+              )}
+            </div>
+          </nav>
+        )}
       </header>
 
       <main className="flex-1">
@@ -217,16 +267,28 @@ export const MainLayout: React.FC = () => {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-6 text-sm font-medium text-navy-900">
-            <Link to="/chinh-sach#dat-coc" className="transition-colors hover:text-teal-800 hover:underline">
+            <Link
+              to="/policies#deposit"
+              className="transition-colors hover:text-teal-800 hover:underline"
+            >
               Chính sách đặt cọc
             </Link>
-            <Link to="/chinh-sach#hoan-huy" className="transition-colors hover:text-teal-800 hover:underline">
+            <Link
+              to="/policies#cancellation"
+              className="transition-colors hover:text-teal-800 hover:underline"
+            >
               Chính sách hoàn hủy
             </Link>
-            <Link to="/chinh-sach#ho-tro" className="transition-colors hover:text-teal-800 hover:underline">
+            <Link
+              to="/policies#support"
+              className="transition-colors hover:text-teal-800 hover:underline"
+            >
               Hỗ trợ khách hàng
             </Link>
-            <Link to="/chinh-sach#dieu-khoan" className="transition-colors hover:text-teal-800 hover:underline">
+            <Link
+              to="/policies#terms"
+              className="transition-colors hover:text-teal-800 hover:underline"
+            >
               Điều khoản & Bảo mật
             </Link>
           </div>
@@ -235,4 +297,3 @@ export const MainLayout: React.FC = () => {
     </div>
   );
 };
-
