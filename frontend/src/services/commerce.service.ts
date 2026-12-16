@@ -1,5 +1,6 @@
 import { apiClient, cleanParams } from '../lib/api';
 import type {
+  AdminOverviewKpis,
   Booking,
   BookingStatus,
   CreateBookingPassengerInput,
@@ -299,11 +300,35 @@ export const reviewsService = {
 };
 
 export const analyticsService = {
+  async getOverview(): Promise<AdminOverviewKpis> {
+    const { data } = await apiClient.get<AdminOverviewKpis>('/admin/analytics/overview');
+    return data;
+  },
+
   async getRevenue(params: { fromDate?: string; toDate?: string } = {}): Promise<RevenueAnalyticsResponse> {
     const { data } = await apiClient.get<RevenueAnalyticsResponse>('/admin/analytics/revenue', {
       params: cleanParams(params),
     });
     return data;
+  },
+
+  async exportRevenueExcel(params: { fromDate?: string; toDate?: string } = {}): Promise<void> {
+    const res = await apiClient.get<Blob>('/admin/analytics/revenue/export', {
+      params: cleanParams(params),
+      responseType: 'blob',
+    });
+    const suffix =
+      params.fromDate || params.toDate
+        ? `${params.fromDate || 'tu-dau'}_den_${params.toDate || 'hien-tai'}`
+        : 'tat-ca';
+    const url = window.URL.createObjectURL(res.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `bao-cao-doanh-thu-${suffix}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
   },
 
   async getDepositReceivables(): Promise<DepositReceivablesResponse> {

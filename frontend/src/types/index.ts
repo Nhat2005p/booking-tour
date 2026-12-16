@@ -55,6 +55,13 @@ export interface SchedulePassengerManifest {
   }>;
 }
 
+export interface AdminOverviewKpis {
+  pendingPaymentsCount: number;
+  pendingRefundsCount: number;
+  pendingReviewsCount: number;
+  activeCustomersCount: number;
+}
+
 export interface RevenueAnalyticsResponse {
   summary: {
     grossPaid: number;
