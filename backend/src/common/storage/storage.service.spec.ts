@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -16,6 +17,13 @@ jest.mock('@aws-sdk/client-s3', () => {
       .mockImplementation((input) => ({ __cmd: 'DeleteObject', input })),
   };
 });
+
+// Valid magic-byte headers for real image formats
+const VALID_PNG_BUFFER = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+const VALID_JPEG_BUFFER = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+const VALID_WEBP_BUFFER = Buffer.from([
+  0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
+]);
 
 describe('StorageService', () => {
   beforeEach(() => {
@@ -41,7 +49,7 @@ describe('StorageService', () => {
         },
       }) as unknown as ConfigService;
 
-    it('should upload image to R2 and return public CDN URL', async () => {
+    it('should upload valid PNG image to R2 and return public CDN URL', async () => {
       mockS3Send.mockResolvedValue({});
       const service = new StorageService(createR2Config());
 
@@ -50,8 +58,8 @@ describe('StorageService', () => {
       const file = {
         originalname: 'phu-quoc.png',
         mimetype: 'image/png',
-        size: 1234,
-        buffer: Buffer.from('fake-image-bytes'),
+        size: VALID_PNG_BUFFER.length,
+        buffer: VALID_PNG_BUFFER,
       } as Express.Multer.File;
 
       const res = await service.uploadImage('tours', file);
@@ -69,6 +77,34 @@ describe('StorageService', () => {
           }),
         }),
       );
+    });
+
+    it('should reject spoofed non-image buffer disguised with image/jpeg MIME type', async () => {
+      const service = new StorageService(createR2Config());
+      const spoofedFile = {
+        originalname: 'malware.jpg',
+        mimetype: 'image/jpeg',
+        size: 32,
+        buffer: Buffer.from('<script>alert(1)</script>'),
+      } as Express.Multer.File;
+
+      await expect(service.uploadImage('tours', spoofedFile)).rejects.toThrow(BadRequestException);
+      expect(mockS3Send).not.toHaveBeenCalled();
+    });
+
+    it('should detect valid JPEG magic bytes even when client extension differs', async () => {
+      mockS3Send.mockResolvedValue({});
+      const service = new StorageService(createR2Config());
+
+      const file = {
+        originalname: 'photo.unknown',
+        mimetype: 'image/jpeg',
+        size: VALID_JPEG_BUFFER.length,
+        buffer: VALID_JPEG_BUFFER,
+      } as Express.Multer.File;
+
+      const res = await service.uploadImage('avatars', file);
+      expect(res.key).toMatch(/^avatars\/[a-f0-9-]+\.jpg$/);
     });
 
     it('should delete R2 object when URL matches R2_PUBLIC_URL', async () => {
@@ -95,7 +131,7 @@ describe('StorageService', () => {
         get: (_key: string, defaultValue = '') => defaultValue,
       }) as unknown as ConfigService;
 
-    it('should fall back to local disk when R2 env vars are missing', async () => {
+    it('should fall back to local disk for valid WEBP when R2 env vars are missing', async () => {
       const mkdirSpy = jest.spyOn(fs.promises, 'mkdir').mockResolvedValue(undefined);
       const writeSpy = jest.spyOn(fs.promises, 'writeFile').mockResolvedValue(undefined);
       const service = new StorageService(createEmptyConfig());
@@ -105,8 +141,8 @@ describe('StorageService', () => {
       const file = {
         originalname: 'avatar.webp',
         mimetype: 'image/webp',
-        size: 512,
-        buffer: Buffer.from('webp-bytes'),
+        size: VALID_WEBP_BUFFER.length,
+        buffer: VALID_WEBP_BUFFER,
       } as Express.Multer.File;
 
       const res = await service.uploadImage('avatars', file);

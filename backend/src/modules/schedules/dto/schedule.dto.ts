@@ -1,6 +1,15 @@
 import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsDateString, IsEnum, IsInt, IsNumber, IsOptional, Max, Min } from 'class-validator';
+import {
+  IsDateString,
+  IsEnum,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 import { TourScheduleStatus } from '../../../common/constants/enums';
 
 export class CreateScheduleDto {
@@ -103,4 +112,25 @@ export class AdminSchedulesQueryDto {
   @IsOptional()
   @IsEnum(TourScheduleStatus)
   status?: TourScheduleStatus;
+
+  @ApiPropertyOptional({ description: 'Search by tour title or destination', example: 'Phú Quốc' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter schedules departing on or after this date (ISO 8601)',
+    example: '2026-12-01',
+  })
+  @IsOptional()
+  @IsDateString()
+  fromDate?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter schedules departing on or before this date (ISO 8601)',
+    example: '2026-12-31',
+  })
+  @IsOptional()
+  @IsDateString()
+  toDate?: string;
 }
