@@ -1,10 +1,9 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import * as fs from 'fs';
-import * as path from 'path';
 import { Repository } from 'typeorm';
 import { AttachableType } from '../../common/constants/enums';
 import { RedisService } from '../../common/redis/redis.service';
+import { StorageService } from '../../common/storage/storage.service';
 import { Attachment, Tour } from '../../database/entities';
 import { TOUR_LIST_CACHE_PATTERN } from '../tours/tour-cache.constants';
 
@@ -18,6 +17,7 @@ export class UploadsService {
     @InjectRepository(Tour)
     private readonly tourRepo: Repository<Tour>,
     private readonly redisService: RedisService,
+    private readonly storageService: StorageService,
   ) {}
 
   private async invalidateTourListCache(): Promise<void> {
@@ -28,33 +28,8 @@ export class UploadsService {
     }
   }
 
-  private safeUnlink(filePath: string): void {
-    try {
-      if (filePath && fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
-      }
-    } catch {
-      // Ignore file removal error if file was already removed externally
-    }
-  }
-
-  private resolveUploadDiskPath(publicUrl: string): string | null {
-    const uploadsRoot = path.resolve(process.cwd(), 'public', 'uploads');
-    const relativePath = publicUrl.replace(/^\/+/, '');
-    const fullPath = path.resolve(process.cwd(), 'public', relativePath);
-
-    if (!fullPath.startsWith(uploadsRoot + path.sep)) {
-      return null;
-    }
-    return fullPath;
-  }
-
-  private cleanupUploadedFiles(files: Express.Multer.File[]): void {
-    for (const file of files) {
-      if (file.path) {
-        this.safeUnlink(file.path);
-      }
-    }
+  private async cleanupUploadedUrls(urls: string[]): Promise<void> {
+    await Promise.all(urls.map((url) => this.storageService.deleteByUrl(url)));
   }
 
   async listTourImages(tourId: number): Promise<Attachment[]> {
@@ -85,36 +60,41 @@ export class UploadsService {
 
     const tour = await this.tourRepo.findOne({ where: { id: tourId } });
     if (!tour) {
-      this.cleanupUploadedFiles(files);
       throw new NotFoundException({
         errorCode: 'TOUR_NOT_FOUND',
         message: 'Tour not found',
       });
     }
 
-    const attachments = files.map((file) =>
-      this.attachmentRepo.create({
-        attachableType: AttachableType.TOUR,
-        attachableId: tourId,
-        url: `/uploads/tours/${file.filename}`,
-        fileName: file.originalname,
-        fileType: file.mimetype,
-        fileSize: file.size,
-      }),
-    );
-
+    const uploadedUrls: string[] = [];
     try {
+      const attachments: Attachment[] = [];
+      for (const file of files) {
+        const uploaded = await this.storageService.uploadImage('tours', file);
+        uploadedUrls.push(uploaded.url);
+        attachments.push(
+          this.attachmentRepo.create({
+            attachableType: AttachableType.TOUR,
+            attachableId: tourId,
+            url: uploaded.url,
+            fileName: file.originalname,
+            fileType: file.mimetype,
+            fileSize: file.size,
+          }),
+        );
+      }
+
       const saved = await this.attachmentRepo.save(attachments);
       await this.invalidateTourListCache();
       return saved;
     } catch (error) {
-      this.cleanupUploadedFiles(files);
+      await this.cleanupUploadedUrls(uploadedUrls);
       throw error;
     }
   }
 
   /**
-   * N01: Delete tour image attachment record and synchronize disk file removal.
+   * N01: Delete tour image attachment record and synchronize storage removal (R2 or local disk).
    */
   async deleteTourImage(
     tourId: number,
@@ -136,12 +116,7 @@ export class UploadsService {
     }
 
     await this.attachmentRepo.remove(attachment);
-
-    const diskPath = this.resolveUploadDiskPath(attachment.url);
-    if (diskPath) {
-      this.safeUnlink(diskPath);
-    }
-
+    await this.storageService.deleteByUrl(attachment.url);
     await this.invalidateTourListCache();
 
     return {

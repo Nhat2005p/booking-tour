@@ -1,10 +1,9 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import * as fs from 'fs';
-import * as path from 'path';
 import { AttachableType } from '../../common/constants/enums';
 import { RedisService } from '../../common/redis/redis.service';
+import { StorageService } from '../../common/storage/storage.service';
 import { Attachment, Tour } from '../../database/entities';
 import { TOUR_LIST_CACHE_PATTERN } from '../tours/tour-cache.constants';
 import { UploadsService } from './uploads.service';
@@ -28,15 +27,22 @@ describe('UploadsService', () => {
     delByPattern: jest.fn(),
   };
 
+  const mockStorageService = {
+    uploadImage: jest.fn(),
+    deleteByUrl: jest.fn(),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
     mockRedisService.delByPattern.mockResolvedValue(0);
+    mockStorageService.deleteByUrl.mockResolvedValue(undefined);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UploadsService,
         { provide: getRepositoryToken(Attachment), useValue: mockAttachmentRepo },
         { provide: getRepositoryToken(Tour), useValue: mockTourRepo },
         { provide: RedisService, useValue: mockRedisService },
+        { provide: StorageService, useValue: mockStorageService },
       ],
     }).compile();
 
@@ -51,28 +57,35 @@ describe('UploadsService', () => {
     await expect(service.uploadTourImages(1, [])).rejects.toThrow(BadRequestException);
   });
 
-  it('should clean up disk files and throw NotFoundException when tour does not exist', async () => {
+  it('should throw NotFoundException before uploading when tour does not exist', async () => {
     mockTourRepo.findOne.mockResolvedValue(null);
-    const existsSpy = jest.spyOn(fs, 'existsSync').mockReturnValue(true);
-    const unlinkSpy = jest.spyOn(fs, 'unlinkSync').mockImplementation(() => undefined);
 
     const fakeFiles = [
       {
-        filename: 'abc.jpg',
         originalname: 'photo.jpg',
         mimetype: 'image/jpeg',
         size: 1024,
-        path: path.join(process.cwd(), 'public', 'uploads', 'tours', 'abc.jpg'),
+        buffer: Buffer.from('img'),
       } as Express.Multer.File,
     ];
 
     await expect(service.uploadTourImages(999, fakeFiles)).rejects.toThrow(NotFoundException);
-    expect(existsSpy).toHaveBeenCalled();
-    expect(unlinkSpy).toHaveBeenCalledWith(fakeFiles[0].path);
+    expect(mockStorageService.uploadImage).not.toHaveBeenCalled();
   });
 
-  it('should save polymorphic Tour attachments for uploaded files', async () => {
+  it('should upload images via StorageService and save polymorphic Tour attachments', async () => {
     mockTourRepo.findOne.mockResolvedValue({ id: 1 });
+    mockStorageService.uploadImage
+      .mockResolvedValueOnce({
+        url: 'https://cdn.tournow.vn/tours/img1.jpg',
+        key: 'tours/img1.jpg',
+        provider: 'r2',
+      })
+      .mockResolvedValueOnce({
+        url: 'https://cdn.tournow.vn/tours/img2.webp',
+        key: 'tours/img2.webp',
+        provider: 'r2',
+      });
     mockAttachmentRepo.create.mockImplementation((data) => data);
     mockAttachmentRepo.save.mockImplementation(async (rows) =>
       rows.map((row: Record<string, unknown>, idx: number) => ({ id: `uuid-${idx + 1}`, ...row })),
@@ -80,16 +93,16 @@ describe('UploadsService', () => {
 
     const fakeFiles = [
       {
-        filename: 'img1.jpg',
         originalname: 'beach.jpg',
         mimetype: 'image/jpeg',
         size: 2048,
+        buffer: Buffer.from('img1'),
       } as Express.Multer.File,
       {
-        filename: 'img2.webp',
         originalname: 'island.webp',
         mimetype: 'image/webp',
         size: 4096,
+        buffer: Buffer.from('img2'),
       } as Express.Multer.File,
     ];
 
@@ -99,12 +112,38 @@ describe('UploadsService', () => {
     expect(saved[0]).toMatchObject({
       attachableType: AttachableType.TOUR,
       attachableId: 1,
-      url: '/uploads/tours/img1.jpg',
+      url: 'https://cdn.tournow.vn/tours/img1.jpg',
       fileName: 'beach.jpg',
       fileType: 'image/jpeg',
       fileSize: 2048,
     });
-    expect(saved[1].url).toBe('/uploads/tours/img2.webp');
+    expect(saved[1].url).toBe('https://cdn.tournow.vn/tours/img2.webp');
+    expect(mockRedisService.delByPattern).toHaveBeenCalledWith(TOUR_LIST_CACHE_PATTERN);
+  });
+
+  it('should rollback uploaded R2 objects if DB save fails', async () => {
+    mockTourRepo.findOne.mockResolvedValue({ id: 1 });
+    mockStorageService.uploadImage.mockResolvedValueOnce({
+      url: 'https://cdn.tournow.vn/tours/rollback.jpg',
+      key: 'tours/rollback.jpg',
+      provider: 'r2',
+    });
+    mockAttachmentRepo.create.mockImplementation((data) => data);
+    mockAttachmentRepo.save.mockRejectedValue(new Error('DB write error'));
+
+    const fakeFiles = [
+      {
+        originalname: 'beach.jpg',
+        mimetype: 'image/jpeg',
+        size: 2048,
+        buffer: Buffer.from('img1'),
+      } as Express.Multer.File,
+    ];
+
+    await expect(service.uploadTourImages(1, fakeFiles)).rejects.toThrow('DB write error');
+    expect(mockStorageService.deleteByUrl).toHaveBeenCalledWith(
+      'https://cdn.tournow.vn/tours/rollback.jpg',
+    );
   });
 
   it('should list tour images ordered by createdAt', async () => {
@@ -127,27 +166,21 @@ describe('UploadsService', () => {
     ).rejects.toThrow(NotFoundException);
   });
 
-  it('should delete DB record and unlink file on disk synchronously', async () => {
+  it('should delete DB record and remove file from StorageService synchronously', async () => {
     const attachment = {
       id: '550e8400-e29b-41d4-a716-446655440000',
       attachableType: AttachableType.TOUR,
       attachableId: 1,
-      url: '/uploads/tours/img1.jpg',
+      url: 'https://cdn.tournow.vn/tours/img1.jpg',
     };
     mockAttachmentRepo.findOne.mockResolvedValue(attachment);
     mockAttachmentRepo.remove.mockResolvedValue(attachment);
-
-    const existsSpy = jest.spyOn(fs, 'existsSync').mockReturnValue(true);
-    const unlinkSpy = jest.spyOn(fs, 'unlinkSync').mockImplementation(() => undefined);
 
     const result = await service.deleteTourImage(1, attachment.id);
 
     expect(result).toEqual({ deleted: true, id: attachment.id, tourId: 1 });
     expect(mockAttachmentRepo.remove).toHaveBeenCalledWith(attachment);
-    expect(existsSpy).toHaveBeenCalled();
-    expect(unlinkSpy).toHaveBeenCalledWith(
-      path.resolve(process.cwd(), 'public', 'uploads', 'tours', 'img1.jpg'),
-    );
+    expect(mockStorageService.deleteByUrl).toHaveBeenCalledWith(attachment.url);
     expect(mockRedisService.delByPattern).toHaveBeenCalledWith(TOUR_LIST_CACHE_PATTERN);
   });
 });
