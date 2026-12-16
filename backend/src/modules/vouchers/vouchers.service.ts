@@ -22,7 +22,23 @@ export class VouchersService {
     private readonly voucherRepository: Repository<Voucher>,
   ) {}
 
+  private validateDiscountValue(discountType: VoucherDiscountType, discountValue: number): void {
+    if (discountValue <= 0) {
+      throw new BadRequestException({
+        errorCode: 'INVALID_VOUCHER_DISCOUNT_VALUE',
+        message: 'Giá trị giảm giá phải lớn hơn 0',
+      });
+    }
+    if (discountType === VoucherDiscountType.PERCENT && discountValue > 100) {
+      throw new BadRequestException({
+        errorCode: 'INVALID_VOUCHER_DISCOUNT_VALUE',
+        message: 'Phần trăm giảm giá không được vượt quá 100%',
+      });
+    }
+  }
+
   async create(dto: CreateVoucherDto): Promise<Voucher> {
+    this.validateDiscountValue(dto.discountType, dto.discountValue);
     const startAt = new Date(dto.startAt);
     const endAt = new Date(dto.endAt);
     if (endAt <= startAt) {
@@ -113,10 +129,20 @@ export class VouchersService {
         dto.maxDiscountAmount != null ? String(dto.maxDiscountAmount) : null;
     }
     if (dto.minOrderAmount !== undefined) voucher.minOrderAmount = String(dto.minOrderAmount);
-    if (dto.usageLimit !== undefined) voucher.usageLimit = dto.usageLimit;
+    if (dto.usageLimit !== undefined) {
+      if (dto.usageLimit < voucher.usedCount) {
+        throw new BadRequestException({
+          errorCode: 'USAGE_LIMIT_BELOW_USED_COUNT',
+          message: `Giới hạn lượt dùng (${dto.usageLimit}) không được nhỏ hơn số lượt đã sử dụng (${voucher.usedCount})`,
+        });
+      }
+      voucher.usageLimit = dto.usageLimit;
+    }
     if (dto.startAt !== undefined) voucher.startAt = new Date(dto.startAt);
     if (dto.endAt !== undefined) voucher.endAt = new Date(dto.endAt);
     if (dto.status !== undefined) voucher.status = dto.status;
+
+    this.validateDiscountValue(voucher.discountType, Number(voucher.discountValue));
 
     if (voucher.endAt <= voucher.startAt) {
       throw new BadRequestException({

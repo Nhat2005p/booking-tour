@@ -1,4 +1,5 @@
 import { getQueueToken } from '@nestjs/bull';
+import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { MailService } from './mail.service';
 
@@ -12,20 +13,30 @@ describe('MailService (N02)', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [MailService, { provide: getQueueToken('mail'), useValue: mailQueue }],
+      providers: [
+        MailService,
+        { provide: getQueueToken('mail'), useValue: mailQueue },
+        {
+          provide: ConfigService,
+          useValue: { get: jest.fn((_k: string, def?: string) => def) },
+        },
+      ],
     }).compile();
 
     service = module.get<MailService>(MailService);
   });
 
-  it('should enqueue activation email with 24h notice and retry options', async () => {
+  it('should enqueue TourNow activation email with 1-tap link, 24h notice and retry options', async () => {
     await service.sendActivationEmail('user@example.com', 'Nguyen Van A', 'token-123');
 
     expect(mailQueue.add).toHaveBeenCalledTimes(1);
     const [jobName, payload, options] = mailQueue.add.mock.calls[0];
     expect(jobName).toBe('send');
     expect(payload.to).toBe('user@example.com');
+    expect(payload.subject).toContain('[TourNow]');
     expect(payload.subject).toContain('Kích hoạt tài khoản');
+    expect(payload.html).toContain('TourNow');
+    expect(payload.html).toContain('http://localhost:5173/auth?tab=activate&token=token-123');
     expect(payload.html).toContain('Nguyen Van A');
     expect(payload.html).toContain('token-123');
     expect(payload.html).toContain('24 giờ');
@@ -56,6 +67,9 @@ describe('MailService (N02)', () => {
     await service.sendDepositOverdueCancelledEmail('u@example.com', 'User A', 'BK-01', startDate);
 
     expect(mailQueue.add).toHaveBeenCalledTimes(6);
+    expect(mailQueue.add.mock.calls[1][1].html).toContain('BK-01');
+    expect(mailQueue.add.mock.calls[2][1].html).toContain('100%');
+    expect(mailQueue.add.mock.calls[3][1].html).toContain('REF-99');
   });
 
   it('should swallow queue errors gracefully without throwing', async () => {

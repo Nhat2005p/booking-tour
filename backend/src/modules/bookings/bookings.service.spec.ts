@@ -465,7 +465,9 @@ describe('BookingsService (QT1-QT5)', () => {
       userId: 3,
       fromDate: '2026-01-01',
       toDate: '2026-12-31',
+      search: 'Phú Quốc',
     });
+    expect(adminQb.andWhere).toHaveBeenCalledTimes(7);
     expect(listRes.items).toHaveLength(1);
 
     mockBookingRepo.findOne.mockResolvedValueOnce(null);

@@ -148,4 +148,13 @@ export class AdminQueryBookingDto extends QueryBookingDto {
   @IsInt()
   @Min(1)
   userId?: number;
+
+  @ApiPropertyOptional({
+    example: 'BK-2026',
+    description: 'Tìm kiếm theo mã đơn, tên/email khách hàng hoặc tên tour',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 }
