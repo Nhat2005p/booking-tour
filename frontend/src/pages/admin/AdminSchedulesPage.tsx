@@ -1,5 +1,6 @@
-import { CheckCircle2, Download, FileSpreadsheet, Info, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Download, FileSpreadsheet, Info, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Modal } from '../../components/Modal';
 import { Pagination } from '../../components/Pagination';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -22,6 +23,13 @@ const PASSENGER_TYPE_LABEL: Record<PassengerType, string> = {
 };
 
 export const AdminSchedulesPage: React.FC = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { id: editId } = useParams<{ id?: string }>();
+  const isCreateMode = location.pathname.endsWith('/new');
+  const isEditMode = Boolean(editId);
+  const isFormPage = isCreateMode || isEditMode;
+
   const [schedules, setSchedules] = useState<TourSchedule[]>([]);
   const [tours, setTours] = useState<Tour[]>([]);
   const [page, setPage] = useState(1);
@@ -30,8 +38,8 @@ export const AdminSchedulesPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<TourSchedule | null>(null);
+  const [formLoading, setFormLoading] = useState(false);
   const [tourId, setTourId] = useState<number>(1);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -69,20 +77,7 @@ export const AdminSchedulesPage: React.FC = () => {
 
   const toDateInput = (iso?: string) => (iso ? new Date(iso).toISOString().slice(0, 10) : '');
 
-  const openCreate = () => {
-    setEditing(null);
-    setTourId(Number(tours[0]?.id ?? 1));
-    setStartDate('');
-    setEndDate('');
-    setPrice('4500000');
-    setChildPrice('');
-    setInfantPrice('');
-    setMaxParticipants('20');
-    setStatus('OPEN');
-    setModalOpen(true);
-  };
-
-  const openEdit = (sch: TourSchedule) => {
+  const populateForm = useCallback((sch: TourSchedule) => {
     setEditing(sch);
     setTourId(Number(sch.tourId));
     setStartDate(toDateInput(sch.startDate));
@@ -98,7 +93,52 @@ export const AdminSchedulesPage: React.FC = () => {
     );
     setMaxParticipants(String(sch.maxParticipants));
     setStatus(sch.status);
-    setModalOpen(true);
+  }, []);
+
+  useEffect(() => {
+    if (isCreateMode) {
+      setEditing(null);
+      setTourId(Number(tours[0]?.id ?? 1));
+      setStartDate('');
+      setEndDate('');
+      setPrice('4500000');
+      setChildPrice('');
+      setInfantPrice('');
+      setMaxParticipants('20');
+      setStatus('OPEN');
+      setNotice(null);
+      return;
+    }
+
+    if (isEditMode && editId) {
+      const targetId = Number(editId);
+      const localMatch = schedules.find((s) => Number(s.id) === targetId);
+      if (localMatch) {
+        populateForm(localMatch);
+        return;
+      }
+      setFormLoading(true);
+      schedulesService
+        .listAdmin({ page: 1, limit: 100 })
+        .then((res) => {
+          const found = res.data.find((s) => Number(s.id) === targetId);
+          if (found) {
+            populateForm(found);
+          } else {
+            setNotice({ type: 'error', text: `Không tìm thấy đợt khởi hành #${targetId}.` });
+          }
+        })
+        .catch((err) => setNotice({ type: 'error', text: getErrorMessage(err) }))
+        .finally(() => setFormLoading(false));
+    }
+  }, [isCreateMode, isEditMode, editId, tours, schedules, populateForm]);
+
+  const openCreate = () => {
+    navigate('/admin/schedules/new');
+  };
+
+  const openEdit = (sch: TourSchedule) => {
+    navigate(`/admin/schedules/${sch.id}/edit`);
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -134,8 +174,8 @@ export const AdminSchedulesPage: React.FC = () => {
         });
         setNotice({ type: 'success', text: 'Đã tạo đợt khởi hành mới.' });
       }
-      setModalOpen(false);
       await load();
+      navigate('/admin/schedules');
     } catch (err) {
       setNotice({ type: 'error', text: getErrorMessage(err) });
     } finally {
@@ -194,6 +234,172 @@ export const AdminSchedulesPage: React.FC = () => {
       setExportingFormat(null);
     }
   };
+
+  if (isFormPage) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <button
+              type="button"
+              onClick={() => navigate('/admin/schedules')}
+              className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-teal-800 hover:underline"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Quay lại danh sách Đợt khởi hành
+            </button>
+            <h1 className="font-heading text-2xl font-bold text-navy-900">
+              {isEditMode ? 'Chỉnh sửa đợt khởi hành' : 'Thêm đợt khởi hành mới'}
+            </h1>
+            <p className="mt-1 text-sm text-body">
+              {isEditMode
+                ? `Cập nhật lịch khởi hành, mức giá theo độ tuổi và số chỗ mở bán${editing?.tour?.title ? ` — ${editing.tour.title}` : ''}.`
+                : 'Chọn Tour, thiết lập ngày khởi hành, mức giá Người lớn / Trẻ em / Em bé và số chỗ tối đa.'}
+            </p>
+          </div>
+        </div>
+
+        {notice && (
+          <div
+            className={`flex items-center gap-2.5 rounded-md border px-4 py-3 text-sm ${
+              notice.type === 'success'
+                ? 'border-teal-500 bg-teal-100 text-teal-800'
+                : 'border-red-600 bg-red-100 text-red-800'
+            }`}
+          >
+            {notice.type === 'success' ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            ) : (
+              <Info className="h-4 w-4 shrink-0" />
+            )}
+            <span>{notice.text}</span>
+          </div>
+        )}
+
+        <div className="card-base max-w-3xl p-6">
+          {formLoading ? (
+            <p className="py-10 text-center text-sm text-body">Đang tải thông tin đợt khởi hành...</p>
+          ) : (
+            <form onSubmit={handleSave} className="space-y-5">
+              {!isEditMode && (
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">Chọn Tour</label>
+                  <select
+                    value={tourId}
+                    onChange={(e) => setTourId(Number(e.target.value))}
+                    className="input-base"
+                  >
+                    {tours.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">Ngày khởi hành</label>
+                  <input
+                    type="date"
+                    required
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="input-base"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">Ngày kết thúc</label>
+                  <input
+                    type="date"
+                    required
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="input-base"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                    Giá Người lớn (VNĐ)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={0}
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    className="input-base tabular"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">Số chỗ tối đa</label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    value={maxParticipants}
+                    onChange={(e) => setMaxParticipants(e.target.value)}
+                    className="input-base tabular"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                    Giá Trẻ em (tùy chọn)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={childPrice}
+                    onChange={(e) => setChildPrice(e.target.value)}
+                    placeholder="Mặc định 70% giá người lớn"
+                    className="input-base tabular"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                    Giá Em bé (tùy chọn)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={infantPrice}
+                    onChange={(e) => setInfantPrice(e.target.value)}
+                    placeholder="Mặc định 0đ (Miễn phí)"
+                    className="input-base tabular"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-navy-900">Trạng thái</label>
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as TourScheduleStatus)}
+                  className="input-base"
+                >
+                  <option value="OPEN">Đang mở bán</option>
+                  <option value="FULL">Hết chỗ</option>
+                  <option value="CLOSED">Đã đóng</option>
+                  <option value="COMPLETED">Đã hoàn thành</option>
+                </select>
+              </div>
+              <div className="flex justify-end gap-2.5 border-t border-border pt-4">
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin/schedules')}
+                  className="btn-outline"
+                >
+                  Hủy
+                </button>
+                <button type="submit" disabled={saving} className="btn-cta">
+                  {saving ? 'Đang lưu...' : isEditMode ? 'Lưu thay đổi' : 'Tạo đợt khởi hành'}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -339,124 +545,6 @@ export const AdminSchedulesPage: React.FC = () => {
       </div>
 
       <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
-
-      <Modal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={editing ? 'Chỉnh sửa đợt khởi hành' : 'Thêm đợt khởi hành mới'}
-      >
-        <form onSubmit={handleSave} className="space-y-4">
-          {!editing && (
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Chọn Tour</label>
-              <select
-                value={tourId}
-                onChange={(e) => setTourId(Number(e.target.value))}
-                className="input-base"
-              >
-                {tours.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Ngày khởi hành</label>
-              <input
-                type="date"
-                required
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="input-base"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Ngày kết thúc</label>
-              <input
-                type="date"
-                required
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="input-base"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">
-                Giá Người lớn (VNĐ)
-              </label>
-              <input
-                type="number"
-                required
-                min={0}
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                className="input-base tabular"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Số chỗ tối đa</label>
-              <input
-                type="number"
-                required
-                min={1}
-                value={maxParticipants}
-                onChange={(e) => setMaxParticipants(e.target.value)}
-                className="input-base tabular"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">
-                Giá Trẻ em (tùy chọn)
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={childPrice}
-                onChange={(e) => setChildPrice(e.target.value)}
-                placeholder="Mặc định 70% giá người lớn"
-                className="input-base tabular"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">
-                Giá Em bé (tùy chọn)
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={infantPrice}
-                onChange={(e) => setInfantPrice(e.target.value)}
-                placeholder="Mặc định 0đ (Miễn phí)"
-                className="input-base tabular"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-navy-900">Trạng thái</label>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as TourScheduleStatus)}
-              className="input-base"
-            >
-              <option value="OPEN">Đang mở bán</option>
-              <option value="FULL">Hết chỗ</option>
-              <option value="CLOSED">Đã đóng</option>
-              <option value="COMPLETED">Đã hoàn thành</option>
-            </select>
-          </div>
-          <div className="flex justify-end gap-2.5 pt-2">
-            <button type="button" onClick={() => setModalOpen(false)} className="btn-outline">
-              Hủy
-            </button>
-            <button type="submit" disabled={saving} className="btn-cta">
-              {saving ? 'Đang lưu...' : 'Lưu đợt khởi hành'}
-            </button>
-          </div>
-        </form>
-      </Modal>
 
       {/* Passenger Manifest Modal */}
       <Modal
