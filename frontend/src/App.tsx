@@ -36,7 +36,7 @@ const RequireAuth: React.FC<{ children: React.ReactElement }> = ({ children }) =
   }
   if (!user) {
     const target = `${location.pathname}${location.search}${location.hash}`;
-    return <Navigate to={`/auth?redirect=${encodeURIComponent(target)}`} replace />;
+    return <Navigate to={`/auth/login?redirect=${encodeURIComponent(target)}`} replace />;
   }
   return children;
 };
@@ -50,7 +50,7 @@ const RequireAdmin: React.FC<{ children: React.ReactElement }> = ({ children }) 
       </div>
     );
   }
-  if (!user) return <Navigate to="/auth" replace />;
+  if (!user) return <Navigate to="/auth/login" replace />;
   if (user.role !== 'ADMIN') return <Navigate to="/" replace />;
   return children;
 };
@@ -58,6 +58,19 @@ const RequireAdmin: React.FC<{ children: React.ReactElement }> = ({ children }) 
 const RedirectToTours: React.FC = () => {
   const location = useLocation();
   return <Navigate to={`/tours${location.search}${location.hash}`} replace />;
+};
+
+const RedirectLegacyAuth: React.FC = () => {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const tab = params.get('tab');
+  params.delete('tab');
+  const nextQuery = params.toString();
+  const suffix = nextQuery ? `?${nextQuery}` : '';
+  if (tab === 'register') return <Navigate to={`/auth/register${suffix}`} replace />;
+  if (tab === 'forgot') return <Navigate to={`/auth/forgot-password${suffix}`} replace />;
+  if (tab === 'activate') return <Navigate to={`/auth/verify${suffix}`} replace />;
+  return <Navigate to={`/auth/login${suffix}`} replace />;
 };
 
 const ScrollToTop: React.FC = () => {
@@ -78,7 +91,11 @@ export const App: React.FC = () => {
       <AuthProvider>
         <NotificationProvider>
           <Routes>
-          <Route path="/auth" element={<AuthPage />} />
+          <Route path="/auth" element={<RedirectLegacyAuth />} />
+          <Route path="/auth/login" element={<AuthPage view="login" />} />
+          <Route path="/auth/register" element={<AuthPage view="register" />} />
+          <Route path="/auth/forgot-password" element={<AuthPage view="forgot" />} />
+          <Route path="/auth/verify" element={<AuthPage view="verify" />} />
 
           <Route element={<MainLayout />}>
             <Route path="/" element={<HomePage />} />

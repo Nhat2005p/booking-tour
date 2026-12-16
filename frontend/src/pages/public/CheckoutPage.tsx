@@ -323,7 +323,7 @@ export const CheckoutPage: React.FC = () => {
     setSubmitError('');
 
     if (!user) {
-      navigate('/auth');
+      navigate('/auth/login');
       return;
     }
     if (!selectedScheduleId) {

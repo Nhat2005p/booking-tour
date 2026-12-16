@@ -37,8 +37,13 @@ export const authService = {
     return data;
   },
 
-  async activate(token: string): Promise<{ message: string; email: string; status: string }> {
-    const { data } = await apiClient.post('/auth/activate', { token: token.trim() });
+  async activate(
+    token: string,
+    email?: string,
+  ): Promise<{ message: string; email: string; status: string }> {
+    const payload: { token: string; email?: string } = { token: token.trim() };
+    if (email?.trim()) payload.email = email.trim();
+    const { data } = await apiClient.post('/auth/activate', payload);
     return data;
   },
 

@@ -35,10 +35,16 @@ export class RegisterDto {
 }
 
 export class ActivateAccountDto {
-  @ApiProperty({ example: 'a1b2c3d4e5f6...' })
+  @ApiProperty({ example: '482915', description: '6-digit activation code sent via email' })
   @IsString()
   @IsNotEmpty()
   token: string;
+
+  @ApiPropertyOptional({ example: 'customer@example.com' })
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(255)
+  email?: string;
 }
 
 export class LoginDto {

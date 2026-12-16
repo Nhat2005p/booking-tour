@@ -10,7 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
-import { createHash, randomBytes, randomInt } from 'crypto';
+import { createHash, randomInt } from 'crypto';
 import { IsNull, Repository } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import { UserRole, UserStatus } from '../../common/constants/enums';
@@ -122,7 +122,7 @@ export class AuthService {
     }
 
     const passwordHash = await bcrypt.hash(dto.password, BCRYPT_SALT_ROUNDS);
-    const activationToken = randomBytes(32).toString('hex');
+    const activationToken = randomInt(100000, 1000000).toString();
     const activationTokenHash = this.sha256(activationToken);
     const activationTokenExpiresAt = new Date(Date.now() + ACTIVATION_TTL_MS);
 
@@ -153,9 +153,12 @@ export class AuthService {
   }
 
   async activate(dto: ActivateAccountDto) {
-    const tokenHash = this.sha256(dto.token);
+    const tokenHash = this.sha256(dto.token.trim());
+    const emailNormalized = dto.email?.trim().toLowerCase();
     const user = await this.userRepository.findOne({
-      where: { activationTokenHash: tokenHash },
+      where: emailNormalized
+        ? { email: emailNormalized, activationTokenHash: tokenHash }
+        : { activationTokenHash: tokenHash },
     });
 
     if (!user) {
@@ -305,8 +308,12 @@ export class AuthService {
       });
     }
 
-    const activationToken = randomBytes(32).toString('hex');
-    const activationTokenHash = this.sha256(activationToken);
+    let activationToken = randomInt(100000, 1000000).toString();
+    let activationTokenHash = this.sha256(activationToken);
+    while (activationTokenHash === user.activationTokenHash) {
+      activationToken = randomInt(100000, 1000000).toString();
+      activationTokenHash = this.sha256(activationToken);
+    }
     const activationTokenExpiresAt = new Date(Date.now() + ACTIVATION_TTL_MS);
 
     user.activationTokenHash = activationTokenHash;
@@ -325,14 +332,15 @@ export class AuthService {
   async forgotPassword(dto: ForgotPasswordDto) {
     const emailNormalized = dto.email.trim().toLowerCase();
     const user = await this.userRepository.findOne({ where: { email: emailNormalized } });
+    const genericMessage =
+      'Nếu email tồn tại trong hệ thống, mã xác thực 6 chữ số đã được gửi tới hộp thư của bạn.';
 
-    if (!user) {
+    if (!user || user.status !== UserStatus.ACTIVE) {
       return {
-        message: 'If an active account exists with this email, a 6-digit OTP has been sent',
+        message: genericMessage,
+        expiresInSeconds: RESET_PASSWORD_TTL_SECONDS,
       };
     }
-
-    this.assertUserActive(user);
 
     const otp = randomInt(100000, 1000000).toString();
     const otpHash = this.sha256(`${emailNormalized}:${otp}`);
@@ -347,7 +355,7 @@ export class AuthService {
 
     const isTestEnv = this.configService.get<string>('NODE_ENV') === 'test';
     return {
-      message: 'A 6-digit OTP has been sent to your email',
+      message: genericMessage,
       expiresInSeconds: RESET_PASSWORD_TTL_SECONDS,
       ...(isTestEnv ? { otp } : {}),
     };

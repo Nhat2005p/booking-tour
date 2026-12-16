@@ -83,7 +83,7 @@ describe('AuthService', () => {
       expect(res.email).toBe('test@example.com');
       expect(res.status).toBe(UserStatus.INACTIVE);
       expect(res.activationToken).toBeDefined();
-      expect(res.activationToken?.length).toBe(64);
+      expect(res.activationToken).toMatch(/^\d{6}$/);
       expect(userRepo.save).toHaveBeenCalledTimes(1);
       expect(mailService.sendActivationEmail).toHaveBeenCalledWith(
         'test@example.com',
@@ -116,7 +116,7 @@ describe('AuthService', () => {
       };
       userRepo.findOne.mockResolvedValue(mockUser);
 
-      const res = await service.activate({ token: 'valid-token' });
+      const res = await service.activate({ token: '482915', email: 'a@example.com' });
 
       expect(res.status).toBe(UserStatus.ACTIVE);
       expect(mockUser.activationTokenHash).toBeNull();

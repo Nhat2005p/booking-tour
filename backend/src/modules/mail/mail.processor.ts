@@ -42,12 +42,19 @@ export class MailProcessor {
       return;
     }
 
-    await this.transporter.sendMail({
-      from,
-      to,
-      subject,
-      html,
-    });
-    this.logger.log(`Email sent from ${mailUser} to ${to} (subject: ${subject})`);
+    try {
+      await this.transporter.sendMail({
+        from,
+        to,
+        subject,
+        html,
+      });
+      this.logger.log(`Email sent from ${mailUser} to ${to} (subject: ${subject})`);
+    } catch (error) {
+      this.logger.error(
+        `Failed to send email to ${to} (subject: ${subject}): ${(error as Error).message}`,
+      );
+      throw error;
+    }
   }
 }

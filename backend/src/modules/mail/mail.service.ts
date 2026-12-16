@@ -40,7 +40,7 @@ export class MailService {
   }
 
   async sendActivationEmail(to: string, fullName: string, token: string): Promise<void> {
-    const activationUrl = `${this.getFrontendUrl()}/auth?tab=activate&token=${encodeURIComponent(token)}`;
+    const activationUrl = `${this.getFrontendUrl()}/auth/verify?email=${encodeURIComponent(to)}&token=${encodeURIComponent(token)}`;
     const safeName = escapeHtml(fullName);
     const safeToken = escapeHtml(token);
 
@@ -51,8 +51,14 @@ export class MailService {
       badgeBg: '#D6F1F1',
       bodyHtml: `
         <p style="margin: 0 0 12px 0;">Xin chào <strong style="color: #0B1F3A;">${safeName}</strong>,</p>
-        <p style="margin: 0 0 18px 0;">Cảm ơn bạn đã đăng ký tài khoản tại <strong>TourNow</strong>. Nhấn nút bên dưới để kích hoạt tài khoản chỉ với 1 chạm:</p>
-        <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin: 20px 0;">
+        <p style="margin: 0 0 16px 0;">Cảm ơn bạn đã đăng ký tài khoản tại <strong>TourNow</strong>. Mã xác thực 6 chữ số để kích hoạt tài khoản của bạn là:</p>
+        <div style="margin: 16px 0; text-align: center;">
+          <span style="display: inline-block; font-size: 28px; font-weight: 800; letter-spacing: 6px; padding: 12px 24px; background-color: #D6F1F1; border: 1px solid #1FA3A3; color: #0B5757; border-radius: 8px;">
+            ${safeToken}
+          </span>
+        </div>
+        <p style="margin: 0 0 12px 0; font-size: 13px; color: #4A5568;">Hoặc nhấn nút bên dưới để mở thẳng trang xác thực kèm mã điền sẵn:</p>
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin: 16px 0;">
           <tr>
             <td align="center" style="border-radius: 8px; background-color: #0B1F3A;">
               <a href="${activationUrl}" target="_blank" style="display: inline-block; padding: 13px 26px; font-size: 15px; font-weight: 700; color: #D4B483; text-decoration: none; border-radius: 8px;">
@@ -61,19 +67,15 @@ export class MailService {
             </td>
           </tr>
         </table>
-        <p style="margin: 0 0 8px 0; font-size: 13px; color: #4A5568;">Hoặc nhập trực tiếp mã kích hoạt dưới đây nếu nút không hoạt động:</p>
-        <div style="padding: 12px 16px; background-color: #F8F5EF; border: 1px dashed #D4B483; border-radius: 8px; font-family: monospace; font-size: 14px; color: #0B1F3A; word-break: break-all;">
-          ${safeToken}
-        </div>
         <p style="margin: 16px 0 0 0; font-size: 13px; color: #7A5B1E; background-color: #FBF3E4; padding: 10px 14px; border-radius: 8px;">
-          Lưu ý: Liên kết và mã kích hoạt có hiệu lực trong vòng <strong>24 giờ</strong>.
+          Lưu ý: Mã kích hoạt có hiệu lực trong vòng <strong>24 giờ</strong> và chỉ sử dụng một lần.
         </p>
       `,
     });
 
     await this.enqueueMail({
       to,
-      subject: '[TourNow] Kích hoạt tài khoản của bạn',
+      subject: '[TourNow] Kích hoạt tài khoản — Mã xác thực 6 chữ số',
       html,
     });
   }
