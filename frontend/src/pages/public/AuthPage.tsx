@@ -228,13 +228,11 @@ export const AuthPage: React.FC = () => {
           </p>
 
           {/* Clean Tab Switcher */}
-          <div className="mt-6 grid grid-cols-4 gap-1 rounded-md border border-border bg-ivory p-1">
+          <div className="mt-6 grid grid-cols-2 gap-1 rounded-md border border-border bg-ivory p-1">
             {(
               [
                 { id: "login", label: "Đăng nhập" },
                 { id: "register", label: "Đăng ký" },
-                { id: "activate", label: "Kích hoạt" },
-                { id: "forgot", label: "Quên MK" },
               ] as const
             ).map((item) => (
               <button
