@@ -334,7 +334,9 @@ export const AdminDashboardPage: React.FC = () => {
             {loading ? "..." : formatVND(netRevenue)}
           </p>
           <p className="tabular mt-2 text-xs text-teal-800">
-            Thu: {formatVND(grossPaid)} · Hoàn: {formatVND(totalRefunded)}
+            Thu: {formatVND(grossPaid)}
+            <br />
+            Hoàn: {formatVND(totalRefunded)}
           </p>
         </div>
 
@@ -599,9 +601,7 @@ export const AdminDashboardPage: React.FC = () => {
                     </p>
                   </div>
                   <div>
-                    <p className="text-[11px] text-muted">
-                      Trung bình / tháng
-                    </p>
+                    <p className="text-[11px] text-muted">Trung bình / tháng</p>
                     <p className="tabular mt-0.5 text-sm font-semibold text-teal-800">
                       {formatVND(monthlyStats.avgNet)}
                     </p>
