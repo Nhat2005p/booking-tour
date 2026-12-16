@@ -85,7 +85,7 @@ export const MainLayout: React.FC = () => {
           <div className="flex items-center gap-2.5 sm:gap-3">
             {user && <NotificationBell />}
             <Link
-              to={user ? '/account/favorites' : '/auth'}
+              to={user ? '/account/favorites' : '/auth/login'}
               aria-label="Tour yêu thích"
               className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-white text-navy-900 transition-colors hover:bg-ivory"
             >
@@ -100,12 +100,12 @@ export const MainLayout: React.FC = () => {
             {!user ? (
               <>
                 <Link
-                  to="/auth?tab=register"
+                  to="/auth/register"
                   className="hidden rounded-md px-4 py-2 text-sm font-medium text-navy-900 transition-colors hover:bg-navy-100 sm:inline-flex"
                 >
                   Đăng ký
                 </Link>
-                <Link to="/auth" className="btn-primary h-10 px-4 sm:px-5">
+                <Link to="/auth/login" className="btn-primary h-10 px-4 sm:px-5">
                   Đăng nhập
                 </Link>
               </>
@@ -239,7 +239,7 @@ export const MainLayout: React.FC = () => {
               </NavLink>
               {!user && (
                 <Link
-                  to="/auth?tab=register"
+                  to="/auth/register"
                   onClick={() => setMobileNavOpen(false)}
                   className="mt-1 rounded-md border border-border px-3 py-2.5 text-center text-sm font-medium text-navy-900 hover:bg-ivory sm:hidden"
                 >

@@ -37,7 +37,7 @@ export const AdminLayout: React.FC = () => {
 
   const handleLogout = async () => {
     await logout();
-    navigate('/auth');
+    navigate('/auth/login');
   };
 
   return (

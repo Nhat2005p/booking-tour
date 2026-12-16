@@ -21,7 +21,7 @@ export const TourCard: React.FC<TourCardProps> = ({ tour }) => {
     e.preventDefault();
     e.stopPropagation();
     if (!user) {
-      navigate('/auth');
+      navigate('/auth/login');
       return;
     }
     if (toggling) return;

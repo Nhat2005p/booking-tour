@@ -243,7 +243,7 @@ export const TourDetailPage: React.FC = () => {
     const checkoutPath = `/checkout?${params.toString()}`;
 
     if (!user) {
-      navigate(`/auth?redirect=${encodeURIComponent(checkoutPath)}`);
+      navigate(`/auth/login?redirect=${encodeURIComponent(checkoutPath)}`);
       return;
     }
 
@@ -337,7 +337,7 @@ export const TourDetailPage: React.FC = () => {
         <button
           type="button"
           onClick={async () => {
-            if (!user) return navigate('/auth');
+            if (!user) return navigate('/auth/login');
             await toggleFavorite(Number(tour.id));
           }}
           className={`btn-outline shrink-0 ${isFavorited ? 'border-red-600 text-red-600' : ''}`}
