@@ -39,10 +39,10 @@ export const PAYMENT_STATUS: Record<PaymentStatus, StatusConfig> = {
 };
 
 export const PAYMENT_TYPE_LABEL: Record<PaymentType, StatusConfig> = {
-  DEPOSIT: { label: 'Đặt cọc 30%', className: 'bg-teal-100 text-teal-800' },
-  FINAL_PAYMENT: { label: 'Đóng nốt 70%', className: 'bg-navy-100 text-navy-900' },
+  DEPOSIT: { label: 'Đặt cọc 30%', className: 'border border-border bg-ivory text-navy-900' },
+  FINAL_PAYMENT: { label: 'Đóng nốt 70%', className: 'border border-border bg-ivory text-navy-900' },
   FULL_PAYMENT: { label: 'Thanh toán 100%', className: 'bg-navy-100 text-navy-900' },
-  REFUND: { label: 'Hoàn tiền', className: 'bg-red-100 text-red-800' },
+  REFUND: { label: 'Hoàn tiền', className: 'bg-stone-100 text-stone-800' },
 };
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {

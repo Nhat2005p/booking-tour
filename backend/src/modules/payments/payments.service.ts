@@ -264,7 +264,9 @@ export class PaymentsService {
     const qb = this.paymentRepository
       .createQueryBuilder('payment')
       .leftJoinAndSelect('payment.booking', 'booking')
-      .leftJoinAndSelect('booking.user', 'user');
+      .leftJoinAndSelect('booking.user', 'user')
+      .leftJoinAndSelect('booking.tourSchedule', 'schedule')
+      .leftJoinAndSelect('schedule.tour', 'tour');
 
     if (query.status) {
       qb.andWhere('payment.status = :status', { status: query.status });
@@ -285,7 +287,8 @@ export class PaymentsService {
             .orWhere('LOWER(booking.bookingCode) LIKE :kw', { kw })
             .orWhere('CAST(booking.id AS CHAR) LIKE :kw', { kw })
             .orWhere("LOWER(COALESCE(user.fullName, '')) LIKE :kw", { kw })
-            .orWhere("LOWER(COALESCE(user.email, '')) LIKE :kw", { kw });
+            .orWhere("LOWER(COALESCE(user.email, '')) LIKE :kw", { kw })
+            .orWhere("LOWER(COALESCE(tour.title, '')) LIKE :kw", { kw });
         }),
       );
     }
