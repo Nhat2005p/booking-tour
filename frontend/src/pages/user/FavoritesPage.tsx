@@ -1,12 +1,14 @@
 import { Heart } from 'lucide-react';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Pagination } from '../../components/Pagination';
 import { TourCard } from '../../components/TourCard';
+import { useAuth } from '../../contexts/AuthContext';
 import { favoritesService } from '../../services/commerce.service';
 import type { FavoriteItem } from '../../types';
 
 export const FavoritesPage: React.FC = () => {
+  const { favoriteIds } = useAuth();
   const [items, setItems] = useState<FavoriteItem[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -27,6 +29,17 @@ export const FavoritesPage: React.FC = () => {
     void loadFavorites();
   }, [loadFavorites]);
 
+  const visibleItems = useMemo(
+    () => items.filter((fav) => favoriteIds.has(Number(fav.tourId))),
+    [items, favoriteIds],
+  );
+
+  useEffect(() => {
+    if (!loading && items.length > 0 && visibleItems.length === 0 && page > 1) {
+      setPage((p) => Math.max(1, p - 1));
+    }
+  }, [loading, items.length, visibleItems.length, page]);
+
   return (
     <div>
       <div className="mb-6">
@@ -42,7 +55,7 @@ export const FavoritesPage: React.FC = () => {
             <div key={n} className="h-80 animate-pulse rounded-md border border-border bg-white" />
           ))}
         </div>
-      ) : items.length === 0 ? (
+      ) : visibleItems.length === 0 ? (
         <div className="card-base flex flex-col items-center justify-center px-6 py-16 text-center">
           <Heart className="h-10 w-10 text-muted" />
           <h3 className="mt-4 font-heading text-lg font-semibold text-navy-900">
@@ -51,14 +64,14 @@ export const FavoritesPage: React.FC = () => {
           <p className="mt-1 text-sm text-body">
             Bấm biểu tượng trái tim trên bất kỳ tour nào để thêm vào danh sách yêu thích.
           </p>
-          <Link to="/" className="btn-cta mt-5">
+          <Link to="/tours" className="btn-cta mt-5">
             Khám phá Tour
           </Link>
         </div>
       ) : (
         <>
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((fav) => (
+            {visibleItems.map((fav) => (
               <TourCard key={fav.tourId} tour={fav.tour} />
             ))}
           </div>

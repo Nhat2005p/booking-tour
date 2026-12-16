@@ -1,4 +1,4 @@
-import { Camera, CheckCircle2, Info, Lock } from 'lucide-react';
+import { Camera, CheckCircle2, Eye, EyeOff, Info, Lock } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { getErrorMessage } from '../../lib/api';
@@ -16,6 +16,9 @@ export const ProfilePage: React.FC = () => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [showConfirmPw, setShowConfirmPw] = useState(false);
   const [passwordSaving, setPasswordSaving] = useState(false);
 
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -214,38 +217,68 @@ export const ProfilePage: React.FC = () => {
             <label className="mb-1.5 block text-sm font-medium text-navy-900">
               Mật khẩu hiện tại
             </label>
-            <input
-              type="password"
-              required
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="input-base"
-            />
+            <div className="relative">
+              <input
+                type={showCurrentPw ? 'text' : 'password'}
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="input-base pr-11"
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrentPw((s) => !s)}
+                aria-label={showCurrentPw ? 'Ẩn mật khẩu hiện tại' : 'Hiện mật khẩu hiện tại'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-navy-900"
+              >
+                {showCurrentPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-navy-900">Mật khẩu mới</label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Tối thiểu 8 ký tự"
-              className="input-base"
-            />
+            <div className="relative">
+              <input
+                type={showNewPw ? 'text' : 'password'}
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Tối thiểu 8 ký tự"
+                className="input-base pr-11"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPw((s) => !s)}
+                aria-label={showNewPw ? 'Ẩn mật khẩu mới' : 'Hiện mật khẩu mới'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-navy-900"
+              >
+                {showNewPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-navy-900">
               Nhập lại mật khẩu mới
             </label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="input-base"
-            />
+            <div className="relative">
+              <input
+                type={showConfirmPw ? 'text' : 'password'}
+                required
+                minLength={8}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="input-base pr-11"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPw((s) => !s)}
+                aria-label={showConfirmPw ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-navy-900"
+              >
+                {showConfirmPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
           <button type="submit" disabled={passwordSaving} className="btn-primary">

@@ -16,6 +16,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Modal } from '../../components/Modal';
 import { Pagination } from '../../components/Pagination';
+import { SelectDropdown } from '../../components/SelectDropdown';
 import { StatusBadge } from '../../components/StatusBadge';
 import { getErrorMessage } from '../../lib/api';
 import {
@@ -94,6 +95,8 @@ export const MyBookingsPage: React.FC = () => {
   const [reviewModalBooking, setReviewModalBooking] = useState<Booking | null>(null);
   const [rating, setRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
+  const [reviewedTourIds, setReviewedTourIds] = useState<Set<number>>(() => new Set());
+  const [pdfDownloading, setPdfDownloading] = useState(false);
 
   const loadBookings = useCallback(async () => {
     setLoading(true);
@@ -218,6 +221,22 @@ export const MyBookingsPage: React.FC = () => {
     }
   };
 
+  const handleDownloadPdf = async (bookingId: number, bookingCode: string) => {
+    if (pdfDownloading) return;
+    setPdfDownloading(true);
+    setFeedback(null);
+    try {
+      await bookingsService.downloadInvoicePdf(bookingId, bookingCode, false);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: getErrorMessage(err, 'Không thể tải hóa đơn PDF. Vui lòng thử lại sau.'),
+      });
+    } finally {
+      setPdfDownloading(false);
+    }
+  };
+
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
     const tourId = reviewModalBooking?.tourSchedule?.tourId ?? reviewModalBooking?.tourSchedule?.tour?.id;
@@ -230,6 +249,11 @@ export const MyBookingsPage: React.FC = () => {
         comment: reviewComment.trim(),
         bookingId: Number(reviewModalBooking.id),
       });
+      setReviewedTourIds((prev) => {
+        const next = new Set(prev);
+        next.add(Number(tourId));
+        return next;
+      });
       setReviewModalBooking(null);
       setReviewComment('');
       setRating(5);
@@ -238,7 +262,16 @@ export const MyBookingsPage: React.FC = () => {
         text: 'Cảm ơn bạn đã chia sẻ đánh giá! Đánh giá của bạn sẽ hiển thị sau khi được xét duyệt.',
       });
     } catch (err) {
-      setFeedback({ type: 'error', text: getErrorMessage(err) });
+      const msg = getErrorMessage(err);
+      if (msg.includes('đã gửi đánh giá')) {
+        setReviewedTourIds((prev) => {
+          const next = new Set(prev);
+          next.add(Number(tourId));
+          return next;
+        });
+        setReviewModalBooking(null);
+      }
+      setFeedback({ type: 'error', text: msg });
     } finally {
       setSubmitting(false);
     }
@@ -309,7 +342,7 @@ export const MyBookingsPage: React.FC = () => {
           <p className="mt-1 text-sm text-body">
             Khám phá các hành trình hấp dẫn và lên kế hoạch cho chuyến đi tiếp theo.
           </p>
-          <Link to="/" className="btn-cta mt-5">
+          <Link to="/tours" className="btn-cta mt-5">
             Khám phá Tour ngay
           </Link>
         </div>
@@ -321,6 +354,13 @@ export const MyBookingsPage: React.FC = () => {
             const paid = Number(booking.paidAmount);
             const remaining = Math.max(0, total - paid);
             const progressPct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
+            const pendingPayment = (booking.payments || []).find(
+              (p) => p.status === 'PENDING' && p.paymentType !== 'REFUND',
+            );
+            const displayStatusConfig =
+              booking.status === 'PENDING_PAYMENT' && pendingPayment
+                ? { label: 'Chờ xác nhận thanh toán', className: 'bg-teal-100 text-teal-800' }
+                : BOOKING_STATUS[booking.status];
             const canCancel =
               ['PENDING_PAYMENT', 'DEPOSITED', 'PAID'].includes(booking.status) &&
               booking.tourSchedule?.startDate &&
@@ -358,14 +398,36 @@ export const MyBookingsPage: React.FC = () => {
                           <span className="font-semibold text-navy-900">{formatVND(total)}</span>
                         </p>
                       </div>
-                      <StatusBadge config={BOOKING_STATUS[booking.status]} showDot />
+                      <StatusBadge config={displayStatusConfig} showDot />
                     </div>
 
-                    {/* PENDING_PAYMENT 24h Hold Countdown */}
-                    {booking.status === 'PENDING_PAYMENT' && (
+                    {/* PENDING_PAYMENT 24h Hold Countdown (only when no payment submitted yet) */}
+                    {booking.status === 'PENDING_PAYMENT' && !pendingPayment && (
                       <div className="mt-3 inline-flex items-center gap-2 rounded-sm bg-gold-100 px-3 py-1.5 text-xs font-medium text-gold-700">
                         <Clock className="h-3.5 w-3.5" />
                         <span className="tabular">{formatCountdown(booking.holdExpiresAt)}</span>
+                      </div>
+                    )}
+
+                    {/* Pending Payment Submitted Banner (waiting for Admin confirmation) */}
+                    {pendingPayment && (
+                      <div className="mt-3 flex items-start gap-2.5 rounded-md border border-teal-500 bg-teal-100 px-3.5 py-2.5 text-xs text-teal-800">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                        <div>
+                          <p className="font-semibold">
+                            Đã gửi yêu cầu {PAYMENT_TYPE_LABEL[pendingPayment.paymentType].label} (
+                            <span className="tabular">{formatVND(pendingPayment.amount)}</span>) —
+                            Đang chờ TourNow đối soát
+                          </p>
+                          <p className="mt-0.5">
+                            Mã GD:{' '}
+                            <span className="font-mono font-semibold">
+                              {pendingPayment.paymentCode}
+                            </span>{' '}
+                            · {PAYMENT_METHOD_LABEL[pendingPayment.paymentMethod]}. Trạng thái đơn
+                            sẽ tự động cập nhật ngay khi được duyệt.
+                          </p>
+                        </div>
                       </div>
                     )}
 
@@ -396,7 +458,7 @@ export const MyBookingsPage: React.FC = () => {
 
                     {/* Actions */}
                     <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                      {booking.status === 'PENDING_PAYMENT' && (
+                      {booking.status === 'PENDING_PAYMENT' && !pendingPayment && (
                         <button
                           type="button"
                           onClick={() => openPaymentModal(booking)}
@@ -409,7 +471,7 @@ export const MyBookingsPage: React.FC = () => {
                         </button>
                       )}
 
-                      {booking.status === 'DEPOSITED' && (
+                      {booking.status === 'DEPOSITED' && !pendingPayment && (
                         <button
                           type="button"
                           onClick={() => openPaymentModal(booking)}
@@ -420,20 +482,34 @@ export const MyBookingsPage: React.FC = () => {
                         </button>
                       )}
 
-                      {booking.status === 'COMPLETED' && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReviewModalBooking(booking);
-                            setRating(5);
-                            setReviewComment('');
-                          }}
-                          className="btn-primary h-10 px-4"
-                        >
-                          <Star className="h-4 w-4" />
-                          Viết đánh giá
-                        </button>
-                      )}
+                      {booking.status === 'COMPLETED' && (() => {
+                        const targetTourId = Number(
+                          booking.tourSchedule?.tourId ?? booking.tourSchedule?.tour?.id ?? 0,
+                        );
+                        const alreadyReviewed = targetTourId > 0 && reviewedTourIds.has(targetTourId);
+                        if (alreadyReviewed) {
+                          return (
+                            <span className="inline-flex h-10 items-center gap-1.5 rounded-md border border-border bg-ivory px-3.5 text-xs font-semibold text-teal-800">
+                              <CheckCircle2 className="h-4 w-4" />
+                              Đã gửi đánh giá
+                            </span>
+                          );
+                        }
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReviewModalBooking(booking);
+                              setRating(5);
+                              setReviewComment('');
+                            }}
+                            className="btn-primary h-10 px-4"
+                          >
+                            <Star className="h-4 w-4" />
+                            Viết đánh giá
+                          </button>
+                        );
+                      })()}
 
                       {canCancel && (
                         <button
@@ -487,20 +563,27 @@ export const MyBookingsPage: React.FC = () => {
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <StatusBadge config={BOOKING_STATUS[detailBooking.status]} showDot />
+                <StatusBadge
+                  config={
+                    detailBooking.status === 'PENDING_PAYMENT' &&
+                    (detailBooking.payments || []).some(
+                      (p) => p.status === 'PENDING' && p.paymentType !== 'REFUND',
+                    )
+                      ? { label: 'Chờ xác nhận thanh toán', className: 'bg-teal-100 text-teal-800' }
+                      : BOOKING_STATUS[detailBooking.status]
+                  }
+                  showDot
+                />
                 <button
                   type="button"
+                  disabled={pdfDownloading}
                   onClick={() =>
-                    void bookingsService.downloadInvoicePdf(
-                      Number(detailBooking.id),
-                      detailBooking.bookingCode,
-                      false,
-                    )
+                    void handleDownloadPdf(Number(detailBooking.id), detailBooking.bookingCode)
                   }
                   className="btn-outline h-8 px-2.5 text-xs"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  Tải Hóa đơn PDF
+                  {pdfDownloading ? 'Đang tải PDF...' : 'Tải Hóa đơn PDF'}
                 </button>
               </div>
             </div>
@@ -644,20 +727,21 @@ export const MyBookingsPage: React.FC = () => {
                 <label className="mb-1.5 block text-sm font-medium text-navy-900">
                   Loại thanh toán
                 </label>
-                <select
+                <SelectDropdown
                   value={paymentType}
-                  onChange={(e) =>
-                    setPaymentType(e.target.value as Exclude<PaymentType, 'REFUND'>)
-                  }
-                  className="input-base"
-                >
-                  <option value="DEPOSIT">
-                    Đặt cọc 30% ({formatVND(payModalBooking.depositAmount)})
-                  </option>
-                  <option value="FULL_PAYMENT">
-                    Thanh toán 100% ({formatVND(payModalBooking.totalAmount)})
-                  </option>
-                </select>
+                  onChange={(val) => setPaymentType(val as Exclude<PaymentType, 'REFUND'>)}
+                  options={[
+                    {
+                      value: 'DEPOSIT',
+                      label: `Đặt cọc 30% (${formatVND(payModalBooking.depositAmount)})`,
+                    },
+                    {
+                      value: 'FULL_PAYMENT',
+                      label: `Thanh toán 100% (${formatVND(payModalBooking.totalAmount)})`,
+                    },
+                  ]}
+                  ariaLabel="Loại thanh toán"
+                />
               </div>
             )}
 
@@ -672,15 +756,17 @@ export const MyBookingsPage: React.FC = () => {
               <label className="mb-1.5 block text-sm font-medium text-navy-900">
                 Phương thức thanh toán
               </label>
-              <select
+              <SelectDropdown
                 value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                className="input-base"
-              >
-                <option value="BANK_TRANSFER">Chuyển khoản ngân hàng (VietQR)</option>
-                <option value="MOCK_GATEWAY">Thanh toán trực tuyến (VNPay / MoMo)</option>
-                <option value="CASH">Tiền mặt tại văn phòng</option>
-              </select>
+                onChange={(val) => setPaymentMethod(val as PaymentMethod)}
+                options={[
+                  { value: 'BANK_TRANSFER', label: 'Chuyển khoản ngân hàng (VietQR)' },
+                  { value: 'MOCK_GATEWAY', label: 'Thanh toán trực tuyến (VNPay / MoMo)' },
+                  { value: 'CASH', label: 'Tiền mặt tại văn phòng' },
+                ]}
+                icon={<CreditCard className="h-4 w-4" />}
+                ariaLabel="Phương thức thanh toán"
+              />
             </div>
 
             {paymentMethod === 'BANK_TRANSFER' && (

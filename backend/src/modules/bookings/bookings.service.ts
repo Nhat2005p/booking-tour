@@ -271,6 +271,7 @@ export class BookingsService {
       .createQueryBuilder('booking')
       .leftJoinAndSelect('booking.tourSchedule', 'schedule')
       .leftJoinAndSelect('schedule.tour', 'tour')
+      .leftJoinAndSelect('booking.payments', 'payments')
       .where('booking.userId = :userId', { userId });
 
     if (query.status) {
