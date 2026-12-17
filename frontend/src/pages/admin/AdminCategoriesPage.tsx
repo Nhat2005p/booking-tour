@@ -1,6 +1,7 @@
-import { ArrowLeft, CheckCircle2, Info, Pencil, Plus, Trash2 } from 'lucide-react';
-import React, { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, FolderOpen, Info, Pencil, Plus, Trash2 } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ConfirmModal } from '../../components/ConfirmModal';
 import { getErrorMessage } from '../../lib/api';
 import { categoriesService } from '../../services/users-categories.service';
 import type { Category } from '../../types';
@@ -18,15 +19,22 @@ export const AdminCategoriesPage: React.FC = () => {
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [editing, setEditing] = useState<Category | null>(null);
+  const [formNotFound, setFormNotFound] = useState(false);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const loadedEditIdRef = useRef<string | null>(null);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
       setCategories(await categoriesService.listAdmin());
+    } catch (err) {
+      setNotice({ type: 'error', text: getErrorMessage(err, 'Không thể tải danh sách danh mục.') });
     } finally {
       setLoading(false);
     }
@@ -36,22 +44,53 @@ export const AdminCategoriesPage: React.FC = () => {
     void load();
   }, [load]);
 
+  // Reset tracking when leaving form view so reopening /edit always loads fresh data
+  useEffect(() => {
+    if (!isFormPage) {
+      loadedEditIdRef.current = null;
+      setFormNotFound(false);
+    }
+  }, [isFormPage]);
+
+  // Reset form ONLY when entering /new (never wipe while user is typing when background data loads)
   useEffect(() => {
     if (isCreateRoute) {
+      loadedEditIdRef.current = null;
       setEditing(null);
+      setFormNotFound(false);
       setName('');
       setSlug('');
       setDescription('');
-    } else if (isEditRoute && categories.length > 0) {
-      const found = categories.find((c) => String(c.id) === String(editId));
-      if (found) {
+      setNotice(null);
+    }
+  }, [isCreateRoute]);
+
+  // Populate form for /edit once categories are available; flag not found if ID doesn't exist
+  useEffect(() => {
+    if (!isEditRoute || !editId) return;
+    const numericId = Number(editId);
+    if (!Number.isInteger(numericId) || numericId <= 0) {
+      setEditing(null);
+      setFormNotFound(true);
+      return;
+    }
+    if (loading) return;
+
+    const found = categories.find((c) => Number(c.id) === numericId);
+    if (found) {
+      if (loadedEditIdRef.current !== String(found.id)) {
+        loadedEditIdRef.current = String(found.id);
         setEditing(found);
+        setFormNotFound(false);
         setName(found.name);
         setSlug(found.slug);
         setDescription(found.description || '');
       }
+    } else {
+      setEditing(null);
+      setFormNotFound(true);
     }
-  }, [isCreateRoute, isEditRoute, editId, categories]);
+  }, [isEditRoute, editId, loading, categories]);
 
   const openCreate = () => {
     setNotice(null);
@@ -60,7 +99,9 @@ export const AdminCategoriesPage: React.FC = () => {
 
   const openEdit = (cat: Category) => {
     setNotice(null);
+    loadedEditIdRef.current = String(cat.id);
     setEditing(cat);
+    setFormNotFound(false);
     setName(cat.name);
     setSlug(cat.slug);
     setDescription(cat.description || '');
@@ -96,17 +137,23 @@ export const AdminCategoriesPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (cat: Category) => {
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     setNotice(null);
     try {
-      await categoriesService.remove(Number(cat.id));
-      setNotice({ type: 'success', text: `Đã xóa danh mục "${cat.name}".` });
+      await categoriesService.remove(Number(deleteTarget.id));
+      setNotice({ type: 'success', text: `Đã xóa danh mục "${deleteTarget.name}".` });
+      setDeleteTarget(null);
       await load();
     } catch (err) {
       setNotice({
         type: 'error',
         text: getErrorMessage(err, 'Không thể xóa danh mục vì vẫn còn tour thuộc danh mục này.'),
       });
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -151,53 +198,75 @@ export const AdminCategoriesPage: React.FC = () => {
         )}
 
         <div className="card-base p-6 lg:p-8">
-          <form onSubmit={handleSave} className="space-y-5">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Tên danh mục</label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="VD: Tour Ẩm Thực Miền Tây"
-                className="input-base"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">
-                Đường dẫn (tự động tạo nếu để trống)
-              </label>
-              <input
-                type="text"
-                value={slug}
-                onChange={(e) => setSlug(e.target.value)}
-                placeholder="tour-am-thuc-mien-tay"
-                className="input-base"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-navy-900">Mô tả</label>
-              <textarea
-                rows={4}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Mô tả ngắn gọn về nhóm danh mục tour..."
-                className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
-              />
-            </div>
-            <div className="flex justify-end gap-2.5 border-t border-border pt-4">
+          {isEditRoute && loading && !editing ? (
+            <p className="py-10 text-center text-sm text-body">Đang tải thông tin danh mục...</p>
+          ) : isEditRoute && formNotFound ? (
+            <div className="flex flex-col items-center gap-3 py-10 text-center">
+              <AlertTriangle className="h-10 w-10 text-amber-600" />
+              <h2 className="font-heading text-lg font-semibold text-navy-900">
+                Không tìm thấy danh mục #{editId}
+              </h2>
+              <p className="max-w-md text-sm text-body">
+                Danh mục này không tồn tại hoặc đã bị xóa khỏi hệ thống.
+              </p>
               <button
                 type="button"
                 onClick={() => navigate('/admin/categories')}
-                className="btn-outline"
+                className="btn-primary mt-2"
               >
-                Hủy
-              </button>
-              <button type="submit" disabled={saving} className="btn-cta">
-                {saving ? 'Đang lưu...' : 'Lưu danh mục'}
+                <ArrowLeft className="h-4 w-4" />
+                Quay lại danh sách danh mục
               </button>
             </div>
-          </form>
+          ) : (
+            <form onSubmit={handleSave} className="space-y-5">
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-navy-900">Tên danh mục</label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="VD: Tour Ẩm Thực Miền Tây"
+                  className="input-base"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-navy-900">
+                  Đường dẫn (tự động tạo nếu để trống)
+                </label>
+                <input
+                  type="text"
+                  value={slug}
+                  onChange={(e) => setSlug(e.target.value)}
+                  placeholder="tour-am-thuc-mien-tay"
+                  className="input-base"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-navy-900">Mô tả</label>
+                <textarea
+                  rows={4}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Mô tả ngắn gọn về nhóm danh mục tour..."
+                  className="w-full rounded-md border border-border bg-white p-3 text-sm text-navy-900 focus:border-navy-900 focus:outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2.5 border-t border-border pt-4">
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin/categories')}
+                  className="btn-outline"
+                >
+                  Hủy
+                </button>
+                <button type="submit" disabled={saving} className="btn-cta">
+                  {saving ? 'Đang lưu...' : 'Lưu danh mục'}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       </div>
     );
@@ -254,6 +323,18 @@ export const AdminCategoriesPage: React.FC = () => {
                     Đang tải danh mục...
                   </td>
                 </tr>
+              ) : categories.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-5 py-12 text-center">
+                    <div className="flex flex-col items-center gap-2 text-body">
+                      <FolderOpen className="h-8 w-8 text-muted" />
+                      <p className="font-medium text-navy-900">Chưa có danh mục tour nào</p>
+                      <p className="text-xs text-muted">
+                        Nhấn &ldquo;Thêm danh mục&rdquo; để tạo nhóm tour đầu tiên.
+                      </p>
+                    </div>
+                  </td>
+                </tr>
               ) : (
                 categories.map((cat) => (
                   <tr key={cat.id}>
@@ -277,7 +358,7 @@ export const AdminCategoriesPage: React.FC = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleDelete(cat)}
+                          onClick={() => setDeleteTarget(cat)}
                           className="btn-danger-outline h-8 px-3 text-xs"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -292,6 +373,24 @@ export const AdminCategoriesPage: React.FC = () => {
           </table>
         </div>
       </div>
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Xác nhận xóa danh mục"
+        description={
+          deleteTarget ? (
+            <span>
+              Bạn có chắc chắn muốn xóa danh mục <strong>{deleteTarget.name}</strong>? Hành động này
+              không thể hoàn tác.
+            </span>
+          ) : null
+        }
+        confirmLabel="Xóa danh mục"
+        variant="danger"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   );
 };

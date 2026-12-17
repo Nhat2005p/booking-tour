@@ -196,10 +196,18 @@ export const schedulesService = {
     limit?: number;
     tourId?: number;
     status?: TourScheduleStatus | '';
+    search?: string;
+    fromDate?: string;
+    toDate?: string;
   }): Promise<PaginatedResponse<TourSchedule>> {
     const { data } = await apiClient.get<PaginatedResponse<TourSchedule>>('/admin/schedules', {
       params: cleanParams(params),
     });
+    return data;
+  },
+
+  async getAdminById(id: number): Promise<TourSchedule> {
+    const { data } = await apiClient.get<TourSchedule>(`/admin/schedules/${id}`);
     return data;
   },
 

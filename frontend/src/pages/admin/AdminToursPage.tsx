@@ -1,6 +1,9 @@
 import {
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  Compass,
+  ExternalLink,
   Image as ImageIcon,
   Info,
   Pencil,
@@ -8,9 +11,11 @@ import {
   Search,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ConfirmModal } from '../../components/ConfirmModal';
 import { Modal } from '../../components/Modal';
 import { Pagination } from '../../components/Pagination';
 import { SelectDropdown } from '../../components/SelectDropdown';
@@ -34,16 +39,19 @@ export const AdminToursPage: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<TourStatus | ''>('');
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [editing, setEditing] = useState<Tour | null>(null);
   const [formLoading, setFormLoading] = useState(false);
+  const [formNotFound, setFormNotFound] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const [categoryId, setCategoryId] = useState<number>(1);
+  const [categoryId, setCategoryId] = useState<number>(0);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [itinerary, setItinerary] = useState('');
@@ -56,11 +64,26 @@ export const AdminToursPage: React.FC = () => {
   const [maxAdvanceBookingDays, setMaxAdvanceBookingDays] = useState('');
   const [status, setStatus] = useState<TourStatus>('PUBLISHED');
 
+  // Confirm delete modal
+  const [deleteTarget, setDeleteTarget] = useState<Tour | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
   // Album images modal (N01)
   const [albumTour, setAlbumTour] = useState<Tour | null>(null);
   const [albumImages, setAlbumImages] = useState<Attachment[]>([]);
   const [albumLoading, setAlbumLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+
+  const loadedEditIdRef = useRef<string | null>(null);
+
+  // Debounce search input
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -69,7 +92,8 @@ export const AdminToursPage: React.FC = () => {
         toursService.listAdmin({
           page,
           limit: 10,
-          search: search.trim() || undefined,
+          search: debouncedSearch || undefined,
+          categoryId: categoryFilter ? Number(categoryFilter) : undefined,
           status: statusFilter,
         }),
         categoriesService.listAdmin(),
@@ -77,17 +101,21 @@ export const AdminToursPage: React.FC = () => {
       setTours(tRes.data);
       setTotalPages(tRes.meta.totalPages || 1);
       setCategories(cRes);
+    } catch (err) {
+      setNotice({ type: 'error', text: getErrorMessage(err, 'Không thể tải danh sách Tour.') });
     } finally {
       setLoading(false);
     }
-  }, [page, search, statusFilter]);
+  }, [page, debouncedSearch, categoryFilter, statusFilter]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   const populateForm = useCallback((t: Tour) => {
+    loadedEditIdRef.current = String(t.id);
     setEditing(t);
+    setFormNotFound(false);
     setCategoryId(Number(t.categoryId));
     setTitle(t.title);
     setDescription(t.description);
@@ -106,10 +134,21 @@ export const AdminToursPage: React.FC = () => {
     setStatus(t.status);
   }, []);
 
+  // Reset tracking when leaving form view so reopening /edit always fetches fresh data
+  useEffect(() => {
+    if (!isFormPage) {
+      loadedEditIdRef.current = null;
+      setFormNotFound(false);
+    }
+  }, [isFormPage]);
+
+  // Reset form ONLY when entering /new (never wipe user input when background data arrives)
   useEffect(() => {
     if (isCreateMode) {
+      loadedEditIdRef.current = null;
       setEditing(null);
-      setCategoryId(Number(categories[0]?.id ?? 1));
+      setFormNotFound(false);
+      setCategoryId(0);
       setTitle('');
       setDescription('');
       setItinerary('');
@@ -122,24 +161,54 @@ export const AdminToursPage: React.FC = () => {
       setMaxAdvanceBookingDays('');
       setStatus('PUBLISHED');
       setNotice(null);
+    }
+  }, [isCreateMode]);
+
+  // Default categoryId once categories load in create mode without touching other fields
+  useEffect(() => {
+    if (isCreateMode && categoryId === 0 && categories.length > 0) {
+      setCategoryId(Number(categories[0].id));
+    }
+  }, [isCreateMode, categoryId, categories]);
+
+  // Load Tour for /edit via GET /admin/tours/:id; flag not found if invalid or 404
+  useEffect(() => {
+    if (!isEditMode || !editId) return;
+    if (loadedEditIdRef.current === editId) return;
+
+    const targetId = Number(editId);
+    if (!Number.isInteger(targetId) || targetId <= 0) {
+      setEditing(null);
+      setFormNotFound(true);
+      setFormLoading(false);
       return;
     }
 
-    if (isEditMode && editId) {
-      const targetId = Number(editId);
-      const localMatch = tours.find((t) => Number(t.id) === targetId);
-      if (localMatch) {
-        populateForm(localMatch);
-        return;
-      }
-      setFormLoading(true);
-      toursService
-        .getAdminById(targetId)
-        .then((t) => populateForm(t))
-        .catch((err) => setNotice({ type: 'error', text: getErrorMessage(err) }))
-        .finally(() => setFormLoading(false));
-    }
-  }, [isCreateMode, isEditMode, editId, categories, tours, populateForm]);
+    let cancelled = false;
+    setFormLoading(true);
+    setFormNotFound(false);
+    setNotice(null);
+
+    toursService
+      .getAdminById(targetId)
+      .then((t) => {
+        if (!cancelled) populateForm(t);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setEditing(null);
+          setFormNotFound(true);
+          setNotice({ type: 'error', text: getErrorMessage(err, `Không tìm thấy Tour #${targetId}.`) });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setFormLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditMode, editId, populateForm]);
 
   const openCreate = () => {
     navigate('/admin/tours/new');
@@ -184,17 +253,23 @@ export const AdminToursPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (t: Tour) => {
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     setNotice(null);
     try {
-      await toursService.remove(Number(t.id));
-      setNotice({ type: 'success', text: `Đã xóa tour "${t.title}".` });
+      await toursService.remove(Number(deleteTarget.id));
+      setNotice({ type: 'success', text: `Đã xóa tour "${deleteTarget.title}".` });
+      setDeleteTarget(null);
       await load();
     } catch (err) {
       setNotice({
         type: 'error',
         text: getErrorMessage(err, 'Không thể xóa tour vì vẫn còn đơn đặt hiệu lực.'),
       });
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -280,6 +355,24 @@ export const AdminToursPage: React.FC = () => {
         <div className="card-base max-w-4xl p-6">
           {formLoading ? (
             <p className="py-10 text-center text-sm text-body">Đang tải thông tin Tour...</p>
+          ) : isEditMode && formNotFound ? (
+            <div className="flex flex-col items-center gap-3 py-10 text-center">
+              <AlertTriangle className="h-10 w-10 text-amber-600" />
+              <h2 className="font-heading text-lg font-semibold text-navy-900">
+                Không tìm thấy Tour #{editId}
+              </h2>
+              <p className="max-w-md text-sm text-body">
+                Tour này không tồn tại hoặc đã bị xóa khỏi hệ thống.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/admin/tours')}
+                className="btn-primary mt-2"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Quay lại danh sách Tour
+              </button>
+            </div>
           ) : (
             <form onSubmit={handleSave} className="space-y-5">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -485,20 +578,30 @@ export const AdminToursPage: React.FC = () => {
         </div>
       )}
 
-      <div className="card-base flex flex-wrap gap-3 p-4">
+      <div className="card-base flex flex-wrap items-center gap-3 p-4">
         <div className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <input
             type="text"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Tìm theo tên tour, điểm đến..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Tìm theo tên tour, điểm khởi hành, điểm đến..."
             className="input-base pl-10"
           />
         </div>
+        <SelectDropdown
+          value={categoryFilter}
+          onChange={(val) => {
+            setCategoryFilter(val);
+            setPage(1);
+          }}
+          options={[
+            { value: '', label: 'Danh mục: Tất cả' },
+            ...categories.map((c) => ({ value: String(c.id), label: c.name })),
+          ]}
+          ariaLabel="Lọc danh mục tour"
+          className="w-56"
+        />
         <SelectDropdown
           value={statusFilter}
           onChange={(val) => {
@@ -514,6 +617,22 @@ export const AdminToursPage: React.FC = () => {
           ariaLabel="Lọc trạng thái tour"
           className="w-52"
         />
+        {(searchInput || categoryFilter || statusFilter) && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchInput('');
+              setDebouncedSearch('');
+              setCategoryFilter('');
+              setStatusFilter('');
+              setPage(1);
+            }}
+            className="btn-outline h-10 px-3 text-xs"
+          >
+            <X className="h-3.5 w-3.5" />
+            Xóa lọc
+          </button>
+        )}
       </div>
 
       <div className="card-base overflow-hidden">
@@ -536,59 +655,105 @@ export const AdminToursPage: React.FC = () => {
                     Đang tải danh sách tour...
                   </td>
                 </tr>
-              ) : (
-                tours.map((t) => (
-                  <tr key={t.id}>
-                    <td className="px-5 py-3.5">
-                      <p className="font-semibold text-navy-900">{t.title}</p>
+              ) : tours.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-12 text-center">
+                    <div className="flex flex-col items-center gap-2 text-body">
+                      <Compass className="h-8 w-8 text-muted" />
+                      <p className="font-medium text-navy-900">Không tìm thấy Tour phù hợp</p>
                       <p className="text-xs text-muted">
-                        {t.slug}
-                        {t.maxAdvanceBookingDays ? (
-                          <span className="ml-2 inline-flex rounded bg-navy-100 px-1.5 py-0.5 text-[11px] font-medium text-navy-900">
-                            Đặt trước ≤ {t.maxAdvanceBookingDays} ngày
-                          </span>
-                        ) : null}
+                        {searchInput || categoryFilter || statusFilter
+                          ? 'Thử thay đổi từ khóa hoặc xóa bộ lọc đang áp dụng.'
+                          : 'Nhấn "Tạo Tour mới" để thêm sản phẩm du lịch đầu tiên.'}
                       </p>
-                    </td>
-                    <td className="px-5 py-3.5 text-body">{t.category?.name || '—'}</td>
-                    <td className="px-5 py-3.5 text-body">
-                      {t.departureLocation} → {t.destination} ({formatDuration(t.durationDays)})
-                    </td>
-                    <td className="tabular px-5 py-3.5 text-right font-semibold text-navy-900">
-                      {formatVND(t.basePrice)}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <StatusBadge config={TOUR_STATUS[t.status]} />
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => void openAlbum(t)}
-                          className="btn-outline h-8 px-2.5 text-xs"
-                        >
-                          <ImageIcon className="h-3.5 w-3.5" />
-                          Ảnh
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openEdit(t)}
-                          className="btn-outline h-8 px-2.5 text-xs"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          Sửa
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(t)}
-                          className="btn-danger-outline h-8 px-2.5 text-xs"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                tours.map((t) => {
+                  const thumbUrl = t.images?.[0]?.url;
+                  return (
+                    <tr key={t.id}>
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          {thumbUrl ? (
+                            <img
+                              src={thumbUrl}
+                              alt={t.title}
+                              className="h-11 w-14 shrink-0 rounded-md border border-border object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-11 w-14 shrink-0 items-center justify-center rounded-md border border-border bg-ivory text-muted">
+                              <ImageIcon className="h-4 w-4" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <p className="truncate font-semibold text-navy-900">{t.title}</p>
+                              {t.status === 'PUBLISHED' && (
+                                <a
+                                  href={`/tours/${t.slug}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Xem trang công khai"
+                                  className="inline-flex shrink-0 items-center text-teal-800 hover:text-navy-900"
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                </a>
+                              )}
+                            </div>
+                            <p className="text-xs text-muted">
+                              {t.slug}
+                              {t.maxAdvanceBookingDays ? (
+                                <span className="ml-2 inline-flex rounded bg-navy-100 px-1.5 py-0.5 text-[11px] font-medium text-navy-900">
+                                  Đặt trước ≤ {t.maxAdvanceBookingDays} ngày
+                                </span>
+                              ) : null}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5 text-body">{t.category?.name || '—'}</td>
+                      <td className="px-5 py-3.5 text-body">
+                        {t.departureLocation} → {t.destination} ({formatDuration(t.durationDays)})
+                      </td>
+                      <td className="tabular px-5 py-3.5 text-right font-semibold text-navy-900">
+                        {formatVND(t.basePrice)}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <StatusBadge config={TOUR_STATUS[t.status]} />
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void openAlbum(t)}
+                            className="btn-outline h-8 px-2.5 text-xs"
+                          >
+                            <ImageIcon className="h-3.5 w-3.5" />
+                            Ảnh
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEdit(t)}
+                            className="btn-outline h-8 px-2.5 text-xs"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Sửa
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(t)}
+                            className="btn-danger-outline h-8 px-2.5 text-xs"
+                            aria-label={`Xóa tour ${t.title}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -596,6 +761,24 @@ export const AdminToursPage: React.FC = () => {
       </div>
 
       <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Xác nhận xóa Tour"
+        description={
+          deleteTarget ? (
+            <span>
+              Bạn có chắc chắn muốn xóa tour <strong>{deleteTarget.title}</strong>? Các đợt khởi
+              hành chưa có đơn đặt cũng sẽ bị ảnh hưởng.
+            </span>
+          ) : null
+        }
+        confirmLabel="Xóa Tour"
+        variant="danger"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
 
       {/* Tour Album Modal (N01) */}
       <Modal

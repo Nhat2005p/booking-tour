@@ -1,13 +1,28 @@
-import { ArrowLeft, CheckCircle2, Download, FileSpreadsheet, Info, Pencil, Plus, Trash2, Users } from 'lucide-react';
-import React, { useCallback, useEffect, useState } from 'react';
-import { DateInput } from '../../components/DateInput';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CalendarDays,
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  Info,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ConfirmModal } from '../../components/ConfirmModal';
+import { DateInput } from '../../components/DateInput';
 import { Modal } from '../../components/Modal';
 import { Pagination } from '../../components/Pagination';
 import { SelectDropdown } from '../../components/SelectDropdown';
 import { StatusBadge } from '../../components/StatusBadge';
 import { getErrorMessage } from '../../lib/api';
-import { formatDate, formatVND, toIsoDateInput } from '../../lib/format';
+import { formatDate, formatDuration, formatVND, toIsoDateInput } from '../../lib/format';
 import { BOOKING_STATUS, SCHEDULE_STATUS } from '../../lib/status';
 import { schedulesService, toursService } from '../../services/tours-schedules.service';
 import type {
@@ -24,6 +39,14 @@ const PASSENGER_TYPE_LABEL: Record<PassengerType, string> = {
   INFANT: 'Em bé',
 };
 
+const addDaysIso = (isoDate: string, daysToAdd: number): string => {
+  if (!isoDate) return '';
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return '';
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + daysToAdd));
+  return dt.toISOString().slice(0, 10);
+};
+
 export const AdminSchedulesPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -36,13 +59,19 @@ export const AdminSchedulesPage: React.FC = () => {
   const [tours, setTours] = useState<Tour[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [tourFilter, setTourFilter] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [statusFilter, setStatusFilter] = useState<TourScheduleStatus | ''>('');
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [editing, setEditing] = useState<TourSchedule | null>(null);
   const [formLoading, setFormLoading] = useState(false);
-  const [tourId, setTourId] = useState<number>(1);
+  const [formNotFound, setFormNotFound] = useState(false);
+  const [tourId, setTourId] = useState<number>(0);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [price, setPrice] = useState('4500000');
@@ -52,26 +81,54 @@ export const AdminSchedulesPage: React.FC = () => {
   const [status, setStatus] = useState<TourScheduleStatus>('OPEN');
   const [saving, setSaving] = useState(false);
 
+  // Confirm modals for delete & complete
+  const [deleteTarget, setDeleteTarget] = useState<TourSchedule | null>(null);
+  const [completeTarget, setCompleteTarget] = useState<TourSchedule | null>(null);
+  const [actionLoading, setActionLoading] = useState(false);
+
   // Passenger manifest modal
   const [manifestOpen, setManifestOpen] = useState(false);
   const [manifestLoading, setManifestLoading] = useState(false);
   const [manifest, setManifest] = useState<SchedulePassengerManifest | null>(null);
   const [exportingFormat, setExportingFormat] = useState<'xlsx' | 'pdf' | null>(null);
 
+  const loadedEditIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const [sRes, tRes] = await Promise.all([
-        schedulesService.listAdmin({ page, limit: 10, status: statusFilter }),
+        schedulesService.listAdmin({
+          page,
+          limit: 10,
+          status: statusFilter,
+          tourId: tourFilter ? Number(tourFilter) : undefined,
+          search: debouncedSearch || undefined,
+          fromDate: fromDate || undefined,
+          toDate: toDate || undefined,
+        }),
         toursService.listAdmin({ page: 1, limit: 100 }),
       ]);
       setSchedules(sRes.data);
       setTotalPages(sRes.meta.totalPages || 1);
       setTours(tRes.data);
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: getErrorMessage(err, 'Không thể tải danh sách đợt khởi hành.'),
+      });
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter]);
+  }, [page, statusFilter, tourFilter, debouncedSearch, fromDate, toDate]);
 
   useEffect(() => {
     void load();
@@ -79,8 +136,12 @@ export const AdminSchedulesPage: React.FC = () => {
 
   const toDateInput = (iso?: string) => toIsoDateInput(iso);
 
+  const selectedTour = tours.find((t) => Number(t.id) === Number(tourId));
+
   const populateForm = useCallback((sch: TourSchedule) => {
+    loadedEditIdRef.current = String(sch.id);
     setEditing(sch);
+    setFormNotFound(false);
     setTourId(Number(sch.tourId));
     setStartDate(toDateInput(sch.startDate));
     setEndDate(toDateInput(sch.endDate));
@@ -97,43 +158,100 @@ export const AdminSchedulesPage: React.FC = () => {
     setStatus(sch.status);
   }, []);
 
+  // Reset tracking when leaving form view so reopening /edit always fetches fresh data
+  useEffect(() => {
+    if (!isFormPage) {
+      loadedEditIdRef.current = null;
+      setFormNotFound(false);
+    }
+  }, [isFormPage]);
+
+  // Reset form ONLY when entering /new (never wipe while user is typing when background data loads)
   useEffect(() => {
     if (isCreateMode) {
+      loadedEditIdRef.current = null;
       setEditing(null);
-      setTourId(Number(tours[0]?.id ?? 1));
+      setFormNotFound(false);
+      setTourId(0);
       setStartDate('');
       setEndDate('');
-      setPrice('4500000');
+      setPrice('');
       setChildPrice('');
       setInfantPrice('');
       setMaxParticipants('20');
       setStatus('OPEN');
       setNotice(null);
+    }
+  }, [isCreateMode]);
+
+  // Default tour & basePrice once tours load in create mode (only when tourId is unset)
+  useEffect(() => {
+    if (isCreateMode && tourId === 0 && tours.length > 0) {
+      const firstTour = tours[0];
+      setTourId(Number(firstTour.id));
+      setPrice((prev) => (prev === '' ? String(Number(firstTour.basePrice)) : prev));
+    }
+  }, [isCreateMode, tourId, tours]);
+
+  // Load schedule via GET /admin/schedules/:id when in /edit; show not found if invalid or 404
+  useEffect(() => {
+    if (!isEditMode || !editId) return;
+    if (loadedEditIdRef.current === editId) return;
+
+    const targetId = Number(editId);
+    if (!Number.isInteger(targetId) || targetId <= 0) {
+      setEditing(null);
+      setFormNotFound(true);
+      setFormLoading(false);
       return;
     }
 
-    if (isEditMode && editId) {
-      const targetId = Number(editId);
-      const localMatch = schedules.find((s) => Number(s.id) === targetId);
-      if (localMatch) {
-        populateForm(localMatch);
-        return;
-      }
-      setFormLoading(true);
-      schedulesService
-        .listAdmin({ page: 1, limit: 100 })
-        .then((res) => {
-          const found = res.data.find((s) => Number(s.id) === targetId);
-          if (found) {
-            populateForm(found);
-          } else {
-            setNotice({ type: 'error', text: `Không tìm thấy đợt khởi hành #${targetId}.` });
-          }
-        })
-        .catch((err) => setNotice({ type: 'error', text: getErrorMessage(err) }))
-        .finally(() => setFormLoading(false));
+    let cancelled = false;
+    setFormLoading(true);
+    setFormNotFound(false);
+    setNotice(null);
+
+    schedulesService
+      .getAdminById(targetId)
+      .then((sch) => {
+        if (!cancelled) populateForm(sch);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setEditing(null);
+          setFormNotFound(true);
+          setNotice({
+            type: 'error',
+            text: getErrorMessage(err, `Không tìm thấy đợt khởi hành #${targetId}.`),
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setFormLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditMode, editId, populateForm]);
+
+  const handleTourChange = (nextTourId: number) => {
+    setTourId(nextTourId);
+    if (!isCreateMode) return;
+    const matched = tours.find((t) => Number(t.id) === nextTourId);
+    if (!matched) return;
+    setPrice(String(Number(matched.basePrice)));
+    if (startDate) {
+      setEndDate(addDaysIso(startDate, Math.max(0, (matched.durationDays || 1) - 1)));
     }
-  }, [isCreateMode, isEditMode, editId, tours, schedules, populateForm]);
+  };
+
+  const handleStartDateChange = (nextStartDate: string) => {
+    setStartDate(nextStartDate);
+    if (isCreateMode && nextStartDate && selectedTour) {
+      setEndDate(addDaysIso(nextStartDate, Math.max(0, (selectedTour.durationDays || 1) - 1)));
+    }
+  };
 
   const openCreate = () => {
     navigate('/admin/schedules/new');
@@ -185,28 +303,42 @@ export const AdminSchedulesPage: React.FC = () => {
     }
   };
 
-  const handleComplete = async (id: number) => {
+  const handleConfirmComplete = async () => {
+    if (!completeTarget) return;
+    setActionLoading(true);
     setNotice(null);
     try {
+      const id = Number(completeTarget.id);
       const res = await schedulesService.complete(id);
       setNotice({
         type: 'success',
         text: `Đã hoàn thành chuyến #${id} (${res.completedBookingsCount} đơn chuyển sang Hoàn thành).`,
       });
+      setCompleteTarget(null);
       await load();
     } catch (err) {
       setNotice({ type: 'error', text: getErrorMessage(err) });
+      setCompleteTarget(null);
+    } finally {
+      setActionLoading(false);
     }
   };
 
-  const handleDelete = async (id: number) => {
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setActionLoading(true);
     setNotice(null);
     try {
+      const id = Number(deleteTarget.id);
       await schedulesService.remove(id);
       setNotice({ type: 'success', text: `Đã xóa đợt khởi hành #${id}.` });
+      setDeleteTarget(null);
       await load();
     } catch (err) {
       setNotice({ type: 'error', text: getErrorMessage(err) });
+      setDeleteTarget(null);
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -281,18 +413,49 @@ export const AdminSchedulesPage: React.FC = () => {
         <div className="card-base max-w-3xl p-6">
           {formLoading ? (
             <p className="py-10 text-center text-sm text-body">Đang tải thông tin đợt khởi hành...</p>
+          ) : isEditMode && formNotFound ? (
+            <div className="flex flex-col items-center gap-3 py-10 text-center">
+              <AlertTriangle className="h-10 w-10 text-amber-600" />
+              <h2 className="font-heading text-lg font-semibold text-navy-900">
+                Không tìm thấy đợt khởi hành #{editId}
+              </h2>
+              <p className="max-w-md text-sm text-body">
+                Đợt khởi hành này không tồn tại hoặc đã bị xóa khỏi hệ thống.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/admin/schedules')}
+                className="btn-primary mt-2"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Quay lại danh sách Đợt khởi hành
+              </button>
+            </div>
           ) : (
             <form onSubmit={handleSave} className="space-y-5">
               {!isEditMode && (
                 <div>
                   <label className="mb-1.5 block text-sm font-medium text-navy-900">Chọn Tour</label>
                   <SelectDropdown
-                    value={String(tourId)}
-                    onChange={(val) => setTourId(Number(val))}
+                    value={tourId ? String(tourId) : ''}
+                    onChange={(val) => handleTourChange(Number(val))}
                     options={tours.map((t) => ({ value: String(t.id), label: t.title }))}
                     placeholder="Chọn Tour..."
                     ariaLabel="Chọn Tour"
                   />
+                  {selectedTour && (
+                    <p className="mt-1.5 text-xs text-muted">
+                      Gợi ý theo Tour: Thời lượng{' '}
+                      <strong className="text-navy-900">
+                        {formatDuration(selectedTour.durationDays)}
+                      </strong>{' '}
+                      · Giá cơ bản{' '}
+                      <strong className="tabular text-navy-900">
+                        {formatVND(selectedTour.basePrice)}
+                      </strong>{' '}
+                      (tự điền giá đợt và ngày kết thúc khi chọn ngày khởi hành).
+                    </p>
+                  )}
                 </div>
               )}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -301,7 +464,7 @@ export const AdminSchedulesPage: React.FC = () => {
                   <DateInput
                     required
                     value={startDate}
-                    onChange={setStartDate}
+                    onChange={handleStartDateChange}
                     ariaLabel="Ngày khởi hành"
                   />
                 </div>
@@ -433,7 +596,30 @@ export const AdminSchedulesPage: React.FC = () => {
         </div>
       )}
 
-      <div className="card-base flex flex-wrap gap-3 p-4">
+      <div className="card-base flex flex-wrap items-center gap-3 p-4">
+        <div className="relative min-w-[200px] flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Tìm theo tên tour, điểm đến..."
+            className="input-base pl-10"
+          />
+        </div>
+        <SelectDropdown
+          value={tourFilter}
+          onChange={(val) => {
+            setTourFilter(val);
+            setPage(1);
+          }}
+          options={[
+            { value: '', label: 'Tour: Tất cả' },
+            ...tours.map((t) => ({ value: String(t.id), label: t.title })),
+          ]}
+          ariaLabel="Lọc theo Tour"
+          className="w-60"
+        />
         <SelectDropdown
           value={statusFilter}
           onChange={(val) => {
@@ -448,8 +634,50 @@ export const AdminSchedulesPage: React.FC = () => {
             { value: 'COMPLETED', label: 'Đã hoàn thành' },
           ]}
           ariaLabel="Lọc trạng thái đợt khởi hành"
-          className="w-56"
+          className="w-48"
         />
+        <div className="w-40">
+          <DateInput
+            value={fromDate}
+            onChange={(val) => {
+              setFromDate(val);
+              setPage(1);
+            }}
+            placeholder="Từ ngày"
+            ariaLabel="Từ ngày khởi hành"
+          />
+        </div>
+        <div className="w-40">
+          <DateInput
+            value={toDate}
+            onChange={(val) => {
+              setToDate(val);
+              setPage(1);
+            }}
+            minDate={fromDate || undefined}
+            placeholder="Đến ngày"
+            ariaLabel="Đến ngày khởi hành"
+            align="right"
+          />
+        </div>
+        {(searchInput || tourFilter || statusFilter || fromDate || toDate) && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchInput('');
+              setDebouncedSearch('');
+              setTourFilter('');
+              setStatusFilter('');
+              setFromDate('');
+              setToDate('');
+              setPage(1);
+            }}
+            className="btn-outline h-10 px-3 text-xs"
+          >
+            <X className="h-3.5 w-3.5" />
+            Xóa lọc
+          </button>
+        )}
       </div>
 
       <div className="card-base overflow-hidden">
@@ -470,6 +698,20 @@ export const AdminSchedulesPage: React.FC = () => {
                 <tr>
                   <td colSpan={6} className="px-5 py-10 text-center text-body">
                     Đang tải đợt khởi hành...
+                  </td>
+                </tr>
+              ) : schedules.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-12 text-center">
+                    <div className="flex flex-col items-center gap-2 text-body">
+                      <CalendarDays className="h-8 w-8 text-muted" />
+                      <p className="font-medium text-navy-900">Không tìm thấy đợt khởi hành nào</p>
+                      <p className="text-xs text-muted">
+                        {searchInput || tourFilter || statusFilter || fromDate || toDate
+                          ? 'Thử điều chỉnh bộ lọc hoặc khoảng ngày tìm kiếm.'
+                          : 'Nhấn "Thêm đợt khởi hành" để mở bán lịch khởi hành mới.'}
+                      </p>
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -516,7 +758,7 @@ export const AdminSchedulesPage: React.FC = () => {
                         {sch.status !== 'COMPLETED' && (
                           <button
                             type="button"
-                            onClick={() => void handleComplete(Number(sch.id))}
+                            onClick={() => setCompleteTarget(sch)}
                             className="btn-primary h-8 px-2.5 text-xs"
                           >
                             Hoàn thành
@@ -526,13 +768,15 @@ export const AdminSchedulesPage: React.FC = () => {
                           type="button"
                           onClick={() => openEdit(sch)}
                           className="btn-outline h-8 px-2.5 text-xs"
+                          aria-label={`Sửa đợt khởi hành #${sch.id}`}
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleDelete(Number(sch.id))}
+                          onClick={() => setDeleteTarget(sch)}
                           className="btn-danger-outline h-8 px-2.5 text-xs"
+                          aria-label={`Xóa đợt khởi hành #${sch.id}`}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -547,6 +791,51 @@ export const AdminSchedulesPage: React.FC = () => {
       </div>
 
       <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+
+      <ConfirmModal
+        open={Boolean(completeTarget)}
+        title="Xác nhận hoàn thành chuyến đi"
+        description={
+          completeTarget ? (
+            <span>
+              Đánh dấu đợt khởi hành{' '}
+              <strong>
+                {completeTarget.tour?.title || `Tour #${completeTarget.tourId}`} (
+                {formatDate(completeTarget.startDate)})
+              </strong>{' '}
+              là <strong>Đã hoàn thành</strong>? Tất cả các đơn đã thanh toán đủ trong đợt này sẽ
+              chuyển sang Hoàn thành và cho phép khách viết đánh giá.
+            </span>
+          ) : null
+        }
+        confirmLabel="Xác nhận hoàn thành"
+        variant="primary"
+        loading={actionLoading}
+        onConfirm={handleConfirmComplete}
+        onClose={() => setCompleteTarget(null)}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Xác nhận xóa đợt khởi hành"
+        description={
+          deleteTarget ? (
+            <span>
+              Bạn có chắc chắn muốn xóa đợt khởi hành{' '}
+              <strong>
+                {deleteTarget.tour?.title || `Tour #${deleteTarget.tourId}`} (
+                {formatDate(deleteTarget.startDate)} → {formatDate(deleteTarget.endDate)})
+              </strong>
+              ? Hành động này không thể hoàn tác.
+            </span>
+          ) : null
+        }
+        confirmLabel="Xóa đợt khởi hành"
+        variant="danger"
+        loading={actionLoading}
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
 
       {/* Passenger Manifest Modal */}
       <Modal
