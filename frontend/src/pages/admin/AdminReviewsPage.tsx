@@ -1,5 +1,6 @@
-import { CheckCircle2, EyeOff, Info, Star } from 'lucide-react';
-import React, { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, EyeOff, Info, MessageSquare, Search, Star, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ConfirmModal } from '../../components/ConfirmModal';
 import { Pagination } from '../../components/Pagination';
 import { SelectDropdown } from '../../components/SelectDropdown';
 import { StatusBadge } from '../../components/StatusBadge';
@@ -11,11 +12,23 @@ import type { Review, ReviewStatus } from '../../types';
 
 export const AdminReviewsPage: React.FC = () => {
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<ReviewStatus | ''>('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const [hideTarget, setHideTarget] = useState<Review | null>(null);
+  const [moderating, setModerating] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput.trim().toLowerCase());
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -23,6 +36,11 @@ export const AdminReviewsPage: React.FC = () => {
       const res = await reviewsService.listAdmin({ page, limit: 12, status: statusFilter });
       setReviews(res.data);
       setTotalPages(res.meta.totalPages || 1);
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: getErrorMessage(err, 'Không thể tải danh sách đánh giá.'),
+      });
     } finally {
       setLoading(false);
     }
@@ -32,7 +50,23 @@ export const AdminReviewsPage: React.FC = () => {
     void load();
   }, [load]);
 
+  const visibleReviews = useMemo(() => {
+    if (!debouncedSearch) return reviews;
+    return reviews.filter((rev) => {
+      const haystack = [
+        rev.user?.fullName || '',
+        rev.user?.email || '',
+        rev.tour?.title || '',
+        rev.comment || '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(debouncedSearch);
+    });
+  }, [reviews, debouncedSearch]);
+
   const handleModerate = async (id: number, status: 'APPROVED' | 'HIDDEN') => {
+    setModerating(true);
     setNotice(null);
     try {
       await reviewsService.adminModerate(id, status);
@@ -43,9 +77,13 @@ export const AdminReviewsPage: React.FC = () => {
             ? 'Đã duyệt hiển thị đánh giá trên trang Tour.'
             : 'Đã ẩn đánh giá khỏi trang công khai.',
       });
+      setHideTarget(null);
       await load();
     } catch (err) {
       setNotice({ type: 'error', text: getErrorMessage(err) });
+      setHideTarget(null);
+    } finally {
+      setModerating(false);
     }
   };
 
@@ -75,7 +113,17 @@ export const AdminReviewsPage: React.FC = () => {
         </div>
       )}
 
-      <div className="card-base p-4">
+      <div className="card-base flex flex-wrap items-center gap-3 p-4">
+        <div className="relative min-w-[220px] flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Tìm theo tên khách hàng, tên tour hoặc nội dung đánh giá..."
+            className="input-base pl-10"
+          />
+        </div>
         <SelectDropdown
           value={statusFilter}
           onChange={(val) => {
@@ -91,6 +139,21 @@ export const AdminReviewsPage: React.FC = () => {
           ariaLabel="Lọc trạng thái đánh giá"
           className="w-56"
         />
+        {(searchInput || statusFilter) && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchInput('');
+              setDebouncedSearch('');
+              setStatusFilter('');
+              setPage(1);
+            }}
+            className="btn-outline h-10 px-3 text-xs"
+          >
+            <X className="h-3.5 w-3.5" />
+            Xóa lọc
+          </button>
+        )}
       </div>
 
       <div className="card-base overflow-hidden">
@@ -113,14 +176,22 @@ export const AdminReviewsPage: React.FC = () => {
                     Đang tải đánh giá...
                   </td>
                 </tr>
-              ) : reviews.length === 0 ? (
+              ) : visibleReviews.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-body">
-                    Chưa có đánh giá nào.
+                  <td colSpan={6} className="px-5 py-12 text-center">
+                    <div className="flex flex-col items-center gap-2 text-body">
+                      <MessageSquare className="h-8 w-8 text-muted" />
+                      <p className="font-medium text-navy-900">Không có đánh giá phù hợp</p>
+                      <p className="text-xs text-muted">
+                        {searchInput || statusFilter
+                          ? 'Thử thay đổi từ khóa hoặc trạng thái lọc.'
+                          : 'Chưa có khách hàng nào gửi đánh giá.'}
+                      </p>
+                    </div>
                   </td>
                 </tr>
               ) : (
-                reviews.map((rev) => (
+                visibleReviews.map((rev) => (
                   <tr key={rev.id}>
                     <td className="px-5 py-3.5">
                       <p className="font-medium text-navy-900">{rev.user?.fullName || '—'}</p>
@@ -144,6 +215,7 @@ export const AdminReviewsPage: React.FC = () => {
                         {rev.status !== 'APPROVED' && (
                           <button
                             type="button"
+                            disabled={moderating}
                             onClick={() => void handleModerate(Number(rev.id), 'APPROVED')}
                             className="btn-primary h-8 px-3 text-xs"
                           >
@@ -153,7 +225,8 @@ export const AdminReviewsPage: React.FC = () => {
                         {rev.status !== 'HIDDEN' && (
                           <button
                             type="button"
-                            onClick={() => void handleModerate(Number(rev.id), 'HIDDEN')}
+                            disabled={moderating}
+                            onClick={() => setHideTarget(rev)}
                             className="btn-outline h-8 px-3 text-xs"
                           >
                             <EyeOff className="h-3.5 w-3.5" />
@@ -171,6 +244,27 @@ export const AdminReviewsPage: React.FC = () => {
       </div>
 
       <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+
+      <ConfirmModal
+        open={Boolean(hideTarget)}
+        title="Xác nhận ẩn đánh giá"
+        description={
+          hideTarget ? (
+            <span>
+              Ẩn đánh giá <strong>{hideTarget.rating}/5 sao</strong> của{' '}
+              <strong>{hideTarget.user?.fullName || 'khách hàng'}</strong> khỏi trang chi tiết Tour?
+              Bạn có thể duyệt hiển thị lại bất kỳ lúc nào.
+            </span>
+          ) : null
+        }
+        confirmLabel="Ẩn đánh giá"
+        variant="danger"
+        loading={moderating}
+        onConfirm={() => {
+          if (hideTarget) return handleModerate(Number(hideTarget.id), 'HIDDEN');
+        }}
+        onClose={() => setHideTarget(null)}
+      />
     </div>
   );
 };

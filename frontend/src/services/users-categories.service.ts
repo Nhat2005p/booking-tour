@@ -52,6 +52,11 @@ export const usersService = {
     };
   },
 
+  async adminGetById(id: number): Promise<User> {
+    const { data } = await apiClient.get<User>(`/admin/users/${id}`);
+    return data;
+  },
+
   async adminUpdateStatus(id: number, status: 'ACTIVE' | 'LOCKED'): Promise<User> {
     const { data } = await apiClient.patch<User>(`/admin/users/${id}/status`, { status });
     return data;

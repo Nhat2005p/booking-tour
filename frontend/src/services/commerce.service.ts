@@ -71,7 +71,11 @@ export const vouchersService = {
   },
 
   async update(id: number, payload: Partial<Record<string, unknown>>): Promise<Voucher> {
-    const { data } = await apiClient.patch<Voucher>(`/admin/vouchers/${id}`, cleanParams(payload));
+    const body: Record<string, unknown> = cleanParams(payload);
+    if (payload.maxDiscountAmount === null) {
+      body.maxDiscountAmount = null;
+    }
+    const { data } = await apiClient.patch<Voucher>(`/admin/vouchers/${id}`, body);
     return data;
   },
 

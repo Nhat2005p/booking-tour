@@ -148,6 +148,7 @@ export const App: React.FC = () => {
             <Route path="schedules/:id/edit" element={<AdminSchedulesPage />} />
             <Route path="vouchers" element={<AdminVouchersPage />} />
             <Route path="vouchers/new" element={<AdminVouchersPage />} />
+            <Route path="vouchers/:id/edit" element={<AdminVouchersPage />} />
             <Route path="bookings" element={<AdminBookingsPage />} />
             <Route path="payments" element={<AdminPaymentsPage />} />
             <Route path="reviews" element={<AdminReviewsPage />} />
