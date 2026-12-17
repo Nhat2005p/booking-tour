@@ -249,7 +249,7 @@ export const AdminDashboardPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-heading text-2xl font-bold text-navy-900">
-            Tổng quan & Thống kê
+            Tổng quan
           </h1>
           <p className="mt-1 text-sm text-body">
             Theo dõi doanh thu thuần, công nợ đặt cọc và tỷ lệ lấp đầy các đợt

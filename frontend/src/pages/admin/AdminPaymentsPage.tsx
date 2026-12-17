@@ -1,19 +1,24 @@
-import { CheckCircle2, Info, Search, X } from 'lucide-react';
-import React, { useCallback, useEffect, useState } from 'react';
-import { Modal } from '../../components/Modal';
-import { Pagination } from '../../components/Pagination';
-import { SelectDropdown } from '../../components/SelectDropdown';
-import { StatusBadge } from '../../components/StatusBadge';
-import { getErrorMessage } from '../../lib/api';
-import { formatDateTime, formatVND } from '../../lib/format';
+import { CheckCircle2, Info, Search, X } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { Modal } from "../../components/Modal";
+import { Pagination } from "../../components/Pagination";
+import { SelectDropdown } from "../../components/SelectDropdown";
+import { StatusBadge } from "../../components/StatusBadge";
+import { getErrorMessage } from "../../lib/api";
+import { formatDateTime, formatVND } from "../../lib/format";
 import {
   BOOKING_STATUS,
   PAYMENT_METHOD_LABEL,
   PAYMENT_STATUS,
   PAYMENT_TYPE_LABEL,
-} from '../../lib/status';
-import { paymentsService } from '../../services/commerce.service';
-import type { Payment, PaymentMethod, PaymentStatus, PaymentType } from '../../types';
+} from "../../lib/status";
+import { paymentsService } from "../../services/commerce.service";
+import type {
+  Payment,
+  PaymentMethod,
+  PaymentStatus,
+  PaymentType,
+} from "../../types";
 
 export const AdminPaymentsPage: React.FC = () => {
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -24,19 +29,26 @@ export const AdminPaymentsPage: React.FC = () => {
   const [pendingRefundCount, setPendingRefundCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [typeFilter, setTypeFilter] = useState<PaymentType | ''>('');
-  const [statusFilter, setStatusFilter] = useState<PaymentStatus | ''>('');
-  const [methodFilter, setMethodFilter] = useState<PaymentMethod | ''>('');
-  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [searchInput, setSearchInput] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState<PaymentType | "">("");
+  const [statusFilter, setStatusFilter] = useState<PaymentStatus | "">("");
+  const [methodFilter, setMethodFilter] = useState<PaymentMethod | "">("");
+  const [notice, setNotice] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
-  const [rejectModalPayment, setRejectModalPayment] = useState<Payment | null>(null);
-  const [rejectNote, setRejectNote] = useState('');
-  const [refundModalPayment, setRefundModalPayment] = useState<Payment | null>(null);
-  const [refundTxRef, setRefundTxRef] = useState('');
-  const [refundNote, setRefundNote] = useState('');
+  const [rejectModalPayment, setRejectModalPayment] = useState<Payment | null>(
+    null,
+  );
+  const [rejectNote, setRejectNote] = useState("");
+  const [refundModalPayment, setRefundModalPayment] = useState<Payment | null>(
+    null,
+  );
+  const [refundTxRef, setRefundTxRef] = useState("");
+  const [refundNote, setRefundNote] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -64,7 +76,7 @@ export const AdminPaymentsPage: React.FC = () => {
       setPendingCount(res.summary.pendingPaymentsCount);
       setPendingRefundCount(res.summary.pendingRefundsCount);
     } catch (err) {
-      setNotice({ type: 'error', text: getErrorMessage(err) });
+      setNotice({ type: "error", text: getErrorMessage(err) });
     } finally {
       setLoading(false);
     }
@@ -78,14 +90,14 @@ export const AdminPaymentsPage: React.FC = () => {
   useEffect(() => {
     if (!selectedPayment || rejectModalPayment || refundModalPayment) return;
     const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSelectedPayment(null);
+      if (e.key === "Escape") setSelectedPayment(null);
     };
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener("keydown", onKeyDown);
     };
   }, [selectedPayment, rejectModalPayment, refundModalPayment]);
 
@@ -96,13 +108,13 @@ export const AdminPaymentsPage: React.FC = () => {
     try {
       const res = await paymentsService.adminVerify(paymentId);
       setNotice({
-        type: 'success',
+        type: "success",
         text: `Đã duyệt giao dịch ${res.payment.paymentCode} — đơn ${res.booking.bookingCode} cập nhật thành công.`,
       });
       setSelectedPayment(null);
       await loadPayments();
     } catch (err) {
-      setNotice({ type: 'error', text: getErrorMessage(err) });
+      setNotice({ type: "error", text: getErrorMessage(err) });
     } finally {
       setBusyId(null);
     }
@@ -117,12 +129,12 @@ export const AdminPaymentsPage: React.FC = () => {
     try {
       await paymentsService.adminReject(paymentId, rejectNote.trim());
       setRejectModalPayment(null);
-      setRejectNote('');
+      setRejectNote("");
       setSelectedPayment(null);
-      setNotice({ type: 'success', text: 'Đã từ chối giao dịch thanh toán.' });
+      setNotice({ type: "success", text: "Đã từ chối giao dịch thanh toán." });
       await loadPayments();
     } catch (err) {
-      setNotice({ type: 'error', text: getErrorMessage(err) });
+      setNotice({ type: "error", text: getErrorMessage(err) });
     } finally {
       setBusyId(null);
     }
@@ -140,19 +152,24 @@ export const AdminPaymentsPage: React.FC = () => {
         note: refundNote.trim() || undefined,
       });
       setRefundModalPayment(null);
-      setRefundTxRef('');
-      setRefundNote('');
+      setRefundTxRef("");
+      setRefundNote("");
       setSelectedPayment(null);
-      setNotice({ type: 'success', text: 'Đã xác nhận chuyển khoản hoàn tiền thành công.' });
+      setNotice({
+        type: "success",
+        text: "Đã xác nhận chuyển khoản hoàn tiền thành công.",
+      });
       await loadPayments();
     } catch (err) {
-      setNotice({ type: 'error', text: getErrorMessage(err) });
+      setNotice({ type: "error", text: getErrorMessage(err) });
     } finally {
       setBusyId(null);
     }
   };
 
-  const hasFilters = Boolean(searchInput || typeFilter || statusFilter || methodFilter);
+  const hasFilters = Boolean(
+    searchInput || typeFilter || statusFilter || methodFilter,
+  );
   const totalPendingActions = pendingCount + pendingRefundCount;
 
   return (
@@ -169,25 +186,25 @@ export const AdminPaymentsPage: React.FC = () => {
         <div
           className={`tabular badge-base ${
             totalPendingActions > 0
-              ? 'bg-gold-100 text-gold-700'
-              : 'bg-teal-100 text-teal-800'
+              ? "bg-gold-100 text-gold-700"
+              : "bg-teal-100 text-teal-800"
           }`}
         >
           {totalPendingActions > 0
             ? `${pendingCount} chờ duyệt · ${pendingRefundCount} hoàn tiền chờ xử lý`
-            : 'Không còn giao dịch chờ xử lý'}
+            : "Không còn giao dịch chờ xử lý"}
         </div>
       </div>
 
       {notice && (
         <div
           className={`flex items-center gap-2.5 rounded-md border px-4 py-3 text-sm ${
-            notice.type === 'success'
-              ? 'border-teal-500 bg-teal-100 text-teal-800'
-              : 'border-red-600 bg-red-100 text-red-800'
+            notice.type === "success"
+              ? "border-teal-500 bg-teal-100 text-teal-800"
+              : "border-red-600 bg-red-100 text-red-800"
           }`}
         >
-          {notice.type === 'success' ? (
+          {notice.type === "success" ? (
             <CheckCircle2 className="h-4 w-4 shrink-0" />
           ) : (
             <Info className="h-4 w-4 shrink-0" />
@@ -211,15 +228,15 @@ export const AdminPaymentsPage: React.FC = () => {
         <SelectDropdown
           value={typeFilter}
           onChange={(val) => {
-            setTypeFilter(val as PaymentType | '');
+            setTypeFilter(val as PaymentType | "");
             setPage(1);
           }}
           options={[
-            { value: '', label: 'Loại: Tất cả' },
-            { value: 'DEPOSIT', label: 'Đặt cọc 30%' },
-            { value: 'FINAL_PAYMENT', label: 'Đóng nốt 70%' },
-            { value: 'FULL_PAYMENT', label: 'Thanh toán 100%' },
-            { value: 'REFUND', label: 'Hoàn tiền' },
+            { value: "", label: "Loại: Tất cả" },
+            { value: "DEPOSIT", label: "Đặt cọc 30%" },
+            { value: "FINAL_PAYMENT", label: "Đóng nốt 70%" },
+            { value: "FULL_PAYMENT", label: "Thanh toán 100%" },
+            { value: "REFUND", label: "Hoàn tiền" },
           ]}
           ariaLabel="Lọc loại giao dịch"
           className="w-44"
@@ -227,14 +244,14 @@ export const AdminPaymentsPage: React.FC = () => {
         <SelectDropdown
           value={methodFilter}
           onChange={(val) => {
-            setMethodFilter(val as PaymentMethod | '');
+            setMethodFilter(val as PaymentMethod | "");
             setPage(1);
           }}
           options={[
-            { value: '', label: 'Phương thức: Tất cả' },
-            { value: 'BANK_TRANSFER', label: 'Chuyển khoản' },
-            { value: 'MOCK_GATEWAY', label: 'Cổng thanh toán' },
-            { value: 'CASH', label: 'Tiền mặt' },
+            { value: "", label: "Phương thức: Tất cả" },
+            { value: "BANK_TRANSFER", label: "Chuyển khoản" },
+            { value: "MOCK_GATEWAY", label: "Cổng thanh toán" },
+            { value: "CASH", label: "Tiền mặt" },
           ]}
           ariaLabel="Lọc phương thức thanh toán"
           className="w-48"
@@ -242,28 +259,28 @@ export const AdminPaymentsPage: React.FC = () => {
         <SelectDropdown
           value={statusFilter}
           onChange={(val) => {
-            setStatusFilter(val as PaymentStatus | '');
+            setStatusFilter(val as PaymentStatus | "");
             setPage(1);
           }}
           options={[
-            { value: '', label: 'Trạng thái: Tất cả' },
-            { value: 'PENDING', label: 'Chờ duyệt' },
-            { value: 'PAID', label: 'Đã duyệt' },
-            { value: 'REFUNDED', label: 'Đã hoàn tiền' },
-            { value: 'FAILED', label: 'Từ chối' },
+            { value: "", label: "Trạng thái: Tất cả" },
+            { value: "PENDING", label: "Chờ duyệt" },
+            { value: "PAID", label: "Đã duyệt" },
+            { value: "REFUNDED", label: "Đã hoàn tiền" },
+            { value: "FAILED", label: "Từ chối" },
           ]}
           ariaLabel="Lọc trạng thái giao dịch"
-          className="w-44"
+          className="w-48"
         />
         {hasFilters && (
           <button
             type="button"
             onClick={() => {
-              setSearchInput('');
-              setDebouncedSearch('');
-              setTypeFilter('');
-              setMethodFilter('');
-              setStatusFilter('');
+              setSearchInput("");
+              setDebouncedSearch("");
+              setTypeFilter("");
+              setMethodFilter("");
+              setStatusFilter("");
               setPage(1);
             }}
             className="text-sm font-medium text-navy-900 hover:underline"
@@ -277,24 +294,35 @@ export const AdminPaymentsPage: React.FC = () => {
       <div className="card-base overflow-hidden">
         <div className="flex items-center justify-between border-b border-border px-5 py-3 text-xs text-body">
           <span className="tabular">
-            Hiển thị <strong className="text-navy-900">{payments.length}</strong> /{' '}
-            <strong className="text-navy-900">{totalItems.toLocaleString('vi-VN')}</strong> giao
-            dịch
+            Hiển thị{" "}
+            <strong className="text-navy-900">{payments.length}</strong> /{" "}
+            <strong className="text-navy-900">
+              {totalItems.toLocaleString("vi-VN")}
+            </strong>{" "}
+            giao dịch
           </span>
-          <span className="text-muted">Nhấn vào từng dòng để mở ngăn đối soát chi tiết</span>
+          <span className="text-muted">
+            Nhấn vào từng dòng để mở ngăn đối soát chi tiết
+          </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border bg-ivory text-xs font-medium text-navy-900">
               <tr>
-                <th className="whitespace-nowrap px-4 py-3">Mã đơn / Khách hàng</th>
+                <th className="whitespace-nowrap px-4 py-3">
+                  Mã đơn / Khách hàng
+                </th>
                 <th className="whitespace-nowrap px-4 py-3">Loại giao dịch</th>
-                <th className="whitespace-nowrap px-4 py-3 text-right">Số tiền</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">
+                  Số tiền
+                </th>
                 <th className="whitespace-nowrap px-4 py-3">Phương thức</th>
                 <th className="whitespace-nowrap px-4 py-3">Mã tham chiếu</th>
                 <th className="whitespace-nowrap px-4 py-3">Trạng thái</th>
-                <th className="whitespace-nowrap px-4 py-3 text-right">Hành động</th>
+                <th className="whitespace-nowrap px-4 py-3 text-right">
+                  Hành động
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -313,8 +341,8 @@ export const AdminPaymentsPage: React.FC = () => {
               ) : (
                 payments.map((payment) => {
                   const booking = payment.booking;
-                  const isRefund = payment.paymentType === 'REFUND';
-                  const isPending = payment.status === 'PENDING';
+                  const isRefund = payment.paymentType === "REFUND";
+                  const isPending = payment.status === "PENDING";
                   const isBusy = busyId === Number(payment.id);
                   return (
                     <tr
@@ -327,21 +355,23 @@ export const AdminPaymentsPage: React.FC = () => {
                           {booking?.bookingCode || `Đơn #${payment.bookingId}`}
                         </p>
                         <p className="text-xs text-body">
-                          {booking?.user?.fullName || 'Khách hàng'}
+                          {booking?.user?.fullName || "Khách hàng"}
                         </p>
                         <p className="tabular mt-0.5 text-[11px] text-muted">
                           {formatDateTime(payment.createdAt)}
                         </p>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5">
-                        <StatusBadge config={PAYMENT_TYPE_LABEL[payment.paymentType]} />
+                        <StatusBadge
+                          config={PAYMENT_TYPE_LABEL[payment.paymentType]}
+                        />
                       </td>
                       <td
                         className={`tabular whitespace-nowrap px-4 py-3.5 text-right font-semibold ${
-                          isRefund ? 'text-red-600' : 'text-navy-900'
+                          isRefund ? "text-red-600" : "text-navy-900"
                         }`}
                       >
-                        {isRefund ? '− ' : ''}
+                        {isRefund ? "− " : ""}
                         {formatVND(payment.amount)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-body">
@@ -351,7 +381,7 @@ export const AdminPaymentsPage: React.FC = () => {
                         title={payment.transactionRef || undefined}
                         className="tabular max-w-[160px] truncate px-4 py-3.5 text-xs text-body"
                       >
-                        {payment.transactionRef || '—'}
+                        {payment.transactionRef || "—"}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5">
                         <StatusBadge config={PAYMENT_STATUS[payment.status]} />
@@ -365,17 +395,19 @@ export const AdminPaymentsPage: React.FC = () => {
                             <button
                               type="button"
                               disabled={busyId !== null}
-                              onClick={() => void handleVerify(Number(payment.id))}
+                              onClick={() =>
+                                void handleVerify(Number(payment.id))
+                              }
                               className="btn-primary h-8 px-3 text-xs"
                             >
-                              {isBusy ? 'Đang duyệt...' : 'Duyệt'}
+                              {isBusy ? "Đang duyệt..." : "Duyệt"}
                             </button>
                             <button
                               type="button"
                               disabled={busyId !== null}
                               onClick={() => {
                                 setRejectModalPayment(payment);
-                                setRejectNote('');
+                                setRejectNote("");
                               }}
                               className="btn-danger-outline h-8 px-3 text-xs"
                             >
@@ -389,15 +421,19 @@ export const AdminPaymentsPage: React.FC = () => {
                             disabled={busyId !== null}
                             onClick={() => {
                               setRefundModalPayment(payment);
-                              setRefundTxRef('');
-                              setRefundNote('');
+                              setRefundTxRef("");
+                              setRefundNote("");
                             }}
                             className="btn-primary h-8 px-3 text-xs"
                           >
                             Xác nhận hoàn tiền
                           </button>
                         )}
-                        {!isPending && <span className="text-xs text-muted">Đã đối soát</span>}
+                        {!isPending && (
+                          <span className="text-xs text-muted">
+                            Đã đối soát
+                          </span>
+                        )}
                       </td>
                     </tr>
                   );
@@ -449,7 +485,9 @@ export const AdminPaymentsPage: React.FC = () => {
                     <span className="tabular font-semibold text-navy-900">
                       {selectedPayment.booking.bookingCode}
                     </span>
-                    <StatusBadge config={BOOKING_STATUS[selectedPayment.booking.status]} />
+                    <StatusBadge
+                      config={BOOKING_STATUS[selectedPayment.booking.status]}
+                    />
                   </div>
                   {selectedPayment.booking.tourSchedule?.tour?.title && (
                     <p className="mt-1.5 font-medium text-navy-900">
@@ -457,15 +495,15 @@ export const AdminPaymentsPage: React.FC = () => {
                     </p>
                   )}
                   <p className="mt-1 text-xs text-body">
-                    Khách hàng: {selectedPayment.booking.user?.fullName || '—'}
+                    Khách hàng: {selectedPayment.booking.user?.fullName || "—"}
                     {selectedPayment.booking.user?.email
                       ? ` (${selectedPayment.booking.user.email})`
-                      : ''}
+                      : ""}
                   </p>
                   <div className="mt-3 flex justify-between border-t border-border pt-2.5 text-xs">
                     <span>Tiến độ thanh toán đơn</span>
                     <span className="tabular font-semibold text-navy-900">
-                      {formatVND(selectedPayment.booking.paidAmount)} /{' '}
+                      {formatVND(selectedPayment.booking.paidAmount)} /{" "}
                       {formatVND(selectedPayment.booking.totalAmount)}
                     </span>
                   </div>
@@ -476,23 +514,29 @@ export const AdminPaymentsPage: React.FC = () => {
                 <div className="flex justify-between">
                   <dt className="text-body">Trạng thái</dt>
                   <dd>
-                    <StatusBadge config={PAYMENT_STATUS[selectedPayment.status]} />
+                    <StatusBadge
+                      config={PAYMENT_STATUS[selectedPayment.status]}
+                    />
                   </dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-body">Loại giao dịch</dt>
                   <dd>
-                    <StatusBadge config={PAYMENT_TYPE_LABEL[selectedPayment.paymentType]} />
+                    <StatusBadge
+                      config={PAYMENT_TYPE_LABEL[selectedPayment.paymentType]}
+                    />
                   </dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-body">Số tiền giao dịch</dt>
                   <dd
                     className={`tabular font-heading text-base font-bold ${
-                      selectedPayment.paymentType === 'REFUND' ? 'text-red-600' : 'text-navy-900'
+                      selectedPayment.paymentType === "REFUND"
+                        ? "text-red-600"
+                        : "text-navy-900"
                     }`}
                   >
-                    {selectedPayment.paymentType === 'REFUND' ? '− ' : ''}
+                    {selectedPayment.paymentType === "REFUND" ? "− " : ""}
                     {formatVND(selectedPayment.amount)}
                   </dd>
                 </div>
@@ -505,7 +549,7 @@ export const AdminPaymentsPage: React.FC = () => {
                 <div className="flex justify-between">
                   <dt className="text-body">Mã tham chiếu</dt>
                   <dd className="tabular font-medium text-navy-900">
-                    {selectedPayment.transactionRef || '—'}
+                    {selectedPayment.transactionRef || "—"}
                   </dd>
                 </div>
                 <div className="flex justify-between">
@@ -533,16 +577,16 @@ export const AdminPaymentsPage: React.FC = () => {
               </dl>
             </div>
 
-            {selectedPayment.status === 'PENDING' && (
+            {selectedPayment.status === "PENDING" && (
               <div className="mt-4 flex gap-2.5 border-t border-border pt-4">
-                {selectedPayment.paymentType === 'REFUND' ? (
+                {selectedPayment.paymentType === "REFUND" ? (
                   <button
                     type="button"
                     disabled={busyId !== null}
                     onClick={() => {
                       setRefundModalPayment(selectedPayment);
-                      setRefundTxRef('');
-                      setRefundNote('');
+                      setRefundTxRef("");
+                      setRefundNote("");
                     }}
                     className="btn-cta w-full"
                   >
@@ -555,7 +599,7 @@ export const AdminPaymentsPage: React.FC = () => {
                       disabled={busyId !== null}
                       onClick={() => {
                         setRejectModalPayment(selectedPayment);
-                        setRejectNote('');
+                        setRejectNote("");
                       }}
                       className="btn-danger-outline flex-1"
                     >
@@ -564,10 +608,14 @@ export const AdminPaymentsPage: React.FC = () => {
                     <button
                       type="button"
                       disabled={busyId !== null}
-                      onClick={() => void handleVerify(Number(selectedPayment.id))}
+                      onClick={() =>
+                        void handleVerify(Number(selectedPayment.id))
+                      }
                       className="btn-cta flex-1"
                     >
-                      {busyId === Number(selectedPayment.id) ? 'Đang duyệt...' : 'Xác nhận duyệt'}
+                      {busyId === Number(selectedPayment.id)
+                        ? "Đang duyệt..."
+                        : "Xác nhận duyệt"}
                     </button>
                   </>
                 )}
@@ -586,7 +634,9 @@ export const AdminPaymentsPage: React.FC = () => {
         }}
         title="Từ chối giao dịch thanh toán"
         subtitle={
-          rejectModalPayment ? `Mã GD: ${rejectModalPayment.paymentCode}` : undefined
+          rejectModalPayment
+            ? `Mã GD: ${rejectModalPayment.paymentCode}`
+            : undefined
         }
       >
         <form onSubmit={handleReject} className="space-y-4">
@@ -612,8 +662,12 @@ export const AdminPaymentsPage: React.FC = () => {
             >
               Hủy
             </button>
-            <button type="submit" disabled={busyId !== null} className="btn-danger-solid">
-              {busyId !== null ? 'Đang xử lý...' : 'Xác nhận từ chối'}
+            <button
+              type="submit"
+              disabled={busyId !== null}
+              className="btn-danger-solid"
+            >
+              {busyId !== null ? "Đang xử lý..." : "Xác nhận từ chối"}
             </button>
           </div>
         </form>
@@ -668,8 +722,12 @@ export const AdminPaymentsPage: React.FC = () => {
             >
               Hủy
             </button>
-            <button type="submit" disabled={busyId !== null} className="btn-cta">
-              {busyId !== null ? 'Đang xác nhận...' : 'Xác nhận hoàn tiền'}
+            <button
+              type="submit"
+              disabled={busyId !== null}
+              className="btn-cta"
+            >
+              {busyId !== null ? "Đang xác nhận..." : "Xác nhận hoàn tiền"}
             </button>
           </div>
         </form>
