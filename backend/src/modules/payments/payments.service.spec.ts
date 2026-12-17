@@ -13,6 +13,7 @@ import {
 import { Booking, Payment, TourSchedule } from '../../database/entities';
 import { MailService } from '../mail/mail.service';
 import { PaymentsService } from './payments.service';
+import { buildVnpayPaymentUrl } from './vnpay.helper';
 
 describe('PaymentsService (QT3 & Webhook)', () => {
   let service: PaymentsService;
@@ -231,5 +232,102 @@ describe('PaymentsService (QT3 & Webhook)', () => {
     expect(res.items).toHaveLength(1);
     expect(res.meta).toEqual({ total: 1, page: 1, limit: 10, totalPages: 1 });
     expect(res.summary).toEqual({ pendingPaymentsCount: 4, pendingRefundsCount: 2 });
+  });
+
+  describe('VNPay Sandbox', () => {
+    it('should throw BadRequestException if VNP_TMN_CODE or VNP_HASH_SECRET is missing', async () => {
+      await expect(
+        service.createVnpayUrl(1, 1, '127.0.0.1', {
+          paymentType: PaymentType.DEPOSIT,
+          amount: 300000,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should build valid signed VNPay Sandbox URL and verify return callback', async () => {
+      const configSvc = (service as unknown as { configService: { get: jest.Mock } }).configService;
+      configSvc.get.mockImplementation((key: string, def?: string) => {
+        if (key === 'VNP_TMN_CODE') return 'TESTCODE';
+        if (key === 'VNP_HASH_SECRET') return 'TESTSECRET123456';
+        return def;
+      });
+
+      mockManager.findOne
+        .mockResolvedValueOnce({
+          id: 1,
+          userId: 1,
+          tourScheduleId: 1,
+          status: BookingStatus.PENDING_PAYMENT,
+          totalAmount: '1000000',
+          depositAmount: '300000',
+          paidAmount: '0',
+        } as Booking)
+        .mockResolvedValueOnce({
+          id: 1,
+          startDate: new Date(Date.now() + 10 * 86400000),
+        } as TourSchedule);
+
+      const urlRes = await service.createVnpayUrl(1, 1, '::1', {
+        paymentType: PaymentType.DEPOSIT,
+        amount: 300000,
+        bankCode: 'NCB',
+      });
+
+      expect(urlRes.paymentUrl).toContain('https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?');
+      expect(urlRes.paymentUrl).toContain('vnp_TmnCode=TESTCODE');
+      expect(urlRes.paymentUrl).toContain('vnp_Amount=30000000');
+      expect(urlRes.paymentUrl).toContain('vnp_SecureHash=');
+
+      // Verify invalid signature throws 401
+      await expect(
+        service.handleVnpayReturn({
+          vnp_TxnRef: urlRes.paymentCode,
+          vnp_Amount: '30000000',
+          vnp_ResponseCode: '00',
+          vnp_SecureHash: 'bad-hash',
+        }),
+      ).rejects.toThrow(UnauthorizedException);
+
+      // Verify valid signed callback updates booking & payment
+      const signedUrl = buildVnpayPaymentUrl(
+        'http://localhost/cb',
+        {
+          vnp_TxnRef: urlRes.paymentCode,
+          vnp_Amount: '30000000',
+          vnp_ResponseCode: '00',
+          vnp_TransactionNo: '14001234',
+        },
+        'TESTSECRET123456',
+      );
+      const queryObj = Object.fromEntries(new URL(signedUrl).searchParams.entries());
+
+      mockQb.getOne
+        .mockResolvedValueOnce({
+          id: 10,
+          bookingId: 1,
+          paymentCode: urlRes.paymentCode,
+          amount: '300000',
+          status: PaymentStatus.PENDING,
+        } as Payment)
+        .mockResolvedValueOnce({
+          id: 1,
+          userId: 1,
+          bookingCode: 'BK-VNP-1',
+          totalAmount: '1000000',
+          depositAmount: '300000',
+          paidAmount: '0',
+          status: BookingStatus.PENDING_PAYMENT,
+        } as Booking);
+      mockManager.findOne.mockResolvedValueOnce({
+        id: 1,
+        email: 'user@test.com',
+        fullName: 'User',
+      });
+
+      const returnRes = await service.handleVnpayReturn(queryObj);
+      expect(returnRes.success).toBe(true);
+      expect(returnRes.bookingStatus).toBe(BookingStatus.DEPOSITED);
+      expect(returnRes.transactionRef).toBe('14001234');
+    });
   });
 });

@@ -147,3 +147,21 @@ export class AdminQueryPaymentDto extends PaginationQueryDto {
   @MaxLength(100)
   search?: string;
 }
+
+export class CreateVnpayPaymentDto {
+  @ApiProperty({ enum: [PaymentType.DEPOSIT, PaymentType.FINAL_PAYMENT, PaymentType.FULL_PAYMENT] })
+  @IsEnum(PaymentType)
+  paymentType: PaymentType;
+
+  @ApiProperty({ example: 1500000 })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  amount: number;
+
+  @ApiPropertyOptional({ example: 'NCB', description: 'Mã ngân hàng VNPay (tùy chọn)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  bankCode?: string;
+}

@@ -75,7 +75,9 @@ export const MyBookingsPage: React.FC = () => {
   const [payModalBooking, setPayModalBooking] = useState<Booking | null>(null);
   const [paymentType, setPaymentType] = useState<Exclude<PaymentType, 'REFUND'>>('DEPOSIT');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('BANK_TRANSFER');
-  const [gatewayProvider, setGatewayProvider] = useState<'VNPAY' | 'MOMO'>('VNPAY');
+  const [gatewayProvider, setGatewayProvider] = useState<'VNPAY_SANDBOX' | 'VNPAY' | 'MOMO'>(
+    'VNPAY_SANDBOX',
+  );
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [transactionRef, setTransactionRef] = useState('');
   const [paymentNote, setPaymentNote] = useState('');
@@ -165,6 +167,14 @@ export const MyBookingsPage: React.FC = () => {
     try {
       const amount = computedPayAmount(payModalBooking, paymentType);
       if (paymentMethod === 'MOCK_GATEWAY') {
+        if (gatewayProvider === 'VNPAY_SANDBOX') {
+          const vnpay = await paymentsService.createVnpayUrl(Number(payModalBooking.id), {
+            paymentType,
+            amount,
+          });
+          window.location.href = vnpay.paymentUrl;
+          return;
+        }
         const res = await paymentsService.payViaMockGateway(Number(payModalBooking.id), {
           paymentType,
           amount,
@@ -841,25 +851,41 @@ export const MyBookingsPage: React.FC = () => {
                   <ShieldCheck className="h-4 w-4" />
                   Thanh toán trực tuyến an toàn
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {(['VNPAY', 'MOMO'] as const).map((p) => (
+                <div className="grid grid-cols-3 gap-2">
+                  {(['VNPAY_SANDBOX', 'VNPAY', 'MOMO'] as const).map((p) => (
                     <button
                       key={p}
                       type="button"
                       onClick={() => setGatewayProvider(p)}
-                      className={`rounded-md border px-3 py-2 text-xs font-semibold transition-colors ${
+                      className={`rounded-md border px-2.5 py-2 text-xs font-semibold transition-colors ${
                         gatewayProvider === p
                           ? 'border-navy-900 bg-navy-900 text-ivory'
                           : 'border-border bg-white text-navy-900 hover:bg-ivory'
                       }`}
                     >
-                      {p === 'VNPAY' ? 'VNPay QR / ATM' : 'Ví điện tử MoMo'}
+                      {p === 'VNPAY_SANDBOX'
+                        ? 'VNPay Sandbox'
+                        : p === 'VNPAY'
+                          ? 'VNPay Giả lập'
+                          : 'MoMo Giả lập'}
                     </button>
                   ))}
                 </div>
                 <p className="text-xs leading-relaxed text-navy-900">
-                  Xác nhận thanh toán nhanh qua <strong>{gatewayProvider}</strong>. Trạng thái đơn
-                  đặt tour sẽ được cập nhật tự động ngay sau khi giao dịch thành công.
+                  {gatewayProvider === 'VNPAY_SANDBOX' ? (
+                    <>
+                      Chuyển hướng sang cổng thanh toán <strong>VNPay Sandbox</strong> chính thức
+                      (ký <code>HMAC-SHA512</code>). Đơn sẽ được xác nhận tự động ngay khi thanh
+                      toán thành công.
+                    </>
+                  ) : (
+                    <>
+                      Bấm xác nhận để giả lập thanh toán thành công qua{' '}
+                      <strong>{gatewayProvider}</strong>. Hệ thống sẽ tự ký chữ ký{' '}
+                      <code>HMAC-SHA256</code> và xử lý qua Webhook để cập nhật trạng thái đơn ngay
+                      lập tức.
+                    </>
+                  )}
                 </p>
               </div>
             )}

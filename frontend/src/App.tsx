@@ -20,6 +20,7 @@ import { HomePage } from './pages/public/HomePage';
 import { PoliciesPage } from './pages/public/PoliciesPage';
 import { TourDetailPage } from './pages/public/TourDetailPage';
 import { ToursPage } from './pages/public/ToursPage';
+import { VnpayReturnPage } from './pages/public/VnpayReturnPage';
 import { FavoritesPage } from './pages/user/FavoritesPage';
 import { MyBookingsPage } from './pages/user/MyBookingsPage';
 import { ProfilePage } from './pages/user/ProfilePage';
@@ -112,6 +113,7 @@ export const App: React.FC = () => {
             />
             <Route path="/policies" element={<PoliciesPage />} />
             <Route path="/chinh-sach" element={<Navigate to="/policies" replace />} />
+            <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
 
             <Route
               path="/account"

@@ -575,6 +575,52 @@ export const AdminPaymentsPage: React.FC = () => {
                   </div>
                 )}
               </dl>
+
+              {/* Lịch sử tất cả giao dịch của đơn */}
+              <div className="border-t border-border pt-4">
+                <p className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-navy-900">
+                  Lịch sử giao dịch của đơn ({selectedBookingHistory.length})
+                </p>
+                <div className="space-y-2">
+                  {selectedBookingHistory.map((item) => {
+                    const isCurrent = Number(item.payment.id) === Number(selectedRow.payment.id);
+                    const itemRefund = item.payment.paymentType === 'REFUND';
+                    return (
+                      <button
+                        key={item.payment.id}
+                        type="button"
+                        onClick={() => setSelectedRow(item)}
+                        className={`w-full rounded-md border p-3 text-left transition-colors ${
+                          isCurrent
+                            ? 'border-navy-900 bg-ivory'
+                            : 'border-border bg-white hover:bg-ivory/60'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <StatusBadge config={PAYMENT_TYPE_LABEL[item.payment.paymentType]} />
+                          <StatusBadge config={PAYMENT_STATUS[item.payment.status]} />
+                        </div>
+                        <div className="mt-2 flex items-center justify-between text-xs">
+                          <span className="tabular font-semibold text-navy-900">
+                            {itemRefund ? '− ' : ''}
+                            {formatVND(item.payment.amount)}
+                          </span>
+                          <span className="tabular text-muted">
+                            {formatDateTime(item.payment.createdAt)}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex items-center justify-between text-[11px] text-body">
+                          <span>{PAYMENT_METHOD_LABEL[item.payment.paymentMethod]}</span>
+                          <span className="tabular">{item.payment.transactionRef || '—'}</span>
+                        </div>
+                        {item.payment.note && (
+                          <p className="mt-1 text-[11px] text-muted">{item.payment.note}</p>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             {selectedPayment.status === "PENDING" && (

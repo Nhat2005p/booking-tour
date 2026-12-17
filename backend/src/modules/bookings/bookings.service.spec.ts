@@ -288,6 +288,36 @@ describe('BookingsService (QT1-QT5)', () => {
     expect(result.depositAmount).toBe('900000');
   });
 
+  it('should reject duplicate booking on the same TourSchedule when user already has an active booking', async () => {
+    mockQb.getOne.mockResolvedValueOnce({
+      id: 1,
+      tourId: 10,
+      status: TourScheduleStatus.OPEN,
+      startDate: new Date(Date.now() + 72 * 3600 * 1000),
+      price: '1000000',
+      maxParticipants: 10,
+      bookedCount: 2,
+    } as TourSchedule);
+    mockManager.findOne
+      .mockResolvedValueOnce({ id: 10, maxAdvanceBookingDays: null })
+      .mockResolvedValueOnce({
+        id: 99,
+        userId: 1,
+        tourScheduleId: 1,
+        status: BookingStatus.PENDING_PAYMENT,
+      } as Booking);
+
+    await expect(
+      service.createBooking(1, {
+        tourScheduleId: 1,
+        numPeople: 2,
+        paymentOption: PaymentOption.DEPOSIT,
+      }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ errorCode: 'BOOKING_ALREADY_EXISTS' }),
+    });
+  });
+
   it('QT4: should throw ForbiddenException if non-owner tries to cancel', async () => {
     mockQb.getOne.mockResolvedValueOnce({
       id: 1,

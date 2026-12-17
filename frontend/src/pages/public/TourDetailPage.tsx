@@ -50,6 +50,9 @@ export const TourDetailPage: React.FC = () => {
 
   const [openDays, setOpenDays] = useState<Record<number, boolean>>({ 0: true });
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [activeBookingsBySchedule, setActiveBookingsBySchedule] = useState<Map<number, Booking>>(
+    () => new Map(),
+  );
 
   const loadDetail = useCallback(async () => {
     setLoading(true);
@@ -92,11 +95,44 @@ export const TourDetailPage: React.FC = () => {
     void loadDetail();
   }, [loadDetail]);
 
+  useEffect(() => {
+    if (!user || user.role !== 'USER') {
+      setActiveBookingsBySchedule(new Map());
+      return;
+    }
+    let active = true;
+    void bookingsService
+      .listMe({ page: 1, limit: 100 })
+      .then((res) => {
+        if (!active) return;
+        const map = new Map<number, Booking>();
+        for (const b of res.data) {
+          if (
+            b.status === 'PENDING_PAYMENT' ||
+            b.status === 'DEPOSITED' ||
+            b.status === 'PAID'
+          ) {
+            map.set(Number(b.tourScheduleId), b);
+          }
+        }
+        setActiveBookingsBySchedule(map);
+      })
+      .catch(() => {
+        if (active) setActiveBookingsBySchedule(new Map());
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
   const schedules: TourSchedule[] = tour?.schedules || [];
   const selectedSchedule = useMemo(
     () => schedules.find((s) => Number(s.id) === selectedScheduleId) || null,
     [schedules, selectedScheduleId],
   );
+  const activeBookingForSelected = selectedScheduleId
+    ? activeBookingsBySchedule.get(selectedScheduleId) || null
+    : null;
 
   const unitPrice = Number(selectedSchedule?.price ?? tour?.basePrice ?? 0);
   const childUnitPrice = useMemo(() => {
@@ -655,6 +691,11 @@ export const TourDetailPage: React.FC = () => {
                               Còn {slots}/{sch.maxParticipants} chỗ
                             </span>
                             <StatusBadge config={SCHEDULE_STATUS[sch.status]} />
+                            {activeBookingsBySchedule.has(Number(sch.id)) && (
+                              <span className="badge-base bg-teal-100 text-teal-800">
+                                Đã đăng ký
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -1051,6 +1092,20 @@ export const TourDetailPage: React.FC = () => {
                 <strong className="font-semibold">{formatVND(depositPreview)}</strong>
               </p>
             </div>
+
+            {activeBookingForSelected && (
+              <div className="mt-4 rounded-md border border-teal-500 bg-teal-100/60 p-3 text-xs text-teal-800">
+                <p className="font-semibold">
+                  Bạn đã đăng ký đợt khởi hành này ({activeBookingForSelected.bookingCode}).
+                </p>
+                <Link
+                  to="/account/bookings"
+                  className="mt-1 inline-block font-semibold text-navy-900 underline"
+                >
+                  Xem đơn đặt tour của tôi →
+                </Link>
+              </div>
+            )}
 
             {bookingError && (
               <div className="mt-4 flex items-start gap-2 rounded-md border border-red-600 bg-red-100 p-3 text-xs text-red-800">

@@ -7,7 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, DataSource, Repository } from 'typeorm';
+import { Brackets, DataSource, In, Repository } from 'typeorm';
 import {
   BookingStatus,
   PassengerType,
@@ -174,6 +174,26 @@ export class BookingsService {
           throw new ConflictException({
             errorCode: 'INSUFFICIENT_SEATS',
             message: 'Số chỗ còn lại không đủ cho số lượng khách yêu cầu',
+          });
+        }
+
+        // Chặn người dùng đặt trùng cùng đợt khởi hành khi đang có đơn hoạt động
+        const existingBooking = await manager.findOne(Booking, {
+          where: {
+            userId,
+            tourScheduleId: dto.tourScheduleId,
+            status: In([
+              BookingStatus.PENDING_PAYMENT,
+              BookingStatus.DEPOSITED,
+              BookingStatus.PAID,
+            ]),
+          },
+        });
+        if (existingBooking) {
+          throw new ConflictException({
+            errorCode: 'BOOKING_ALREADY_EXISTS',
+            message:
+              'Bạn đã đăng ký đợt khởi hành này rồi. Vui lòng kiểm tra trong mục Đơn đặt tour của tôi.',
           });
         }
 
