@@ -60,9 +60,18 @@ export const AdminPaymentsPage: React.FC = () => {
     void loadPayments();
   }, [loadPayments]);
 
+  const bookingPaymentCountMap = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const row of rows) {
+      const bId = Number(row.booking.id);
+      map.set(bId, (map.get(bId) || 0) + 1);
+    }
+    return map;
+  }, [rows]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return rows.filter(({ payment, booking }) => {
+    const matched = rows.filter(({ payment, booking }) => {
       if (typeFilter && payment.paymentType !== typeFilter) return false;
       if (statusFilter && payment.status !== statusFilter) return false;
       if (q) {
@@ -71,7 +80,24 @@ export const AdminPaymentsPage: React.FC = () => {
       }
       return true;
     });
+
+    // Chỉ giữ 1 dòng đại diện (giao dịch mới nhất) cho mỗi đơn
+    const seenBookingIds = new Set<number>();
+    const grouped: PaymentRow[] = [];
+    for (const row of matched) {
+      const bId = Number(row.booking.id);
+      if (!seenBookingIds.has(bId)) {
+        seenBookingIds.add(bId);
+        grouped.push(row);
+      }
+    }
+    return grouped;
   }, [rows, search, typeFilter, statusFilter]);
+
+  const selectedBookingHistory = useMemo(() => {
+    if (!selectedRow) return [];
+    return rows.filter((r) => Number(r.booking.id) === Number(selectedRow.booking.id));
+  }, [rows, selectedRow]);
 
   const pendingCount = rows.filter(
     (r) => r.payment.status === 'PENDING' && r.payment.paymentType !== 'REFUND',
@@ -262,7 +288,16 @@ export const AdminPaymentsPage: React.FC = () => {
                       className="cursor-pointer transition-colors hover:bg-ivory"
                     >
                       <td className="px-5 py-3.5">
-                        <p className="tabular font-semibold text-navy-900">{booking.bookingCode}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="tabular font-semibold text-navy-900">
+                            {booking.bookingCode}
+                          </p>
+                          {(bookingPaymentCountMap.get(Number(booking.id)) || 0) > 1 && (
+                            <span className="rounded-full bg-navy-100 px-2 py-0.5 text-[11px] font-medium text-navy-900">
+                              {bookingPaymentCountMap.get(Number(booking.id))} giao dịch
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-body">{booking.user?.fullName || 'Khách hàng'}</p>
                       </td>
                       <td className="px-5 py-3.5">
@@ -425,6 +460,52 @@ export const AdminPaymentsPage: React.FC = () => {
                   </div>
                 )}
               </dl>
+
+              {/* Lịch sử tất cả giao dịch của đơn */}
+              <div className="border-t border-border pt-4">
+                <p className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-navy-900">
+                  Lịch sử giao dịch của đơn ({selectedBookingHistory.length})
+                </p>
+                <div className="space-y-2">
+                  {selectedBookingHistory.map((item) => {
+                    const isCurrent = Number(item.payment.id) === Number(selectedRow.payment.id);
+                    const itemRefund = item.payment.paymentType === 'REFUND';
+                    return (
+                      <button
+                        key={item.payment.id}
+                        type="button"
+                        onClick={() => setSelectedRow(item)}
+                        className={`w-full rounded-md border p-3 text-left transition-colors ${
+                          isCurrent
+                            ? 'border-navy-900 bg-ivory'
+                            : 'border-border bg-white hover:bg-ivory/60'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <StatusBadge config={PAYMENT_TYPE_LABEL[item.payment.paymentType]} />
+                          <StatusBadge config={PAYMENT_STATUS[item.payment.status]} />
+                        </div>
+                        <div className="mt-2 flex items-center justify-between text-xs">
+                          <span className="tabular font-semibold text-navy-900">
+                            {itemRefund ? '− ' : ''}
+                            {formatVND(item.payment.amount)}
+                          </span>
+                          <span className="tabular text-muted">
+                            {formatDateTime(item.payment.createdAt)}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex items-center justify-between text-[11px] text-body">
+                          <span>{PAYMENT_METHOD_LABEL[item.payment.paymentMethod]}</span>
+                          <span className="tabular">{item.payment.transactionRef || '—'}</span>
+                        </div>
+                        {item.payment.note && (
+                          <p className="mt-1 text-[11px] text-muted">{item.payment.note}</p>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             {selectedRow.payment.status === 'PENDING' && (

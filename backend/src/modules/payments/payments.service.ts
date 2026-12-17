@@ -25,9 +25,11 @@ import {
   AdminQueryPaymentDto,
   ConfirmRefundDto,
   CreatePaymentDto,
+  CreateVnpayPaymentDto,
   MockWebhookDto,
   RejectPaymentDto,
 } from './dto/payments.dto';
+import { buildVnpayPaymentUrl, formatVnpayDate, verifyVnpaySignature } from './vnpay.helper';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -673,5 +675,249 @@ export class PaymentsService {
       .digest('hex');
 
     return this.handleMockWebhook(signature, webhookDto);
+  }
+
+  private getVnpayConfig() {
+    const tmnCode = this.configService.get<string>('VNP_TMN_CODE', '').trim();
+    const hashSecret = this.configService.get<string>('VNP_HASH_SECRET', '').trim();
+    const vnpUrl = this.configService.get<string>(
+      'VNP_URL',
+      'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
+    );
+    const returnUrl = this.configService.get<string>(
+      'VNP_RETURN_URL',
+      'http://localhost:5173/payment/vnpay-return',
+    );
+
+    if (!tmnCode || !hashSecret) {
+      throw new BadRequestException({
+        errorCode: 'VNPAY_NOT_CONFIGURED',
+        message: 'Chưa cấu hình VNP_TMN_CODE hoặc VNP_HASH_SECRET trong biến môi trường',
+      });
+    }
+
+    return { tmnCode, hashSecret, vnpUrl, returnUrl };
+  }
+
+  async createVnpayUrl(
+    userId: number,
+    bookingId: number,
+    clientIp: string,
+    dto: CreateVnpayPaymentDto,
+  ) {
+    const { tmnCode, hashSecret, vnpUrl, returnUrl } = this.getVnpayConfig();
+
+    const savedPayment = await this.dataSource.transaction(async (manager) => {
+      const now = new Date();
+      const booking = await manager.findOne(Booking, { where: { id: bookingId } });
+      if (!booking) {
+        throw new NotFoundException({
+          errorCode: 'BOOKING_NOT_FOUND',
+          message: 'Không tìm thấy đơn đặt tour',
+        });
+      }
+      if (Number(booking.userId) !== Number(userId)) {
+        throw new ForbiddenException({
+          errorCode: 'FORBIDDEN_BOOKING_ACCESS',
+          message: 'Bạn không có quyền thanh toán cho đơn đặt tour này',
+        });
+      }
+
+      const schedule = await manager.findOne(TourSchedule, {
+        where: { id: booking.tourScheduleId },
+      });
+      if (!schedule) {
+        throw new NotFoundException({
+          errorCode: 'SCHEDULE_NOT_FOUND',
+          message: 'Không tìm thấy đợt khởi hành',
+        });
+      }
+
+      this.validatePaymentRule(booking, schedule, dto.paymentType, dto.amount, now);
+
+      const payment = manager.create(Payment, {
+        bookingId: booking.id,
+        paymentCode: this.generatePaymentCode(),
+        paymentType: dto.paymentType,
+        paymentMethod: PaymentMethod.MOCK_GATEWAY,
+        amount: String(dto.amount),
+        status: PaymentStatus.PENDING,
+        note: 'VNPAY Sandbox',
+      });
+
+      return manager.save(Payment, payment);
+    });
+
+    const now = new Date();
+    const expire = new Date(now.getTime() + 15 * 60 * 1000);
+    const vnpParams: Record<string, string | number> = {
+      vnp_Version: '2.1.0',
+      vnp_Command: 'pay',
+      vnp_TmnCode: tmnCode,
+      vnp_Locale: 'vn',
+      vnp_CurrCode: 'VND',
+      vnp_TxnRef: savedPayment.paymentCode,
+      vnp_OrderInfo: `Thanh toan tour ${savedPayment.paymentCode}`,
+      vnp_OrderType: 'other',
+      vnp_Amount: Math.round(dto.amount) * 100,
+      vnp_ReturnUrl: returnUrl,
+      vnp_IpAddr: clientIp === '::1' ? '127.0.0.1' : clientIp || '127.0.0.1',
+      vnp_CreateDate: formatVnpayDate(now),
+      vnp_ExpireDate: formatVnpayDate(expire),
+    };
+
+    if (dto.bankCode) {
+      vnpParams.vnp_BankCode = dto.bankCode;
+    }
+
+    const paymentUrl = buildVnpayPaymentUrl(vnpUrl, vnpParams, hashSecret);
+    return {
+      paymentUrl,
+      paymentCode: savedPayment.paymentCode,
+    };
+  }
+
+  private async processVnpayCallback(query: Record<string, string | undefined>) {
+    const { hashSecret } = this.getVnpayConfig();
+    if (!verifyVnpaySignature(query, hashSecret)) {
+      return { rspCode: '97', message: 'Invalid signature', success: false };
+    }
+
+    const txnRef = query.vnp_TxnRef;
+    const responseCode = query.vnp_ResponseCode;
+    const vnpAmount = Number(query.vnp_Amount || 0) / 100;
+    const vnpTransactionNo = query.vnp_TransactionNo || `VNP-${Date.now()}`;
+
+    if (!txnRef) {
+      return { rspCode: '01', message: 'Order not found', success: false };
+    }
+
+    const outcome: {
+      rspCode: string;
+      message: string;
+      success: boolean;
+      payment?: Payment;
+      booking?: Booking | null;
+      user?: User | null;
+      alreadyConfirmed?: boolean;
+    } = await this.dataSource.transaction(async (manager) => {
+      const payment = await manager
+        .createQueryBuilder(Payment, 'payment')
+        .setLock('pessimistic_write')
+        .where('payment.paymentCode = :code', { code: txnRef })
+        .getOne();
+
+      if (!payment) {
+        return { rspCode: '01', message: 'Order not found', success: false };
+      }
+
+      if (Math.round(Number(payment.amount)) !== Math.round(vnpAmount)) {
+        return { rspCode: '04', message: 'Invalid amount', success: false };
+      }
+
+      if (payment.status === PaymentStatus.PAID) {
+        const existingBooking = await manager.findOne(Booking, {
+          where: { id: payment.bookingId },
+        });
+        return {
+          rspCode: '02',
+          message: 'Order already confirmed',
+          success: true,
+          payment,
+          booking: existingBooking,
+          alreadyConfirmed: true,
+        };
+      }
+
+      const booking = await manager
+        .createQueryBuilder(Booking, 'booking')
+        .setLock('pessimistic_write')
+        .where('booking.id = :id', { id: payment.bookingId })
+        .getOne();
+
+      if (!booking) {
+        return { rspCode: '01', message: 'Booking not found', success: false };
+      }
+
+      if (responseCode !== '00') {
+        payment.status = PaymentStatus.FAILED;
+        payment.transactionRef = vnpTransactionNo;
+        payment.note = `VNPAY Sandbox failed (code=${responseCode})`;
+        await manager.save(Payment, payment);
+        return {
+          rspCode: '00',
+          message: 'Payment failed recorded',
+          success: false,
+          payment,
+          booking,
+        };
+      }
+
+      const now = new Date();
+      const newPaidAmount = Number(booking.paidAmount) + Number(payment.amount);
+      booking.paidAmount = String(newPaidAmount);
+      if (newPaidAmount >= Number(booking.totalAmount)) {
+        booking.status = BookingStatus.PAID;
+      } else if (newPaidAmount >= Number(booking.depositAmount)) {
+        booking.status = BookingStatus.DEPOSITED;
+      }
+      await manager.save(Booking, booking);
+
+      payment.status = PaymentStatus.PAID;
+      payment.transactionRef = vnpTransactionNo;
+      payment.idempotencyKey = `VNPAY-${txnRef}-${vnpTransactionNo}`;
+      payment.paidAt = now;
+      await manager.save(Payment, payment);
+
+      const user = await manager.findOne(User, { where: { id: booking.userId } });
+      return {
+        rspCode: '00',
+        message: 'Confirm Success',
+        success: true,
+        payment,
+        booking,
+        user,
+        alreadyConfirmed: false,
+      };
+    });
+
+    if (outcome.success && !outcome.alreadyConfirmed && outcome.booking) {
+      await this.notifyPaymentSuccess(outcome.booking, outcome.user ?? null);
+      this.notificationsGateway?.notifyAdmins({
+        type: 'PAYMENT_VERIFIED',
+        title: 'Thanh toán VNPay Sandbox thành công',
+        message: `Đơn ${outcome.booking.bookingCode} đã thanh toán tự động qua VNPay (${outcome.payment?.transactionRef}).`,
+        bookingId: Number(outcome.booking.id),
+        bookingCode: outcome.booking.bookingCode,
+      });
+    }
+
+    return outcome;
+  }
+
+  async handleVnpayReturn(query: Record<string, string | undefined>) {
+    const result = await this.processVnpayCallback(query);
+    if (result.rspCode === '97') {
+      throw new UnauthorizedException({
+        errorCode: 'INVALID_VNPAY_SIGNATURE',
+        message: 'Chữ ký VNPay không hợp lệ',
+      });
+    }
+    return {
+      success: result.success,
+      message: result.message,
+      paymentCode: query.vnp_TxnRef,
+      transactionRef: result.payment?.transactionRef ?? query.vnp_TransactionNo,
+      bookingCode: result.booking?.bookingCode,
+      bookingStatus: result.booking?.status,
+    };
+  }
+
+  async handleVnpayIpn(query: Record<string, string | undefined>) {
+    const result = await this.processVnpayCallback(query);
+    return {
+      RspCode: result.rspCode,
+      Message: result.message,
+    };
   }
 }

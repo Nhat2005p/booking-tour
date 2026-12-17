@@ -213,6 +213,33 @@ export const paymentsService = {
     return data;
   },
 
+  async createVnpayUrl(
+    bookingId: number,
+    payload: {
+      paymentType: Exclude<PaymentType, 'REFUND'>;
+      amount: number;
+      bankCode?: string;
+    },
+  ): Promise<{ paymentUrl: string; paymentCode: string }> {
+    const { data } = await apiClient.post<{ paymentUrl: string; paymentCode: string }>(
+      `/bookings/${bookingId}/payments/vnpay`,
+      cleanParams(payload),
+    );
+    return data;
+  },
+
+  async verifyVnpayReturn(queryString: string): Promise<{
+    success: boolean;
+    message: string;
+    paymentCode?: string;
+    transactionRef?: string;
+    bookingCode?: string;
+    bookingStatus?: string;
+  }> {
+    const { data } = await apiClient.get(`/payments/vnpay-return${queryString}`);
+    return data;
+  },
+
   async listForBooking(bookingId: number): Promise<Payment[]> {
     const { data } = await apiClient.get<Payment[]>(`/bookings/${bookingId}/payments`);
     return data;

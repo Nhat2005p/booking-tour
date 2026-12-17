@@ -5,9 +5,11 @@ import {
   Headers,
   HttpCode,
   HttpStatus,
+  Ip,
   Param,
   ParseIntPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -24,7 +26,12 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser, Public } from '../../common/decorators/auth.decorators';
 import { ErrorResponseDto } from '../../common/dto/error-response.dto';
-import { CreatePaymentDto, MockWebhookDto, SimulateGatewayPaymentDto } from './dto/payments.dto';
+import {
+  CreatePaymentDto,
+  CreateVnpayPaymentDto,
+  MockWebhookDto,
+  SimulateGatewayPaymentDto,
+} from './dto/payments.dto';
 import { PaymentsService } from './payments.service';
 
 @ApiTags('Payments')
@@ -93,6 +100,34 @@ export class PaymentsController {
     @Body() dto: SimulateGatewayPaymentDto,
   ) {
     return this.paymentsService.simulateGatewayPayment(userId, bookingId, dto);
+  }
+
+  @Post('bookings/:id/payments/vnpay')
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Tạo URL thanh toán VNPay Sandbox (HMAC-SHA512)' })
+  @ApiParam({ name: 'id', example: 1, description: 'ID đơn đặt tour' })
+  createVnpayUrl(
+    @CurrentUser('id') userId: number,
+    @Param('id', ParseIntPipe) bookingId: number,
+    @Ip() ip: string,
+    @Body() dto: CreateVnpayPaymentDto,
+  ) {
+    return this.paymentsService.createVnpayUrl(userId, bookingId, ip, dto);
+  }
+
+  @Public()
+  @Get('payments/vnpay-return')
+  @ApiOperation({ summary: 'Xác thực & xử lý kết quả VNPay Sandbox Return URL' })
+  handleVnpayReturn(@Query() query: Record<string, string | undefined>) {
+    return this.paymentsService.handleVnpayReturn(query);
+  }
+
+  @Public()
+  @Get('payments/vnpay-ipn')
+  @ApiOperation({ summary: 'VNPay Sandbox IPN Callback' })
+  handleVnpayIpn(@Query() query: Record<string, string | undefined>) {
+    return this.paymentsService.handleVnpayIpn(query);
   }
 
   @Public()
