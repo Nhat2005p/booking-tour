@@ -27,9 +27,9 @@ import {
   getTourCoverImage,
 } from '../../lib/format';
 import { SCHEDULE_STATUS } from '../../lib/status';
-import { reviewsService } from '../../services/commerce.service';
+import { bookingsService, reviewsService } from '../../services/commerce.service';
 import { toursService } from '../../services/tours-schedules.service';
-import type { Review, Tour, TourSchedule } from '../../types';
+import type { Booking, Review, Tour, TourSchedule } from '../../types';
 
 export const TourDetailPage: React.FC = () => {
   const { slug = '' } = useParams();
@@ -1117,11 +1117,11 @@ export const TourDetailPage: React.FC = () => {
             <button
               type="button"
               onClick={handleProceedToCheckout}
-              disabled={!selectedScheduleId}
-              className="btn-cta mt-5 w-full"
+              disabled={!selectedScheduleId || !!activeBookingForSelected}
+              className="btn-cta mt-5 w-full disabled:cursor-not-allowed disabled:opacity-55"
             >
-              <span>Tiếp tục đặt tour</span>
-              <ArrowRight className="h-4 w-4" />
+              <span>{activeBookingForSelected ? 'Bạn đã đăng ký đợt này' : 'Tiếp tục đặt tour'}</span>
+              {!activeBookingForSelected && <ArrowRight className="h-4 w-4" />}
             </button>
 
             <p className="mt-3 text-center text-xs leading-relaxed text-body">
