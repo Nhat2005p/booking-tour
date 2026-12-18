@@ -11,6 +11,7 @@ import {
 import { AppDataSource } from '../data-source';
 import { Category, Tour, TourSchedule, User, Voucher } from '../entities';
 import { seedRichDemoData } from './rich-demo-data.seed';
+import { seedTourImages } from './seed-tour-images';
 
 async function seed() {
   await AppDataSource.initialize();
@@ -922,6 +923,9 @@ Lịch trình thiết kế khoa học cho cả gia đình nhiều thế hệ, nh
 
   // 5. Seed Rich Business Data (Customers, Bookings, Passengers, Payments, Reviews, Favorites, Notifications)
   await seedRichDemoData(AppDataSource);
+
+  // 6. Seed 5 location-matched album images for every Tour that has no attachments yet
+  await seedTourImages(AppDataSource);
 
   // Clear cached tour list/filters in Redis so newly seeded reviews & counts appear immediately
   try {
